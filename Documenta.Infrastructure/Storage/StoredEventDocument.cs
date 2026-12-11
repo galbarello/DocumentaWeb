@@ -18,4 +18,8 @@ public sealed class StoredEventDocument
     public string Payload { get; set; } = string.Empty;
 
     public DateTimeOffset TimestampUtc { get; set; }
+
+    public string PreviousHash { get; set; } = string.Empty;
+
+    public string EventHash { get; set; } = string.Empty;
 }

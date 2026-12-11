@@ -1,4 +1,3 @@
-using Documenta.Infrastructure.Bus;
+using Documenta.Console;
 
-IBus bus = new InMemoryBus();
-Console.WriteLine($"Documenta Console ready (bus: {bus.GetType().Name}).");
+return await ConsoleApplication.RunAsync(args, Console.Out, Console.Error).ConfigureAwait(false);

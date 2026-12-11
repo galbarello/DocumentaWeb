@@ -761,6 +761,65 @@ a:hover {
     margin: 0 0 18px;
 }
 
+/* Audit Chain Integrity Table */
+.audit-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+}
+
+.audit-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    text-align: left;
+}
+
+.audit-table th,
+.audit-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+}
+
+.audit-table th {
+    background: var(--bg-subtle);
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.audit-table td {
+    color: var(--text-primary);
+}
+
+.audit-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.audit-table tbody tr:hover td {
+    background: var(--bg-subtle);
+}
+
+.hash-code {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    word-break: break-all;
+    overflow-wrap: anywhere;
+    display: inline-block;
+    max-width: 240px;
+}
+
+span.hash-code {
+    color: var(--text-muted);
+}
+
+span.hash-code.hash-code-danger {
+    color: var(--danger);
+}
+
 /* Blazor Error Banner */
 #blazor-error-ui {
     display: none;

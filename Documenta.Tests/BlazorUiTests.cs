@@ -1,6 +1,7 @@
 using Bunit;
 using Documenta.Domain.Documents;
 using Documenta.Domain.ReadModels;
+using Documenta.Infrastructure;
 using Documenta.Infrastructure.Bus;
 using Documenta.Infrastructure.Domain;
 using Documenta.Infrastructure.Storage;
@@ -14,11 +15,53 @@ namespace Documenta.Tests;
 [TestFixture]
 public class BlazorUiTests
 {
-    private static (BunitContext Context, InMemoryBus Bus, InMemoryDocumentReadStore ReadStore) CreateContext()
+    private sealed class ThrowingVerifyEventStore(
+        IEventStore inner,
+        Exception exceptionToThrow,
+        bool shouldThrow = true) : IEventStore
+    {
+        public bool ShouldThrow { get; set; } = shouldThrow;
+
+        public Task SaveEventsAsync(
+            Guid aggregateId,
+            IEnumerable<Event> events,
+            int expectedVersion,
+            CancellationToken cancellationToken = default) =>
+            inner.SaveEventsAsync(aggregateId, events, expectedVersion, cancellationToken);
+
+        public Task<IReadOnlyList<Event>> GetEventsForAggregateAsync(
+            Guid aggregateId,
+            CancellationToken cancellationToken = default) =>
+            inner.GetEventsForAggregateAsync(aggregateId, cancellationToken);
+
+        public Task<IReadOnlyList<StoredEventEnvelope>> GetAllEventsAsync(
+            CancellationToken cancellationToken = default) =>
+            inner.GetAllEventsAsync(cancellationToken);
+
+        public Task<IntegrityVerificationResult> VerifyIntegrityAsync(
+            CancellationToken cancellationToken = default) =>
+            ShouldThrow
+                ? Task.FromException<IntegrityVerificationResult>(exceptionToThrow)
+                : inner.VerifyIntegrityAsync(cancellationToken);
+
+        public Task<IntegrityVerificationResult> VerifyIntegrityAsync(
+            bool allowLegacyUnhashed,
+            CancellationToken cancellationToken = default) =>
+            ShouldThrow
+                ? Task.FromException<IntegrityVerificationResult>(exceptionToThrow)
+                : inner.VerifyIntegrityAsync(allowLegacyUnhashed, cancellationToken);
+    }
+
+    private static (BunitContext Context, InMemoryBus Bus, InMemoryDocumentReadStore ReadStore) CreateContext() =>
+        CreateContextWithStore(null);
+
+    private static (BunitContext Context, InMemoryBus Bus, InMemoryDocumentReadStore ReadStore, InMemoryEventStore Store) CreateDetailedContext(
+        Func<IEventStore, IEventStore>? wrapStore = null)
     {
         var ctx = new BunitContext();
         var bus = new InMemoryBus();
-        var store = new InMemoryEventStore(bus);
+        var rawStore = new InMemoryEventStore(bus);
+        IEventStore store = wrapStore is null ? rawStore : wrapStore(rawStore);
         var readStore = new InMemoryDocumentReadStore();
         var projector = new DocumentReadModelProjector(readStore);
         projector.RegisterOn(bus);
@@ -30,13 +73,20 @@ public class BlazorUiTests
         ctx.Services.AddSingleton<IBus>(bus);
         ctx.Services.AddSingleton<ISender>(bus);
         ctx.Services.AddSingleton<IPublisher>(bus);
-        ctx.Services.AddSingleton<IEventStore>(store);
+        ctx.Services.AddSingleton(store);
         ctx.Services.AddSingleton(readStore);
         ctx.Services.AddSingleton<IDocumentReadStore>(readStore);
         ctx.Services.AddSingleton(new DocumentTimeTravelService(store));
         ctx.Services.AddSingleton(new SampleDataSeeder(bus));
         ctx.Services.AddSingleton(new StorageRuntimeInfo("InMemory", false));
 
+        return (ctx, bus, readStore, rawStore);
+    }
+
+    private static (BunitContext Context, InMemoryBus Bus, InMemoryDocumentReadStore ReadStore) CreateContextWithStore(
+        Func<IEventStore, IEventStore>? wrapStore)
+    {
+        var (ctx, bus, readStore, _) = CreateDetailedContext(wrapStore);
         return (ctx, bus, readStore);
     }
 
@@ -100,5 +150,125 @@ public class BlazorUiTests
 
         Assert.That(cut.Markup, Does.Contain("DocumentCreatedEvent"));
         Assert.That(cut.Markup, Does.Contain("Created document 'Audit Target'"));
+    }
+
+    [Test]
+    public async Task Status_VerifyAuditChain_ValidStore_RendersSuccessBannerAndSummaryCounts()
+    {
+        var (ctx, bus, _, _) = CreateDetailedContext();
+        using var _ = ctx;
+
+        var doc1 = Guid.NewGuid();
+        var doc2 = Guid.NewGuid();
+        await bus.SendAsync(new CreateDocumentCommand(doc1, "Alpha", "Body A"));
+        await bus.SendAsync(new RenameDocumentCommand(doc1, "Alpha v2", expectedVersion: 0));
+        await bus.SendAsync(new CreateDocumentCommand(doc2, "Beta", "Body B"));
+
+        var cut = ctx.Render<Status>();
+
+        var verifyButton = cut.FindAll("button").Single(b => b.TextContent.Trim() == "Verify Audit Chain");
+        verifyButton.Click();
+
+        var successAlert = cut.Find(".alert.alert-success[role=\"status\"]");
+        Assert.That(successAlert.TextContent, Does.Contain("3 event(s) across 2 aggregate(s)"));
+
+        var statLabels = cut.FindAll(".stat-card").ToDictionary(
+            card => card.QuerySelector(".stat-label")!.TextContent.Trim(),
+            card => card.QuerySelector(".stat-value")!.TextContent.Trim());
+
+        Assert.That(statLabels["Total Checked"], Is.EqualTo("3"));
+        Assert.That(statLabels["Verified"], Is.EqualTo("3"));
+        Assert.That(statLabels["Unhashed"], Is.EqualTo("0"));
+        Assert.That(statLabels["Aggregates"], Is.EqualTo("2"));
+        Assert.That(statLabels.ContainsKey("Verified At (UTC)"), Is.True);
+        Assert.That(cut.FindAll(".audit-table"), Is.Empty);
+    }
+
+    [Test]
+    public async Task Status_VerifyAuditChain_TamperedStore_RendersErrorBannerAndCompromisedTable()
+    {
+        var (ctx, bus, _, rawStore) = CreateDetailedContext();
+        using var _ = ctx;
+
+        var docId = Guid.NewGuid();
+        await bus.SendAsync(new CreateDocumentCommand(docId, "Original", "Content"));
+        await bus.SendAsync(new RenameDocumentCommand(docId, "Updated", expectedVersion: 0));
+
+        var tamperedDoc = rawStore.GetStoredDocumentsSnapshot().Single(d => d.AggregateId == docId && d.Version == 1);
+        var actualStoredHash = tamperedDoc.EventHash;
+        tamperedDoc.Payload = "{\"title\":\"tampered-ui-payload\"}";
+        var expectedRecomputedHash = EventHashCalculator.ComputeHash(tamperedDoc);
+
+        var cut = ctx.Render<Status>();
+
+        var verifyButton = cut.FindAll("button").Single(b => b.TextContent.Trim() == "Verify Audit Chain");
+        verifyButton.Click();
+
+        var errorAlert = cut.Find(".alert.alert-error[role=\"alert\"]");
+        Assert.That(errorAlert.TextContent, Does.Contain("1 compromised event(s) detected across 1 aggregate(s)"));
+
+        var table = cut.Find("table.audit-table");
+        var link = table.QuerySelector($"a[href=\"/documents/{docId}\"]");
+        Assert.That(link, Is.Not.Null);
+        Assert.That(link!.TextContent.Trim(), Is.EqualTo(docId.ToString()));
+
+        var tableText = table.TextContent;
+        Assert.That(tableText, Does.Contain("v1"));
+        Assert.That(tableText, Does.Contain(nameof(DocumentRenamedEvent)));
+        Assert.That(tableText, Does.Contain("EventHash mismatch"));
+        Assert.That(tableText, Does.Contain(expectedRecomputedHash));
+        Assert.That(tableText, Does.Contain(actualStoredHash));
+    }
+
+    [Test]
+    public void Status_VerifyAuditChain_WhenStoreThrows_RendersErrorAlert()
+    {
+        var (ctx, _, _, _) = CreateDetailedContext(
+            inner => new ThrowingVerifyEventStore(inner, new InvalidOperationException("Simulated verification failure")));
+        using var _ = ctx;
+
+        var cut = ctx.Render<Status>();
+
+        var verifyButton = cut.FindAll("button").Single(b => b.TextContent.Trim() == "Verify Audit Chain");
+        verifyButton.Click();
+
+        var errorAlert = cut.Find(".alert.alert-error");
+        Assert.That(errorAlert.TextContent, Does.Contain("Audit chain verification failed: Simulated verification failure"));
+        Assert.That(cut.FindAll(".audit-table"), Is.Empty);
+    }
+
+    [Test]
+    public async Task Status_VerifyAuditChain_WhenStoreThrowsAfterPriorSuccess_ClearsStaleResultAndRendersErrorAlert()
+    {
+        ThrowingVerifyEventStore? wrapper = null;
+        var (ctx, bus, _, _) = CreateDetailedContext(inner =>
+        {
+            wrapper = new ThrowingVerifyEventStore(
+                inner,
+                new InvalidOperationException("Transient store outage"),
+                shouldThrow: false);
+            return wrapper;
+        });
+        using var _ = ctx;
+
+        await bus.SendAsync(new CreateDocumentCommand(Guid.NewGuid(), "Healthy Doc", "Body"));
+
+        var cut = ctx.Render<Status>();
+
+        // First verification succeeds
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Verify Audit Chain").Click();
+        Assert.That(cut.FindAll(".alert.alert-success[role=\"status\"]"), Has.Count.EqualTo(1));
+        Assert.That(cut.Markup, Does.Contain("Total Checked"));
+
+        // Second verification throws; stale success banner and audit metrics must be cleared
+        wrapper!.ShouldThrow = true;
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Verify Audit Chain").Click();
+
+        var errorAlert = cut.Find(".alert.alert-error");
+        Assert.That(errorAlert.TextContent, Does.Contain("Audit chain verification failed: Transient store outage"));
+        Assert.That(cut.FindAll(".alert.alert-success"), Is.Empty);
+        Assert.That(cut.Markup, Does.Not.Contain("Audit chain verified:"));
+        Assert.That(cut.Markup, Does.Not.Contain("Total Checked"));
+        Assert.That(cut.FindAll(".audit-table"), Is.Empty);
     }
 }

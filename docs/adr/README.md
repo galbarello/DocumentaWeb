@@ -12,6 +12,7 @@ This directory captures the architectural and engineering decisions made while m
 | [ADR-0004](0004-docker-chiseled-deployment-strategy.md) | Chiseled Docker & Compose Deployment Strategy | Accepted | 2026-12-11 |
 | [ADR-0005](0005-blazor-web-app-ui-architecture.md) | .NET 10 Blazor Web App UI & Testing Architecture | Accepted | 2026-12-11 |
 | [ADR-0006](0006-antigravity-multi-agent-factory.md) | Native Antigravity Multi-Agent Factory Setup | Accepted | 2026-12-11 |
+| [ADR-0007](0007-cryptographic-event-hash-chaining.md) | Cryptographic Event Hash Chaining & Integrity Verification | Accepted | 2026-12-11 |
 
 ## Adding a New ADR
 
