@@ -24,6 +24,7 @@ dotnet test Documenta.slnx --configuration Release
 
 ## Documentation
 
+- **Product Requirements & Market Analysis (PRD):** [docs/PRD.md](docs/PRD.md)
 - **Architecture Decision Records (ADRs):** [docs/adr/README.md](docs/adr/README.md)
 - **Docker Deployment & Operations Guide:** [DEPLOYMENT.md](DEPLOYMENT.md)
 - **CI/CD Workflow Template:** [docs/docker-publish.yml.example](docs/docker-publish.yml.example)
