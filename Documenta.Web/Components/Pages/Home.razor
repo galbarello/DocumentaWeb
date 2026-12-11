@@ -1,0 +1,310 @@
+@page "/"
+@implements IDisposable
+@inject IDocumentReadStore ReadStore
+@inject ISender Sender
+@inject SampleDataSeeder Seeder
+@inject NavigationManager Nav
+
+<PageTitle>Documents — Documenta</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1>Documents</h1>
+        <p class="muted">Event-sourced workspace backed by CQRS commands and live projections.</p>
+    </div>
+    <div class="header-actions">
+        @if (_stats.TotalDocuments == 0)
+        {
+            <button type="button" class="btn" @onclick="SeedSampleDataAsync" disabled="@_isBusy">
+                Load Sample Data
+            </button>
+        }
+        <button type="button" class="btn btn-primary" @onclick="OpenCreateModal">
+            + New Document
+        </button>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(_errorMessage))
+{
+    <div class="alert alert-error" role="alert">
+        <span>@_errorMessage</span>
+        <button type="button" class="btn-icon" @onclick="() => _errorMessage = null">✕</button>
+    </div>
+}
+
+<section class="stats-grid" aria-label="Workspace statistics">
+    <div class="stat-card">
+        <div class="stat-label">Total Documents</div>
+        <div class="stat-value">@_stats.TotalDocuments</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Drafts</div>
+        <div class="stat-value">@_stats.DraftCount</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Published</div>
+        <div class="stat-value">@_stats.PublishedCount</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Archived</div>
+        <div class="stat-value">@_stats.ArchivedCount</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Stored Events</div>
+        <div class="stat-value">@_stats.TotalEvents</div>
+    </div>
+</section>
+
+<div class="toolbar">
+    <input class="input search-input"
+           type="search"
+           placeholder="Search titles, content, or tags..."
+           @bind="_searchQuery"
+           @bind:event="oninput" />
+
+    <div class="filter-pills" role="group" aria-label="Filter by status">
+        <button type="button" class="pill @(_statusFilter is null ? "active" : "")" @onclick="() => _statusFilter = null">
+            All
+        </button>
+        <button type="button" class="pill @(_statusFilter == DocumentStatus.Draft ? "active" : "")" @onclick="() => _statusFilter = DocumentStatus.Draft">
+            Draft
+        </button>
+        <button type="button" class="pill @(_statusFilter == DocumentStatus.Published ? "active" : "")" @onclick="() => _statusFilter = DocumentStatus.Published">
+            Published
+        </button>
+        <button type="button" class="pill @(_statusFilter == DocumentStatus.Archived ? "active" : "")" @onclick="() => _statusFilter = DocumentStatus.Archived">
+            Archived
+        </button>
+
+        @if (_allTags.Count > 0)
+        {
+            <select class="select" style="width: auto;" @bind="_tagFilter" aria-label="Filter by tag">
+                <option value="">All tags</option>
+                @foreach (var tag in _allTags)
+                {
+                    <option value="@tag">#@tag</option>
+                }
+            </select>
+        }
+    </div>
+</div>
+
+@if (FilteredDocuments.Count == 0)
+{
+    <div class="empty-state">
+        @if (_stats.TotalDocuments == 0)
+        {
+            <h2>Your workspace is empty</h2>
+            <p class="muted">Create your first event-sourced document or load sample data to explore CQRS &amp; time-travel.</p>
+            <div class="header-actions" style="justify-content: center;">
+                <button type="button" class="btn btn-primary" @onclick="OpenCreateModal">+ Create First Document</button>
+                <button type="button" class="btn" @onclick="SeedSampleDataAsync" disabled="@_isBusy">Load Sample Data</button>
+            </div>
+        }
+        else
+        {
+            <h3>No matching documents</h3>
+            <p class="muted">Try clearing your search or status filters.</p>
+            <button type="button" class="btn" @onclick="ClearFilters">Clear Filters</button>
+        }
+    </div>
+}
+else
+{
+    <div class="doc-grid">
+        @foreach (var doc in FilteredDocuments)
+        {
+            <a class="doc-card" href="/documents/@doc.Id">
+                <div class="doc-card-head">
+                    <span class="badge @GetStatusBadgeClass(doc.Status)">@doc.Status</span>
+                    <span class="version-badge">v@(doc.Version)</span>
+                </div>
+                <h2 class="doc-card-title">@doc.Title</h2>
+                <p class="doc-card-excerpt">@GetExcerpt(doc.Content)</p>
+
+                @if (doc.Tags.Count > 0)
+                {
+                    <div class="tag-list">
+                        @foreach (var tag in doc.Tags)
+                        {
+                            <span class="tag">#@tag</span>
+                        }
+                    </div>
+                }
+
+                <div class="doc-card-foot">
+                    <span>Updated @doc.UpdatedAtUtc.ToLocalTime().ToString("MMM d, HH:mm")</span>
+                    <span>@doc.Id.ToString("N")[..8]</span>
+                </div>
+            </a>
+        }
+    </div>
+}
+
+@if (_showCreateModal)
+{
+    <div class="modal-backdrop" @onclick="CloseCreateModal">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="create-doc-title" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <h2 id="create-doc-title">New Document</h2>
+                <button type="button" class="btn-icon" @onclick="CloseCreateModal">✕</button>
+            </div>
+
+            @if (!string.IsNullOrEmpty(_modalError))
+            {
+                <div class="alert alert-error" role="alert">@_modalError</div>
+            }
+
+            <div class="form-group">
+                <label class="form-label" for="new-doc-title">Title</label>
+                <input id="new-doc-title" class="input" @bind="_newTitle" placeholder="e.g., System Architecture Overview" />
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="new-doc-content">Initial Content (Markdown supported)</label>
+                <textarea id="new-doc-content" class="textarea" style="min-height: 160px;" @bind="_newContent" placeholder="# Overview&#10;Write your document content..."></textarea>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn" @onclick="CloseCreateModal">Cancel</button>
+                <button type="button" class="btn btn-primary" @onclick="CreateDocumentAsync" disabled="@_isBusy">
+                    @(_isBusy ? "Creating..." : "Create Document")
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private IReadOnlyList<DocumentView> _documents = [];
+    private IReadOnlyList<string> _allTags = [];
+    private WorkspaceStats _stats = new(0, 0, 0, 0, 0);
+
+    private string _searchQuery = string.Empty;
+    private DocumentStatus? _statusFilter;
+    private string _tagFilter = string.Empty;
+
+    private bool _showCreateModal;
+    private string _newTitle = string.Empty;
+    private string _newContent = string.Empty;
+    private string? _modalError;
+    private string? _errorMessage;
+    private bool _isBusy;
+
+    private IReadOnlyList<DocumentView> FilteredDocuments =>
+        _documents
+            .Where(d => _statusFilter is null || d.Status == _statusFilter)
+            .Where(d => string.IsNullOrWhiteSpace(_tagFilter) || d.Tags.Contains(_tagFilter, StringComparer.OrdinalIgnoreCase))
+            .Where(d => string.IsNullOrWhiteSpace(_searchQuery)
+                || d.Title.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase)
+                || d.Content.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase)
+                || d.Tags.Any(t => t.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+
+    protected override void OnInitialized()
+    {
+        Refresh();
+        ReadStore.Changed += OnReadStoreChanged;
+    }
+
+    private void Refresh()
+    {
+        _documents = ReadStore.GetAllDocuments();
+        _allTags = ReadStore.GetAllTags();
+        _stats = ReadStore.GetStats();
+    }
+
+    private void OnReadStoreChanged()
+    {
+        Refresh();
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void OpenCreateModal()
+    {
+        _newTitle = string.Empty;
+        _newContent = string.Empty;
+        _modalError = null;
+        _showCreateModal = true;
+    }
+
+    private void CloseCreateModal()
+    {
+        _showCreateModal = false;
+        _modalError = null;
+    }
+
+    private async Task CreateDocumentAsync()
+    {
+        _modalError = null;
+        _isBusy = true;
+        try
+        {
+            var id = Guid.NewGuid();
+            await Sender.SendAsync(new CreateDocumentCommand(id, _newTitle, _newContent));
+            _showCreateModal = false;
+            Nav.NavigateTo($"/documents/{id}");
+        }
+        catch (DomainError ex)
+        {
+            _modalError = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            _modalError = $"Failed to create document: {ex.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task SeedSampleDataAsync()
+    {
+        _errorMessage = null;
+        _isBusy = true;
+        try
+        {
+            await Seeder.SeedAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Failed to load sample data: {ex.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private void ClearFilters()
+    {
+        _searchQuery = string.Empty;
+        _statusFilter = null;
+        _tagFilter = string.Empty;
+    }
+
+    private static string GetStatusBadgeClass(DocumentStatus status) => status switch
+    {
+        DocumentStatus.Published => "badge-published",
+        DocumentStatus.Archived => "badge-archived",
+        _ => "badge-draft"
+    };
+
+    private static string GetExcerpt(string content)
+    {
+        if (string.IsNullOrWhiteSpace(content))
+        {
+            return "Empty document.";
+        }
+
+        var singleLine = content.Replace("#", string.Empty).Replace("`", string.Empty).Replace("\r", " ").Replace("\n", " ").Trim();
+        return singleLine.Length > 150 ? $"{singleLine[..147]}..." : singleLine;
+    }
+
+    public void Dispose()
+    {
+        ReadStore.Changed -= OnReadStoreChanged;
+    }
+}

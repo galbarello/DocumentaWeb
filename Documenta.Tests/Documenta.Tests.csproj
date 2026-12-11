@@ -6,6 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="bunit" />
     <PackageReference Include="CompareNETObjects" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="NUnit" />
@@ -17,7 +18,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Documenta.Domain\Documenta.Domain.csproj" />
     <ProjectReference Include="..\Documenta.Infrastructure\Documenta.Infrastructure.csproj" />
+    <ProjectReference Include="..\Documenta.Web\Documenta.Web.csproj" />
   </ItemGroup>
 
 </Project>

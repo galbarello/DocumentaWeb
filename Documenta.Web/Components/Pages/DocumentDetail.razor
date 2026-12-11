@@ -1,0 +1,401 @@
+@page "/documents/{Id:guid}"
+@implements IDisposable
+@inject IDocumentReadStore ReadStore
+@inject ISender Sender
+@inject DocumentTimeTravelService TimeTravel
+
+<PageTitle>@(_document?.Title ?? "Document") — Documenta</PageTitle>
+
+@if (_document is null)
+{
+    <div class="empty-state">
+        <h2>Document not found</h2>
+        <p class="muted">No event stream exists for aggregate <code>@Id</code>.</p>
+        <a class="btn btn-primary" href="/">← Back to Documents</a>
+    </div>
+}
+else
+{
+    <div class="page-header">
+        <div>
+            <div style="margin-bottom: 8px;">
+                <a href="/" class="muted">← Back to Documents</a>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <h1>@(_snapshot?.Title ?? _document.Title)</h1>
+                <span class="badge @GetStatusBadgeClass(_snapshot?.Status ?? _document.Status)">@(_snapshot?.Status ?? _document.Status)</span>
+                <span class="version-badge">v@(_snapshot?.Version ?? _document.Version)</span>
+            </div>
+            <div class="muted" style="font-family: var(--font-mono); font-size: 11px; margin-top: 4px;">
+                Aggregate @Id
+            </div>
+        </div>
+
+        <div class="header-actions">
+            @if (_snapshot is null)
+            {
+                @if (_document.Status == DocumentStatus.Draft)
+                {
+                    <button type="button" class="btn btn-primary" @onclick="PublishAsync" disabled="@_isBusy">Publish</button>
+                }
+                @if (_document.Status != DocumentStatus.Archived)
+                {
+                    <button type="button" class="btn btn-danger" @onclick="ArchiveAsync" disabled="@_isBusy">Archive</button>
+                }
+            }
+            else
+            {
+                <button type="button" class="btn btn-primary" @onclick="ExitTimeTravel">Return to Live (v@(_document.Version))</button>
+            }
+        </div>
+    </div>
+
+    @if (_snapshot is not null)
+    {
+        <div class="alert alert-info" role="status">
+            <span>
+                <strong>Time-Travel Preview:</strong> Viewing replayed state at <code>v@(_snapshot.Version)</code> of <code>v@(_document.Version)</code> (read-only).
+            </span>
+            <button type="button" class="btn btn-sm" @onclick="ExitTimeTravel">Exit Preview</button>
+        </div>
+    }
+
+    @if (!string.IsNullOrEmpty(_errorMessage))
+    {
+        <div class="alert alert-error" role="alert">
+            <span>@_errorMessage</span>
+            <div class="header-actions">
+                @if (_hadConcurrencyConflict)
+                {
+                    <button type="button" class="btn btn-sm" @onclick="ReloadLatest">Reload Latest</button>
+                }
+                <button type="button" class="btn-icon" @onclick="() => _errorMessage = null">✕</button>
+            </div>
+        </div>
+    }
+
+    @if (!string.IsNullOrEmpty(_successMessage))
+    {
+        <div class="alert alert-success" role="status">
+            <span>@_successMessage</span>
+            <button type="button" class="btn-icon" @onclick="() => _successMessage = null">✕</button>
+        </div>
+    }
+
+    <div class="split-pane">
+        <section class="panel" aria-label="Document editor">
+            @if (_snapshot is not null)
+            {
+                <div class="panel-header">
+                    <h2 class="panel-title">Historical Snapshot (v@(_snapshot.Version))</h2>
+                    <span class="muted" style="font-size: 12px;">@_snapshot.UpdatedAtUtc.ToLocalTime().ToString("MMM d, yyyy HH:mm:ss")</span>
+                </div>
+
+                @if (_snapshot.Tags.Count > 0)
+                {
+                    <div class="tag-list" style="margin-bottom: 14px;">
+                        @foreach (var tag in _snapshot.Tags)
+                        {
+                            <span class="tag">#@tag</span>
+                        }
+                    </div>
+                }
+
+                <div class="markdown-preview">
+                    @((MarkupString)MarkdownFormatter.ToSafeHtml(_snapshot.Content))
+                </div>
+            }
+            else
+            {
+                var isArchived = _document.Status == DocumentStatus.Archived;
+
+                <div class="panel-header">
+                    <h2 class="panel-title">Editor</h2>
+                    <div class="filter-pills">
+                        <button type="button" class="pill @(!_previewMode ? "active" : "")" @onclick="() => _previewMode = false">Write</button>
+                        <button type="button" class="pill @(_previewMode ? "active" : "")" @onclick="() => _previewMode = true">Preview</button>
+                    </div>
+                </div>
+
+                @if (isArchived)
+                {
+                    <div class="alert alert-info">This document is archived and read-only.</div>
+                }
+
+                <div class="form-group">
+                    <label class="form-label" for="doc-title-input">Title</label>
+                    <div class="inline-form">
+                        <input id="doc-title-input" class="input" @bind="_editTitle" disabled="@(isArchived || _isBusy)" />
+                        <button type="button" class="btn" @onclick="RenameAsync" disabled="@(isArchived || _isBusy || _editTitle == _document.Title)">
+                            Rename
+                        </button>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Tags</label>
+                    <div class="tag-list" style="margin-bottom: 8px;">
+                        @if (_document.Tags.Count == 0)
+                        {
+                            <span class="muted" style="font-size: 12px;">No tags assigned</span>
+                        }
+                        @foreach (var tag in _document.Tags)
+                        {
+                            <span class="tag">
+                                #@tag
+                                @if (!isArchived)
+                                {
+                                    <button type="button" class="tag-remove" title="Remove tag" @onclick="() => RemoveTagAsync(tag)" disabled="@_isBusy">×</button>
+                                }
+                            </span>
+                        }
+                    </div>
+                    @if (!isArchived)
+                    {
+                        <div class="inline-form" style="max-width: 300px;">
+                            <input class="input" placeholder="Add tag..." @bind="_newTag" disabled="@_isBusy" />
+                            <button type="button" class="btn btn-sm" @onclick="AddTagAsync" disabled="@(_isBusy || string.IsNullOrWhiteSpace(_newTag))">
+                                + Add
+                            </button>
+                        </div>
+                    }
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="doc-content-editor">Content (Markdown)</label>
+                    @if (_previewMode || isArchived)
+                    {
+                        <div class="markdown-preview">
+                            @((MarkupString)MarkdownFormatter.ToSafeHtml(_editContent))
+                        </div>
+                    }
+                    else
+                    {
+                        <textarea id="doc-content-editor" class="textarea" @bind="_editContent" disabled="@_isBusy"></textarea>
+                    }
+                </div>
+
+                @if (!isArchived)
+                {
+                    <div style="display: flex; justify-content: flex-end;">
+                        <button type="button" class="btn btn-primary" @onclick="SaveContentAsync" disabled="@(_isBusy || _editContent == _document.Content)">
+                            @(_isBusy ? "Saving..." : "Save Content")
+                        </button>
+                    </div>
+                }
+            }
+        </section>
+
+        <aside class="panel" aria-label="Event audit inspector">
+            <div class="panel-header">
+                <h2 class="panel-title">Event Audit Timeline</h2>
+                <span class="version-badge">@_events.Count event@(_events.Count == 1 ? "" : "s")</span>
+            </div>
+
+            <div class="timeline">
+                @foreach (var ev in _events.OrderByDescending(e => e.Version))
+                {
+                    var isSelected = _snapshot?.Version == ev.Version;
+                    var isExpanded = _expandedVersions.Contains(ev.Version);
+
+                    <div class="event-item @(isSelected ? "selected" : "")">
+                        <div class="event-head">
+                            <span class="event-type">@ev.EventType</span>
+                            <span class="version-badge">v@(ev.Version)</span>
+                        </div>
+                        <div class="event-summary">@ev.Summary</div>
+                        <div class="event-meta">
+                            <span>@ev.OccurredAtUtc.ToLocalTime().ToString("MMM d, HH:mm:ss")</span>
+                            <div style="display: flex; gap: 6px;">
+                                <button type="button" class="btn-icon" @onclick="() => ToggleJson(ev.Version)">
+                                    @(isExpanded ? "Hide JSON" : "JSON")
+                                </button>
+                                <button type="button" class="btn-icon" @onclick="() => PreviewVersionAsync(ev.Version)">
+                                    @(isSelected ? "Viewing" : $"Replay v{ev.Version}")
+                                </button>
+                            </div>
+                        </div>
+
+                        @if (isExpanded)
+                        {
+                            <pre class="json-payload">@ev.PayloadJson</pre>
+                        }
+                    </div>
+                }
+            </div>
+        </aside>
+    </div>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private DocumentView? _document;
+    private IReadOnlyList<AuditEventRecord> _events = [];
+    private DocumentSnapshot? _snapshot;
+    private readonly HashSet<int> _expandedVersions = [];
+
+    private string _editTitle = string.Empty;
+    private string _editContent = string.Empty;
+    private string _newTag = string.Empty;
+    private bool _previewMode;
+    private bool _isBusy;
+    private bool _hadConcurrencyConflict;
+    private string? _errorMessage;
+    private string? _successMessage;
+
+    protected override void OnParametersSet()
+    {
+        _snapshot = null;
+        LoadFromReadStore(syncEditorFields: true);
+    }
+
+    protected override void OnInitialized()
+    {
+        ReadStore.Changed += OnReadStoreChanged;
+    }
+
+    private void LoadFromReadStore(bool syncEditorFields)
+    {
+        _document = ReadStore.GetDocument(Id);
+        _events = ReadStore.GetAuditEventsForDocument(Id);
+
+        if (_document is not null && syncEditorFields)
+        {
+            _editTitle = _document.Title;
+            _editContent = _document.Content;
+        }
+    }
+
+    private void OnReadStoreChanged()
+    {
+        var previousVersion = _document?.Version;
+        LoadFromReadStore(syncEditorFields: false);
+        if (_document is not null && previousVersion is null)
+        {
+            _editTitle = _document.Title;
+            _editContent = _document.Content;
+        }
+
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void ReloadLatest()
+    {
+        _errorMessage = null;
+        _hadConcurrencyConflict = false;
+        LoadFromReadStore(syncEditorFields: true);
+    }
+
+    private async Task ExecuteAsync(Func<DocumentView, Task> action, string successMessage, bool syncEditorAfter = true)
+    {
+        if (_document is null) return;
+
+        _errorMessage = null;
+        _successMessage = null;
+        _hadConcurrencyConflict = false;
+        _isBusy = true;
+
+        try
+        {
+            await action(_document);
+            LoadFromReadStore(syncEditorFields: syncEditorAfter);
+            _successMessage = successMessage;
+        }
+        catch (DomainError ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        catch (ConcurrencyException ex)
+        {
+            _hadConcurrencyConflict = true;
+            _errorMessage = $"{ex.Message} Click 'Reload Latest' to refresh.";
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private Task RenameAsync() =>
+        ExecuteAsync(
+            doc => Sender.SendAsync(new RenameDocumentCommand(doc.Id, _editTitle, doc.Version)),
+            "Title updated.");
+
+    private Task SaveContentAsync() =>
+        ExecuteAsync(
+            doc => Sender.SendAsync(new UpdateDocumentContentCommand(doc.Id, _editContent, doc.Version)),
+            "Content saved as a new event.");
+
+    private async Task AddTagAsync()
+    {
+        var tagToAdd = _newTag;
+        await ExecuteAsync(
+            doc => Sender.SendAsync(new AddDocumentTagCommand(doc.Id, tagToAdd, doc.Version)),
+            $"Added tag #{tagToAdd.Trim().TrimStart('#').ToLowerInvariant()}.",
+            syncEditorAfter: false);
+
+        if (_errorMessage is null)
+        {
+            _newTag = string.Empty;
+        }
+    }
+
+    private Task RemoveTagAsync(string tag) =>
+        ExecuteAsync(
+            doc => Sender.SendAsync(new RemoveDocumentTagCommand(doc.Id, tag, doc.Version)),
+            $"Removed tag #{tag}.",
+            syncEditorAfter: false);
+
+    private Task PublishAsync() =>
+        ExecuteAsync(
+            doc => Sender.SendAsync(new PublishDocumentCommand(doc.Id, doc.Version)),
+            "Document published.");
+
+    private Task ArchiveAsync() =>
+        ExecuteAsync(
+            doc => Sender.SendAsync(new ArchiveDocumentCommand(doc.Id, doc.Version)),
+            "Document archived.");
+
+    private async Task PreviewVersionAsync(int version)
+    {
+        _errorMessage = null;
+        try
+        {
+            _snapshot = await TimeTravel.ReplayToVersionAsync(Id, version);
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Unable to replay version v{version}: {ex.Message}";
+        }
+    }
+
+    private void ExitTimeTravel()
+    {
+        _snapshot = null;
+    }
+
+    private void ToggleJson(int version)
+    {
+        if (!_expandedVersions.Add(version))
+        {
+            _expandedVersions.Remove(version);
+        }
+    }
+
+    private static string GetStatusBadgeClass(DocumentStatus status) => status switch
+    {
+        DocumentStatus.Published => "badge-published",
+        DocumentStatus.Archived => "badge-archived",
+        _ => "badge-draft"
+    };
+
+    public void Dispose()
+    {
+        ReadStore.Changed -= OnReadStoreChanged;
+    }
+}

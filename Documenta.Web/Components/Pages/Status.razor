@@ -1,0 +1,136 @@
+@page "/status"
+@implements IDisposable
+@inject IDocumentReadStore ReadStore
+@inject StorageRuntimeInfo StorageInfo
+@inject IServiceProvider Services
+@inject SampleDataSeeder Seeder
+
+<PageTitle>System Health — Documenta</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1>System Health</h1>
+        <p class="muted">Runtime diagnostics for the CQRS event store, read projections, and container probes.</p>
+    </div>
+    <div class="header-actions">
+        <button type="button" class="btn" @onclick="CheckConnectivityAsync" disabled="@_isBusy">
+            @(_isBusy ? "Checking..." : "Ping Storage")
+        </button>
+        <button type="button" class="btn btn-primary" @onclick="SeedSampleDataAsync" disabled="@_isBusy">
+            Seed Sample Documents
+        </button>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(_feedback))
+{
+    <div class="alert @(_isError ? "alert-error" : "alert-success")" role="status">
+        <span>@_feedback</span>
+        <button type="button" class="btn-icon" @onclick="() => _feedback = null">✕</button>
+    </div>
+}
+
+<section class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-label">Storage Backend</div>
+        <div class="stat-value" style="font-size: 20px;">@StorageInfo.Mode</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Connectivity</div>
+        <div class="stat-value" style="font-size: 20px;">@_connectivityStatus</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Projected Documents</div>
+        <div class="stat-value">@_stats.TotalDocuments</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Total Domain Events</div>
+        <div class="stat-value">@_stats.TotalEvents</div>
+    </div>
+</section>
+
+<div class="panel">
+    <div class="panel-header">
+        <h2 class="panel-title">HTTP Endpoints &amp; Probes</h2>
+    </div>
+    <ul style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px;">
+        <li><code>GET /health/live</code> — Container liveness probe (also invoked via <code>--healthcheck</code>)</li>
+        <li><code>GET /health/ready</code> — Readiness probe (verifies MongoDB connectivity when enabled)</li>
+        <li><code>GET /api/documents</code> — JSON projection of all documents</li>
+        <li><code>GET /api/events</code> — JSON feed of all recorded domain events</li>
+    </ul>
+</div>
+
+@code {
+    private WorkspaceStats _stats = new(0, 0, 0, 0, 0);
+    private string _connectivityStatus = "Checking...";
+    private string? _feedback;
+    private bool _isError;
+    private bool _isBusy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _stats = ReadStore.GetStats();
+        ReadStore.Changed += OnReadStoreChanged;
+        await CheckConnectivityAsync();
+    }
+
+    private void OnReadStoreChanged()
+    {
+        _stats = ReadStore.GetStats();
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private async Task CheckConnectivityAsync()
+    {
+        _isBusy = true;
+        try
+        {
+            if (StorageInfo.UsesMongo)
+            {
+                var mongoStore = Services.GetRequiredService<MongoStore>();
+                var ok = await mongoStore.PingAsync();
+                _connectivityStatus = ok ? "Healthy" : "Unhealthy";
+            }
+            else
+            {
+                _connectivityStatus = "Healthy (In-Memory)";
+            }
+        }
+        catch (Exception ex)
+        {
+            _connectivityStatus = "Unreachable";
+            _isError = true;
+            _feedback = $"MongoDB ping failed: {ex.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task SeedSampleDataAsync()
+    {
+        _isBusy = true;
+        _isError = false;
+        try
+        {
+            await Seeder.SeedAsync();
+            _feedback = "Sample documents created and projected into the event store.";
+        }
+        catch (Exception ex)
+        {
+            _isError = true;
+            _feedback = $"Failed to seed sample data: {ex.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        ReadStore.Changed -= OnReadStoreChanged;
+    }
+}

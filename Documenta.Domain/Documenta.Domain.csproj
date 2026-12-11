@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Documenta.Infrastructure\Documenta.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

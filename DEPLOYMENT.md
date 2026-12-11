@@ -63,7 +63,7 @@ A ready-to-use GitHub Actions workflow template is provided at [docs/docker-publ
 
 ### Prerequisites on Target Host
 - Docker Engine + Docker Compose v2
-- Reverse proxy terminating TLS (e.g., Caddy, Nginx, or Traefik) forwarding HTTPS traffic to `127.0.0.1:8080`
+- Reverse proxy terminating TLS (e.g., Caddy, Nginx, or Traefik) forwarding HTTPS traffic (including WebSocket upgrade headers for Blazor Interactive Server / SignalR) to `127.0.0.1:8080`
 - Authenticated access to GHCR (`docker login ghcr.io`)
 
 ### Deploy / Upgrade Steps

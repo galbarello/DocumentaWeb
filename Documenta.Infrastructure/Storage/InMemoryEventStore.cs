@@ -5,10 +5,9 @@ namespace Documenta.Infrastructure.Storage;
 public class InMemoryEventStore(IPublisher? publisher = null) : IEventStore
 {
     private readonly Lock _lock = new();
-    private readonly Dictionary<Guid, List<EventDescriptor>> _streams = [];
+    private readonly Dictionary<Guid, List<StoredEventEnvelope>> _streams = [];
+    private readonly List<StoredEventEnvelope> _timeline = [];
     private readonly IPublisher? _publisher = publisher;
-
-    private readonly record struct EventDescriptor(Guid AggregateId, Event EventData, int Version);
 
     public async Task SaveEventsAsync(
         Guid aggregateId,
@@ -42,11 +41,14 @@ public class InMemoryEventStore(IPublisher? publisher = null) : IEventStore
             }
 
             var version = descriptors.Count == 0 ? -1 : descriptors[^1].Version;
+            var now = DateTimeOffset.UtcNow;
             foreach (var @event in eventList)
             {
                 version++;
                 @event.Version = version;
-                descriptors.Add(new EventDescriptor(aggregateId, @event, version));
+                var envelope = new StoredEventEnvelope(aggregateId, version, @event, now);
+                descriptors.Add(envelope);
+                _timeline.Add(envelope);
             }
         }
 
@@ -73,7 +75,19 @@ public class InMemoryEventStore(IPublisher? publisher = null) : IEventStore
                 throw new AggregateNotFoundException(aggregateId);
             }
 
-            IReadOnlyList<Event> result = descriptors.Select(d => d.EventData).ToList();
+            IReadOnlyList<Event> result = descriptors.Select(d => d.Event).ToList();
+            return Task.FromResult(result);
+        }
+    }
+
+    public Task<IReadOnlyList<StoredEventEnvelope>> GetAllEventsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        lock (_lock)
+        {
+            IReadOnlyList<StoredEventEnvelope> result = [.. _timeline];
             return Task.FromResult(result);
         }
     }

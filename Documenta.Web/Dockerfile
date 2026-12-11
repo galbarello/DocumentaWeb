@@ -6,17 +6,18 @@ WORKDIR /src
 # Copy build props and project manifests first for optimal Docker layer caching
 COPY Directory.Build.props Directory.Packages.props ./
 COPY Documenta.Infrastructure/Documenta.Infrastructure.csproj Documenta.Infrastructure/
+COPY Documenta.Domain/Documenta.Domain.csproj Documenta.Domain/
 COPY Documenta.Web/Documenta.Web.csproj Documenta.Web/
 
 RUN dotnet restore Documenta.Web/Documenta.Web.csproj
 
 # Copy source and publish
 COPY Documenta.Infrastructure/ Documenta.Infrastructure/
+COPY Documenta.Domain/ Documenta.Domain/
 COPY Documenta.Web/ Documenta.Web/
 
 RUN dotnet publish Documenta.Web/Documenta.Web.csproj \
     --configuration Release \
-    --no-restore \
     --output /app/publish \
     /p:UseAppHost=false
 

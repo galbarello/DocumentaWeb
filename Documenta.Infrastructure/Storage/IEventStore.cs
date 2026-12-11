@@ -11,4 +11,7 @@ public interface IEventStore
     Task<IReadOnlyList<Event>> GetEventsForAggregateAsync(
         Guid aggregateId,
         CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<StoredEventEnvelope>> GetAllEventsAsync(
+        CancellationToken cancellationToken = default);
 }
