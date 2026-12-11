@@ -1,13 +1,17 @@
 using Documenta.Domain.Documents;
 using Documenta.Domain.ReadModels;
+using Documenta.Domain.Tenancy;
 using Documenta.Infrastructure.Bus;
 using Documenta.Infrastructure.Domain;
 using Documenta.Infrastructure.Storage;
+using Documenta.Infrastructure.Storage.Blobs;
 using Documenta.Web;
 using Documenta.Web.Auth;
 using Documenta.Web.Components;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MongoDB.Driver;
 
@@ -30,10 +34,69 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+builder.Services.AddOpenApi();
 
 var authOptions = builder.Configuration.GetSection(AuthOptions.SectionName).Get<AuthOptions>() ?? new AuthOptions();
+var jwtSigningKeyBytes = authOptions.Jwt.ResolveSigningKeyBytes(allowEphemeralFallback: builder.Environment.IsDevelopment());
+
 builder.Services.AddSingleton(authOptions);
+builder.Services.AddSingleton(authOptions.Jwt);
 builder.Services.AddSingleton<UserDirectory>();
+
+var mongoConnectionString = builder.Configuration.GetConnectionString("MongoDb");
+var usesMongo = !string.IsNullOrWhiteSpace(mongoConnectionString);
+builder.Services.AddSingleton(new StorageRuntimeInfo(usesMongo ? "MongoDB" : "InMemory", usesMongo));
+
+var bus = new InMemoryBus();
+builder.Services.AddSingleton(bus);
+builder.Services.AddSingleton<IBus>(bus);
+builder.Services.AddSingleton<IPublisher>(bus);
+builder.Services.AddSingleton<ISender>(bus);
+
+if (usesMongo)
+{
+    var databaseName = builder.Configuration["MongoDb:DatabaseName"] ?? "documenta";
+    builder.Services.AddSingleton<IMongoClient>(_ => new MongoClient(mongoConnectionString));
+    builder.Services.AddSingleton(sp => sp.GetRequiredService<IMongoClient>().GetDatabase(databaseName));
+    builder.Services.AddSingleton(sp =>
+        new MongoStore(sp.GetRequiredService<IMongoDatabase>(), sp.GetRequiredService<IPublisher>()));
+    builder.Services.AddSingleton<IEventStore>(sp => sp.GetRequiredService<MongoStore>());
+    builder.Services.AddSingleton(sp => new MongoRefreshTokenStore(sp.GetRequiredService<IMongoDatabase>()));
+    builder.Services.AddSingleton<IRefreshTokenStore>(sp => sp.GetRequiredService<MongoRefreshTokenStore>());
+    builder.Services.AddHostedService<MongoIndexInitializer>();
+}
+else
+{
+    builder.Services.AddSingleton<IEventStore>(sp =>
+        new InMemoryEventStore(sp.GetRequiredService<IPublisher>()));
+    builder.Services.AddSingleton<IRefreshTokenStore, InMemoryRefreshTokenStore>();
+}
+
+var blobOptions = builder.Configuration.GetSection(BlobStorageOptions.SectionName).Get<BlobStorageOptions>() ?? new BlobStorageOptions();
+builder.Services.AddSingleton(blobOptions);
+if (blobOptions.UsesS3)
+{
+    builder.Services.AddSingleton<IBlobStorage>(_ => new S3BlobStorage(blobOptions));
+    builder.Services.AddHostedService<BlobStorageInitializer>();
+}
+else
+{
+    builder.Services.AddSingleton<IBlobStorage>(_ => new InMemoryBlobStorage(blobOptions));
+}
+
+builder.Services.AddSingleton(sp => new JwtTokenService(
+    authOptions.Jwt,
+    jwtSigningKeyBytes,
+    sp.GetRequiredService<IRefreshTokenStore>(),
+    sp.GetRequiredService<UserDirectory>()));
+
+var jwtValidationParams = new JwtTokenService(
+    authOptions.Jwt,
+    jwtSigningKeyBytes,
+    new InMemoryRefreshTokenStore(),
+    new UserDirectory(authOptions)).CreateValidationParameters();
+
+const string ApiAuthSchemes = $"{JwtBearerDefaults.AuthenticationScheme},{CookieAuthenticationDefaults.AuthenticationScheme}";
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
@@ -46,36 +109,19 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
         options.SlidingExpiration = true;
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
+    })
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = jwtValidationParams;
     });
-builder.Services.AddAuthorization();
+
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy("ApiAuthenticated", policy =>
+        policy.AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme, CookieAuthenticationDefaults.AuthenticationScheme)
+            .RequireAuthenticatedUser());
+
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddScoped<ICurrentActorService, BlazorCurrentActorService>();
-
-var bus = new InMemoryBus();
-builder.Services.AddSingleton(bus);
-builder.Services.AddSingleton<IBus>(bus);
-builder.Services.AddSingleton<IPublisher>(bus);
-builder.Services.AddSingleton<ISender>(bus);
-
-var mongoConnectionString = builder.Configuration.GetConnectionString("MongoDb");
-var usesMongo = !string.IsNullOrWhiteSpace(mongoConnectionString);
-builder.Services.AddSingleton(new StorageRuntimeInfo(usesMongo ? "MongoDB" : "InMemory", usesMongo));
-
-if (usesMongo)
-{
-    var databaseName = builder.Configuration["MongoDb:DatabaseName"] ?? "documenta";
-    builder.Services.AddSingleton<IMongoClient>(_ => new MongoClient(mongoConnectionString));
-    builder.Services.AddSingleton(sp => sp.GetRequiredService<IMongoClient>().GetDatabase(databaseName));
-    builder.Services.AddSingleton(sp =>
-        new MongoStore(sp.GetRequiredService<IMongoDatabase>(), sp.GetRequiredService<IPublisher>()));
-    builder.Services.AddSingleton<IEventStore>(sp => sp.GetRequiredService<MongoStore>());
-    builder.Services.AddHostedService<MongoIndexInitializer>();
-}
-else
-{
-    builder.Services.AddSingleton<IEventStore>(sp =>
-        new InMemoryEventStore(sp.GetRequiredService<IPublisher>()));
-}
 
 builder.Services.AddSingleton(typeof(IRepository<>), typeof(Repository<>));
 
@@ -106,8 +152,9 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
 app.MapStaticAssets();
+app.MapOpenApi();
 
-// Auth endpoints (cookie sign-in / demo switch / sign-out)
+// Cookie Auth endpoints (Web UI)
 static string SanitizeReturnUrl(string? returnUrl) =>
     !string.IsNullOrWhiteSpace(returnUrl)
     && returnUrl.StartsWith('/')
@@ -123,15 +170,15 @@ app.MapPost("/auth/login", async (
     [FromForm] string password,
     [FromForm] string? returnUrl) =>
 {
-    var actor = directory.Authenticate(username, password);
-    if (actor is null)
+    var user = directory.AuthenticateFull(username, password);
+    if (user is null)
     {
         return Results.Redirect($"/login?error=invalid&returnUrl={Uri.EscapeDataString(SanitizeReturnUrl(returnUrl))}");
     }
 
     await httpContext.SignInAsync(
         CookieAuthenticationDefaults.AuthenticationScheme,
-        UserDirectory.CreatePrincipal(actor));
+        UserDirectory.CreatePrincipal(user));
 
     return Results.Redirect(SanitizeReturnUrl(returnUrl));
 });
@@ -142,15 +189,15 @@ app.MapPost("/auth/demo-login", async (
     [FromForm] string username,
     [FromForm] string? returnUrl) =>
 {
-    var actor = directory.FindDemoActor(username);
-    if (actor is null)
+    var user = directory.FindDemoUser(username);
+    if (user is null)
     {
         return Results.Redirect("/login?error=invalid");
     }
 
     await httpContext.SignInAsync(
         CookieAuthenticationDefaults.AuthenticationScheme,
-        UserDirectory.CreatePrincipal(actor));
+        UserDirectory.CreatePrincipal(user));
 
     return Results.Redirect(SanitizeReturnUrl(returnUrl));
 });
@@ -160,6 +207,138 @@ app.MapPost("/auth/logout", async (HttpContext httpContext) =>
     await httpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
     return Results.Redirect("/login");
 });
+
+// Versioned REST API v1 (Mobile PWA & External Integrations)
+var apiV1 = app.MapGroup("/api/v1");
+
+apiV1.MapPost("/auth/token", async (
+    TokenLoginRequest request,
+    UserDirectory directory,
+    JwtTokenService tokenService,
+    CancellationToken ct) =>
+{
+    var user = directory.AuthenticateFull(request.Username, request.Password);
+    if (user is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var pair = await tokenService.IssueTokenPairAsync(user, cancellationToken: ct);
+    return Results.Ok(pair);
+}).DisableAntiforgery();
+
+apiV1.MapPost("/auth/refresh", async (
+    RefreshTokenRequest request,
+    JwtTokenService tokenService,
+    CancellationToken ct) =>
+{
+    var pair = await tokenService.RefreshAsync(request.RefreshToken, ct);
+    return pair is null ? Results.Unauthorized() : Results.Ok(pair);
+}).DisableAntiforgery();
+
+apiV1.MapPost("/auth/revoke", async (
+    RefreshTokenRequest request,
+    JwtTokenService tokenService,
+    CancellationToken ct) =>
+{
+    await tokenService.RevokeAsync(request.RefreshToken, ct);
+    return Results.NoContent();
+}).DisableAntiforgery();
+
+apiV1.MapGet("/auth/me", (HttpContext httpContext) =>
+{
+    var tenantActor = httpContext.User.ToTenantActorContext();
+    return Results.Ok(new
+    {
+        tenantActor.ActorId,
+        tenantActor.DisplayName,
+        tenantActor.TenantId,
+        tenantActor.ContractorOrgId,
+        tenantActor.AssignedSiteId,
+        tenantActor.AuthorizedTenantIds,
+        Roles = tenantActor.Roles.Select(r => r.ToString()).ToList()
+    });
+}).RequireAuthorization(new AuthorizeAttribute { AuthenticationSchemes = ApiAuthSchemes });
+
+// Tenant-isolated evidence blob endpoints
+apiV1.MapPost("/tenants/{tenantId}/evidence", async (
+    string tenantId,
+    HttpContext httpContext,
+    IBlobStorage blobStorage,
+    CancellationToken ct) =>
+{
+    var actor = httpContext.User.ToTenantActorContext();
+    try
+    {
+        TenantAuthorizationGuard.EnsureTenantAccess(actor, tenantId);
+        if (!actor.IsPlatformAdmin
+            && !actor.HasRole(GatePassRole.HostAdmin)
+            && !actor.HasRole(GatePassRole.ContractorAdmin)
+            && !actor.HasRole(GatePassRole.ContractorWorker))
+        {
+            return Results.Json(
+                new { Code = "tenant-forbidden", Error = "Insufficient role to upload compliance evidence." },
+                statusCode: StatusCodes.Status403Forbidden);
+        }
+
+        if (!httpContext.Request.HasFormContentType)
+        {
+            return Results.BadRequest(new { Error = "Multipart form-data with a 'file' field is required." });
+        }
+
+        var form = await httpContext.Request.ReadFormAsync(ct);
+        var file = form.Files.GetFile("file") ?? form.Files.FirstOrDefault();
+        if (file is null)
+        {
+            return Results.BadRequest(new { Error = "Missing 'file' upload." });
+        }
+
+        await using var stream = file.OpenReadStream();
+        var stored = await blobStorage.PutEvidenceAsync(tenantId, stream, file.FileName, file.ContentType, ct);
+        return Results.Ok(stored);
+    }
+    catch (DomainError ex) when (ex.Name == "tenant-forbidden")
+    {
+        return Results.Json(
+            new { Code = ex.Name, Error = ex.Message },
+            statusCode: StatusCodes.Status403Forbidden);
+    }
+    catch (DomainError ex)
+    {
+        return Results.BadRequest(new { Code = ex.Name, Error = ex.Message });
+    }
+}).RequireAuthorization(new AuthorizeAttribute { AuthenticationSchemes = ApiAuthSchemes }).DisableAntiforgery();
+
+apiV1.MapGet("/tenants/{tenantId}/evidence/{*storageKey}", async (
+    string tenantId,
+    string storageKey,
+    HttpContext httpContext,
+    IBlobStorage blobStorage,
+    CancellationToken ct) =>
+{
+    var actor = httpContext.User.ToTenantActorContext();
+    try
+    {
+        TenantAuthorizationGuard.EnsureTenantAccess(actor, tenantId);
+        var blob = await blobStorage.GetAsync(tenantId, storageKey, ct);
+        if (blob is null)
+        {
+            return Results.NotFound();
+        }
+
+        return Results.File(blob.Content, blob.ContentType, blob.FileName);
+    }
+    catch (DomainError ex) when (ex.Name == "tenant-forbidden")
+    {
+        return Results.Json(
+            new { Code = ex.Name, Error = ex.Message },
+            statusCode: StatusCodes.Status403Forbidden);
+    }
+    catch (DomainError ex)
+    {
+        return Results.BadRequest(new { Code = ex.Name, Error = ex.Message });
+    }
+}).RequireAuthorization(new AuthorizeAttribute { AuthenticationSchemes = ApiAuthSchemes });
 
 // Health & readiness probes
 app.MapGet("/health/live", () => Results.Ok(new
@@ -176,6 +355,7 @@ async Task<IResult> CheckReadinessAsync(IServiceProvider services, CancellationT
         {
             Status = "Healthy",
             Storage = "InMemory",
+            BlobStorage = blobOptions.UsesS3 ? "S3" : "InMemory",
             TimestampUtc = DateTimeOffset.UtcNow
         });
     }
@@ -188,6 +368,7 @@ async Task<IResult> CheckReadinessAsync(IServiceProvider services, CancellationT
         {
             Status = "Healthy",
             Storage = "MongoDB",
+            BlobStorage = blobOptions.UsesS3 ? "S3" : "InMemory",
             TimestampUtc = DateTimeOffset.UtcNow
         });
     }
@@ -224,3 +405,5 @@ await app.RunAsync();
 return 0;
 
 public sealed record StorageRuntimeInfo(string Mode, bool UsesMongo);
+public sealed record TokenLoginRequest(string Username, string Password);
+public sealed record RefreshTokenRequest(string RefreshToken);
