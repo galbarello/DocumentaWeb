@@ -1,34 +1,25 @@
-using System;
-using Documenta.Infraestructure;
-using System.Collections.Generic;
-using NUnit.Framework;
-using System.Linq;
-using System.Text;
+using Documenta.Infrastructure;
 
-namespace Documenta.Tests
+namespace Documenta.Tests;
+
+/// <summary>
+/// Helper event that allows test domain services to be configured as lightweight event-sourced steps.
+/// </summary>
+public sealed class SpecSetupEvent : Event, IAmFakeEventForTesting
 {
+    private readonly string _describe;
 
-	/// <summary>
-	/// Helper event, which allows us to turn test domain services into light-weight
-	/// event-sourced classes
-	/// </summary>
-	/// <typeparam name="T"></typeparam>
-	public sealed class SpecSetupEvent : Event, IAmFakeEventForTesting 
-	{
-		public string FakeType { get { return null; } }
+    public string? FakeType => null;
+    public Action Apply { get; }
 
-		readonly string _describe;
-		public readonly Action Apply;
+    public SpecSetupEvent(Action apply, string describe, params object[] args)
+    {
+        ArgumentNullException.ThrowIfNull(apply);
+        ArgumentNullException.ThrowIfNull(describe);
 
-		public SpecSetupEvent(Action apply, string describe, params object[] args)
-		{
-			Apply = apply;
-			_describe = string.Format(describe, args);
-		}
-		public override string ToString()
-		{
-			return _describe;
-		}
-	}
+        Apply = apply;
+        _describe = args.Length == 0 ? describe : string.Format(describe, args);
+    }
 
+    public override string ToString() => _describe;
 }

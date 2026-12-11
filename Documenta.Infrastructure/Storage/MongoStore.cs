@@ -1,0 +1,163 @@
+using System.Text.Json;
+using Documenta.Infrastructure.Bus;
+using MongoDB.Bson;
+using MongoDB.Driver;
+
+namespace Documenta.Infrastructure.Storage;
+
+public class MongoStore : IEventStore
+{
+    private readonly IMongoDatabase _database;
+    private readonly IMongoCollection<StoredEventDocument> _collection;
+    private readonly IPublisher? _publisher;
+    private readonly JsonSerializerOptions _serializerOptions;
+
+    public MongoStore(
+        IMongoDatabase database,
+        IPublisher? publisher = null,
+        string collectionName = "events",
+        JsonSerializerOptions? serializerOptions = null)
+    {
+        ArgumentNullException.ThrowIfNull(database);
+        ArgumentException.ThrowIfNullOrWhiteSpace(collectionName);
+
+        _database = database;
+        _collection = database.GetCollection<StoredEventDocument>(collectionName);
+        _publisher = publisher;
+        _serializerOptions = serializerOptions ?? new JsonSerializerOptions(JsonSerializerDefaults.Web);
+    }
+
+    public async Task EnsureIndexesAsync(CancellationToken cancellationToken = default)
+    {
+        var indexKeys = Builders<StoredEventDocument>.IndexKeys
+            .Ascending(d => d.AggregateId)
+            .Ascending(d => d.Version);
+
+        var indexModel = new CreateIndexModel<StoredEventDocument>(
+            indexKeys,
+            new CreateIndexOptions
+            {
+                Name = "ux_aggregate_version",
+                Unique = true
+            });
+
+        await _collection.Indexes.CreateOneAsync(indexModel, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    public async Task<bool> PingAsync(CancellationToken cancellationToken = default)
+    {
+        var command = new BsonDocument("ping", 1);
+        await _database.RunCommandAsync<BsonDocument>(command, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        return true;
+    }
+
+    public async Task SaveEventsAsync(
+        Guid aggregateId,
+        IEnumerable<Event> events,
+        int expectedVersion,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(events);
+
+        var eventList = events as IList<Event> ?? events.ToList();
+        if (eventList.Count == 0)
+        {
+            return;
+        }
+
+        var latest = await _collection
+            .Find(d => d.AggregateId == aggregateId)
+            .SortByDescending(d => d.Version)
+            .Limit(1)
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var currentVersion = latest?.Version ?? -1;
+        if (expectedVersion != -1 && currentVersion != expectedVersion)
+        {
+            throw new ConcurrencyException(aggregateId, expectedVersion, currentVersion);
+        }
+
+        var version = expectedVersion == -1 ? currentVersion : expectedVersion;
+        var documents = new List<StoredEventDocument>(eventList.Count);
+        var now = DateTimeOffset.UtcNow;
+
+        foreach (var @event in eventList)
+        {
+            version++;
+            @event.Version = version;
+
+            var eventType = @event.GetType();
+            var typeName = eventType.AssemblyQualifiedName
+                ?? throw new InvalidOperationException($"Cannot resolve assembly-qualified name for event type '{eventType}'.");
+
+            documents.Add(new StoredEventDocument
+            {
+                AggregateId = aggregateId,
+                Version = version,
+                EventType = typeName,
+                Payload = JsonSerializer.Serialize(@event, eventType, _serializerOptions),
+                TimestampUtc = now
+            });
+        }
+
+        try
+        {
+            await _collection.InsertManyAsync(documents, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (MongoBulkWriteException<StoredEventDocument> ex) when (ex.WriteErrors.Any(e => e.Category == ServerErrorCategory.DuplicateKey))
+        {
+            throw new ConcurrencyException(
+                $"Concurrency conflict while saving events for aggregate '{aggregateId}'.",
+                ex);
+        }
+        catch (MongoWriteException ex) when (ex.WriteError.Category == ServerErrorCategory.DuplicateKey)
+        {
+            throw new ConcurrencyException(
+                $"Concurrency conflict while saving events for aggregate '{aggregateId}'.",
+                ex);
+        }
+
+        if (_publisher is not null)
+        {
+            foreach (var @event in eventList)
+            {
+                await _publisher.PublishAsync(@event, cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    public async Task<IReadOnlyList<Event>> GetEventsForAggregateAsync(
+        Guid aggregateId,
+        CancellationToken cancellationToken = default)
+    {
+        var documents = await _collection
+            .Find(d => d.AggregateId == aggregateId)
+            .SortBy(d => d.Version)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        if (documents.Count == 0)
+        {
+            throw new AggregateNotFoundException(aggregateId);
+        }
+
+        var events = new List<Event>(documents.Count);
+        foreach (var doc in documents)
+        {
+            var eventType = Type.GetType(doc.EventType)
+                ?? throw new InvalidOperationException($"Unable to resolve event type '{doc.EventType}'.");
+
+            var deserialized = JsonSerializer.Deserialize(doc.Payload, eventType, _serializerOptions) as Event
+                ?? throw new InvalidOperationException($"Failed to deserialize payload for event type '{doc.EventType}'.");
+
+            deserialized.Version = doc.Version;
+            events.Add(deserialized);
+        }
+
+        return events;
+    }
+}

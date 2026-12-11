@@ -1,0 +1,30 @@
+# Git & VCS
+.git
+.gitignore
+.github
+
+# Build outputs
+**/bin/
+**/obj/
+**/out/
+TestResults/
+
+# IDE & Editor files
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userprefs
+*.DotSettings.user
+
+# Docker & local environment secrets
+**/Dockerfile*
+compose*.yaml
+docker-compose*.yml
+.dockerignore
+.env
+.env.*
+
+# Documentation
+*.md

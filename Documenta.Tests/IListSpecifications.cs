@@ -1,16 +1,6 @@
-using System;
-using Documenta.Infraestructure;
-using System.Collections.Generic;
-using NUnit.Framework;
-using System.Linq;
-using System.Text;
+namespace Documenta.Tests;
 
-namespace Documenta.Tests
+public interface IListSpecifications
 {
-
-	public interface IListSpecifications
-	{
-		IEnumerable<SpecificationInfo> ListSpecifications();
-	}
-	
+    IEnumerable<SpecificationInfo> ListSpecifications();
 }

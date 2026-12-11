@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="Documenta.Infrastructure/Documenta.Infrastructure.csproj" />
+  <Project Path="Documenta.Console/Documenta.Console.csproj" />
+  <Project Path="Documenta.Web/Documenta.Web.csproj" />
+  <Project Path="Documenta.Tests/Documenta.Tests.csproj" />
+</Solution>

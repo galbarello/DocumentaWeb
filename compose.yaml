@@ -1,0 +1,66 @@
+name: documenta
+
+services:
+  mongo:
+    image: mongo:8.0
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-documenta}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-dev-only-password}
+      MONGO_INITDB_DATABASE: ${MONGO_DB_NAME:-documenta}
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - documenta-net
+
+  web:
+    image: ${IMAGE_REGISTRY:-ghcr.io/galbarello}/documenta-web:${IMAGE_TAG:-latest}
+    build:
+      context: .
+      dockerfile: Documenta.Web/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__MongoDb: "mongodb://${MONGO_ROOT_USER:-documenta}:${MONGO_ROOT_PASSWORD:-dev-only-password}@mongo:27017/${MONGO_DB_NAME:-documenta}?authSource=admin"
+      MongoDb__DatabaseName: ${MONGO_DB_NAME:-documenta}
+    ports:
+      - "${WEB_PORT:-8080}:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - documenta-net
+
+  console:
+    image: ${IMAGE_REGISTRY:-ghcr.io/galbarello}/documenta-console:${IMAGE_TAG:-latest}
+    build:
+      context: .
+      dockerfile: Documenta.Console/Dockerfile
+    profiles:
+      - tools
+    depends_on:
+      mongo:
+        condition: service_healthy
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - documenta-net
+
+volumes:
+  mongo_data:
+
+networks:
+  documenta-net:
+    driver: bridge

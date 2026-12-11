@@ -1,272 +1,271 @@
-using System;
-using Documenta.Infraestructure;
-using System.Collections.Generic;
-using NUnit.Framework;
-using System.Linq;
 using System.Text;
-using Documenta.Infraestructure.Domain;
+using Documenta.Infrastructure;
+using Documenta.Infrastructure.Domain;
+using NUnit.Framework;
 
-namespace Documenta.Tests
+namespace Documenta.Tests;
+
+/// <summary>
+/// Base class for testing application services that host event-sourced aggregates.
+/// </summary>
+public abstract class ApplicationServiceSpec : IListSpecifications
 {
-	/// <summary>
-	/// Base class for testing application services that host aggregates with
-	/// event sourcing
-	/// </summary>
-	public abstract class application_service_spec : IListSpecifications 
-	{
-		readonly List<Event> _given = new List<Event>();
+    private readonly List<Event> _given = [];
+    private readonly List<Event> _then = [];
+    private readonly List<Event> _givenEvents = [];
+    private Command? _when;
+    private bool _thenWasCalled;
+    private bool _dontExecuteOnExpect;
 
-		Command _when;
-		readonly List<Event> _then = new List<Event>();
-		readonly List<Event> _givenEvents = new List<Event>();
-		bool _thenWasCalled;
+    public Func<string> GetSpecificationName { get; set; } = () => TestContext.CurrentContext.Test.Name;
 
-		protected static DateTime Date(int year, int month = 1, int day = 1, int hour = 0)
-		{
-			return new DateTime(year, month, day, hour, 0, 0, DateTimeKind.Unspecified);
-		}
+    protected static DateTime Date(int year, int month = 1, int day = 1, int hour = 0) =>
+        new(year, month, day, hour, 0, 0, DateTimeKind.Unspecified);
 
-		protected static DateTime Time(int hour, int minute = 0, int second = 0)
-		{
-			return new DateTime(2011, 1, 1, hour, minute, second, DateTimeKind.Unspecified);
-		}
+    protected static DateTime Time(int hour, int minute = 0, int second = 0) =>
+        new(2011, 1, 1, hour, minute, second, DateTimeKind.Unspecified);
 
-		protected abstract void SetupServices();
+    protected abstract void SetupServices();
 
-		protected class ExceptionThrown : Event, IAmFakeEventForTesting
-		{
+    protected abstract Task<Event[]> ExecuteCommandAsync(Event[] store, Command command);
 
-			public string Name { get; set; }
+    protected sealed class ExceptionThrown(string? name) : Event, IAmFakeEventForTesting
+    {
+        public string? Name { get; } = name;
+        public string? FakeType => Name;
 
-			public string FakeType { get { return Name; } }
+        public override string ToString() => $"Domain error '{Name}'";
+    }
 
-			public ExceptionThrown(string name)
-			{
-				Name = name;
-			}
+    protected void GivenMessages(params Event[] events)
+    {
+        _given.AddRange(events);
+        foreach (var @event in events)
+        {
+            if (@event is SpecSetupEvent setup)
+            {
+                setup.Apply();
+            }
+            else
+            {
+                _givenEvents.Add(@event);
+            }
+        }
+    }
 
-			public override string ToString()
-			{
-				return string.Format("Domain error '{0}'", Name);
-			}
-		}
+    protected void WhenMessage(Command command)
+    {
+        _when = command;
+    }
 
-		protected void GivenMessages(params Event[] g)
-		{
-			_given.AddRange(g);
-			foreach (var @event in g)
-			{
-				var setup = @event as SpecSetupEvent;
-				if (setup != null)
-				{
-					setup.Apply();
-				}
-				else _givenEvents.Add(@event);
-			}
-		}
+    [SetUp]
+    public void SetUpSpecification()
+    {
+        _when = null;
+        _given.Clear();
+        _then.Clear();
+        _thenWasCalled = false;
+        _givenEvents.Clear();
+        SetupServices();
+    }
 
-		protected void WhenMessage(Command command)
-		{
-			_when = command;
-		}
+    [TearDown]
+    public void TeardownSpecification()
+    {
+        if (!_thenWasCalled)
+        {
+            Assert.Fail("THEN was not called from the unit test.");
+        }
+    }
 
-		[SetUp]
-		public void SetUpSpecification()
-		{
-			_when = null;
-			_given.Clear();
-			_then.Clear();
-			_thenWasCalled = false;
-			_givenEvents.Clear();
-			SetupServices();
-		}
+    public Task ExpectErrorAsync(string error) => ExpectMessagesAsync(new ExceptionThrown(error));
 
-		public Func<string> GetSpecificationName = () => TestContext.CurrentContext.Test.Name;
+    public async Task ExpectMessagesAsync(params Event[] expected)
+    {
+        _thenWasCalled = true;
+        _then.AddRange(expected);
 
-		[TearDown]
-		public void TeardownSpecification()
-		{
-			if (!_thenWasCalled)
-				Assert.Fail("THEN was not called from the unit test");
-		}
+        if (_dontExecuteOnExpect)
+        {
+            return;
+        }
 
-		protected void PrintSpecification()
-		{
-			Console.WriteLine("Fixture:       {0}", GetType().Name.Replace("_", " "));
-			Console.WriteLine("Specification: {0}", GetSpecificationName().Replace("_", " "));
+        if (_when is null)
+        {
+            Assert.Fail("WHEN command was not set before calling ExpectMessagesAsync.");
+            return;
+        }
 
-			Console.WriteLine();
-			if (_given.Any())
-			{
-				Console.WriteLine("GIVEN:");
+        Event[] actual;
+        var givenEvents = _givenEvents.ToArray();
 
-				for (var i = 0; i < _given.Count; i++)
-				{
-					PrintAdjusted("  " + (i + 1) + ". ", _given[i].ToString().Trim());
-				}
-			}
-			else
-			{
-				Console.WriteLine("GIVEN no events");
-			}
+        try
+        {
+            actual = await ExecuteCommandAsync(givenEvents, _when).ConfigureAwait(false);
+        }
+        catch (DomainError ex)
+        {
+            actual = [new ExceptionThrown(ex.Name)];
+        }
 
-			if (_when != null)
-			{
-				Console.WriteLine();
-				Console.WriteLine("WHEN:");
-				PrintAdjusted("  ", _when.ToString().Trim());
-			}
+        var results = CompareAssert([.. _then], actual).ToArray();
 
-			Console.WriteLine();
+        PrintSpecification();
+        PrintResults(results);
 
-			if (_then.Any())
-			{
-				Console.WriteLine("THEN:");
-				for (int i = 0; i < _then.Count; i++)
-				{
-					PrintAdjusted("  " + (i + 1) + ". ", _then[i].ToString().Trim());
-				}
-			}
-			else
-			{
-				Console.WriteLine("THEN nothing.");
-			}
-		}
+        if (results.Any(r => r.Failure is not null))
+        {
+            Assert.Fail("Specification failed.");
+        }
+    }
 
-		protected void PrintResults(ICollection<ExpectResult> exs)
-		{
-			var results = exs.ToArray();
-			var failures = results.Where(f => f.Failure != null).ToArray();
-			if (!failures.Any())
-			{
-				Console.WriteLine();
-				Console.WriteLine("Results: [Passed]");
-				return;
-			}
-			Console.WriteLine();
-			Console.WriteLine("Results: [Failed]");
+    protected void PrintSpecification()
+    {
+        TestContext.Out.WriteLine($"Fixture:       {GetType().Name.Replace("_", " ")}");
+        TestContext.Out.WriteLine($"Specification: {GetSpecificationName().Replace("_", " ")}");
+        TestContext.Out.WriteLine();
 
-			for (int i = 0; i < results.Length; i++)
-			{
-				PrintAdjusted("  " + (i + 1) + ". ", results[i].Expectation);
-				PrintAdjusted("     ", results[i].Failure ?? "PASS");
-			}
-		}
+        if (_given.Count > 0)
+        {
+            TestContext.Out.WriteLine("GIVEN:");
+            for (var i = 0; i < _given.Count; i++)
+            {
+                PrintAdjusted($"  {i + 1}. ", (_given[i].ToString() ?? string.Empty).Trim());
+            }
+        }
+        else
+        {
+            TestContext.Out.WriteLine("GIVEN no events");
+        }
 
-		protected abstract Event[] ExecuteCommand(Event[] store, Command cmd);
+        if (_when is not null)
+        {
+            TestContext.Out.WriteLine();
+            TestContext.Out.WriteLine("WHEN:");
+            PrintAdjusted("  ", (_when.ToString() ?? string.Empty).Trim());
+        }
 
-		public void ExpectError(string error)
-		{
-			ExpectMessages(new ExceptionThrown(error));
-		}
+        TestContext.Out.WriteLine();
 
-		bool _dontExecuteOnExpect;
+        if (_then.Count > 0)
+        {
+            TestContext.Out.WriteLine("THEN:");
+            for (var i = 0; i < _then.Count; i++)
+            {
+                PrintAdjusted($"  {i + 1}. ", (_then[i].ToString() ?? string.Empty).Trim());
+            }
+        }
+        else
+        {
+            TestContext.Out.WriteLine("THEN nothing.");
+        }
+    }
 
-		public void ExpectMessages(params Event[] g)
-		{
-			_thenWasCalled = true;
-			_then.AddRange(g);
+    protected void PrintResults(ICollection<ExpectResult> expectations)
+    {
+        var results = expectations.ToArray();
+        var failures = results.Where(f => f.Failure is not null).ToArray();
+        if (failures.Length == 0)
+        {
+            TestContext.Out.WriteLine();
+            TestContext.Out.WriteLine("Results: [Passed]");
+            return;
+        }
 
-			IEnumerable<Event> actual;
-			var givenEvents = _givenEvents.ToArray();
+        TestContext.Out.WriteLine();
+        TestContext.Out.WriteLine("Results: [Failed]");
 
-			if (_dontExecuteOnExpect) return;
-			try
-			{
-				actual = ExecuteCommand(givenEvents, _when);
-			}
-			catch (DomainError e)
-			{
-				actual = new Event[] { new ExceptionThrown(e.Name) };
-			}
+        for (var i = 0; i < results.Length; i++)
+        {
+            PrintAdjusted($"  {i + 1}. ", results[i].Expectation);
+            PrintAdjusted("     ", results[i].Failure ?? "PASS");
+        }
+    }
 
-			var results = CompareAssert(_then.ToArray(), actual.ToArray()).ToArray();
+    public static string GetAdjusted(string prefix, string text)
+    {
+        var first = true;
+        var builder = new StringBuilder();
+        foreach (var line in text.Split([Environment.NewLine], StringSplitOptions.None))
+        {
+            builder.Append(first ? prefix : new string(' ', prefix.Length));
+            builder.AppendLine(line);
+            first = false;
+        }
 
-			PrintSpecification();
-			PrintResults(results);
+        return builder.ToString();
+    }
 
-			if (results.Any(r => r.Failure != null))
-				Assert.Fail("Specification failed");
-		}
+    private static void PrintAdjusted(string prefix, string text) =>
+        TestContext.Out.Write(GetAdjusted(prefix, text));
 
-		public static string GetAdjusted(string adj, string text)
-		{
-			var first = true;
-			var builder = new StringBuilder();
-			foreach (var s in text.Split(new[] { Environment.NewLine }, StringSplitOptions.None))
-			{
-				builder.Append(first ? adj : new string(' ', adj.Length));
-				builder.AppendLine(s);
-				first = false;
-			}
-			return builder.ToString();
-		}
+    protected static IEnumerable<ExpectResult> CompareAssert(Event[] expected, Event[] actual)
+    {
+        var max = Math.Max(expected.Length, actual.Length);
 
-		static void PrintAdjusted(string adj, string text)
-		{
-			Console.Write(GetAdjusted(adj, text));
-		}
+        for (var i = 0; i < max; i++)
+        {
+            var ex = i < expected.Length ? expected[i] : null;
+            var ac = i < actual.Length ? actual[i] : null;
 
-		protected static IEnumerable<ExpectResult> CompareAssert(
-			Event[] expected,
-			Event[] actual)
-		{
-			var max = Math.Max(expected.Length, actual.Length);
+            var expectedString = ex?.ToString() ?? "No event expected";
+            var actualString = ac?.ToString() ?? "No event actually";
 
-			for (int i = 0; i < max; i++)
-			{
-				var ex = expected.Skip(i).FirstOrDefault();
-				var ac = actual.Skip(i).FirstOrDefault();
+            var result = new ExpectResult { Expectation = expectedString };
 
-				var expectedString = ex == null ? "No event expected" : ex.ToString();
-				var actualString = ac == null ? "No event actually" : ac.ToString();
+            var realDiff = CompareObjects.FindDifferences(ex, ac);
+            if (!string.IsNullOrEmpty(realDiff))
+            {
+                var stringRepresentationsDiffer = expectedString != actualString;
+                result.Failure = stringRepresentationsDiffer
+                    ? GetAdjusted("Was:  ", actualString)
+                    : GetAdjusted("Diff: ", realDiff);
+            }
 
-				var result = new ExpectResult { Expectation = expectedString };
+            yield return result;
+        }
+    }
 
-				var realDiff = CompareObjects.FindDifferences(ex, ac);
-				if (!string.IsNullOrEmpty(realDiff))
-				{
-					var stringRepresentationsDiffer = expectedString != actualString;
+    public sealed class ExpectResult
+    {
+        public string? Failure { get; set; }
+        public string Expectation { get; init; } = string.Empty;
+    }
 
-					result.Failure = stringRepresentationsDiffer ?
-					                 GetAdjusted("Was:  ", actualString) :
-					                 GetAdjusted("Diff: ", realDiff);
-				}
+    public IEnumerable<SpecificationInfo> ListSpecifications()
+    {
+        var type = GetType();
+        if (type.IsAbstract)
+        {
+            yield break;
+        }
 
-				yield return result;
-			}
-		}
+        _dontExecuteOnExpect = true;
+        try
+        {
+            var methods = type.GetMethods().Where(m => m.IsDefined(typeof(TestAttribute), true)).ToArray();
+            foreach (var method in methods)
+            {
+                SetUpSpecification();
+                var invocation = method.Invoke(this, null);
+                if (invocation is Task task)
+                {
+                    task.GetAwaiter().GetResult();
+                }
 
-		public class ExpectResult
-		{
-			public string Failure;
-			public string Expectation;
-		}
-
-
-		public IEnumerable<SpecificationInfo> ListSpecifications()
-		{
-			var type = GetType();
-
-			if (type.IsAbstract)
-				yield break;
-			_dontExecuteOnExpect = true;
-
-			var myMethods = GetType().GetMethods().Where(m => m.IsDefined(typeof(TestAttribute), true)).ToArray();
-			foreach (var method in myMethods)
-			{
-				SetUpSpecification();
-				method.Invoke(this, null);
-				yield return new SpecificationInfo
-				{
-					CaseName = method.Name.Replace("_", " "),
-					GroupName = type.Name.Replace("_", " "),
-					Given = _givenEvents.Cast<Event>().ToArray(),
-					When = _when,
-					Then = _then.Cast<Event>().ToArray()
-				};
-			}
-		}
-	}
+                yield return new SpecificationInfo
+                {
+                    CaseName = method.Name.Replace("_", " "),
+                    GroupName = type.Name.Replace("_", " "),
+                    Given = [.. _givenEvents],
+                    When = _when,
+                    Then = [.. _then]
+                };
+            }
+        }
+        finally
+        {
+            _dontExecuteOnExpect = false;
+        }
+    }
 }
-
