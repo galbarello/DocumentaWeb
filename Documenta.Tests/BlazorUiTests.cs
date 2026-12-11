@@ -6,6 +6,7 @@ using Documenta.Infrastructure.Bus;
 using Documenta.Infrastructure.Domain;
 using Documenta.Infrastructure.Storage;
 using Documenta.Web;
+using Documenta.Web.Auth;
 using Documenta.Web.Components.Pages;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
@@ -56,7 +57,8 @@ public class BlazorUiTests
         CreateContextWithStore(null);
 
     private static (BunitContext Context, InMemoryBus Bus, InMemoryDocumentReadStore ReadStore, InMemoryEventStore Store) CreateDetailedContext(
-        Func<IEventStore, IEventStore>? wrapStore = null)
+        Func<IEventStore, IEventStore>? wrapStore = null,
+        ActorContext? currentActor = null)
     {
         var ctx = new BunitContext();
         var bus = new InMemoryBus();
@@ -66,19 +68,24 @@ public class BlazorUiTests
         var projector = new DocumentReadModelProjector(readStore);
         projector.RegisterOn(bus);
 
+        var timeTravel = new DocumentTimeTravelService(store);
         var repository = new Repository<DocumentAggregate>(store);
-        var handlers = new DocumentCommandHandlers(repository);
+        var handlers = new DocumentCommandHandlers(repository, timeTravel);
         handlers.RegisterOn(bus);
 
+        var actor = currentActor ?? ActorContext.System;
         ctx.Services.AddSingleton<IBus>(bus);
         ctx.Services.AddSingleton<ISender>(bus);
         ctx.Services.AddSingleton<IPublisher>(bus);
         ctx.Services.AddSingleton(store);
         ctx.Services.AddSingleton(readStore);
         ctx.Services.AddSingleton<IDocumentReadStore>(readStore);
-        ctx.Services.AddSingleton(new DocumentTimeTravelService(store));
+        ctx.Services.AddSingleton(timeTravel);
+        ctx.Services.AddSingleton(new DocumentDiffService(timeTravel));
         ctx.Services.AddSingleton(new SampleDataSeeder(bus));
         ctx.Services.AddSingleton(new StorageRuntimeInfo("InMemory", false));
+        ctx.Services.AddSingleton<ICurrentActorService>(new StaticCurrentActorService(actor));
+        ctx.Services.AddSingleton(new UserDirectory(new AuthOptions()));
 
         return (ctx, bus, readStore, rawStore);
     }
@@ -270,5 +277,90 @@ public class BlazorUiTests
         Assert.That(cut.Markup, Does.Not.Contain("Audit chain verified:"));
         Assert.That(cut.Markup, Does.Not.Contain("Total Checked"));
         Assert.That(cut.FindAll(".audit-table"), Is.Empty);
+    }
+
+    [Test]
+    public async Task DocumentDetail_CompareVersionsTab_DisplaysLineAndTitleDiff()
+    {
+        var (ctx, bus, _, _) = CreateDetailedContext();
+        using var _ = ctx;
+
+        var id = Guid.NewGuid();
+        var alice = new ActorContext("alice", "Alice Chen", DocumentRole.Editor);
+        await bus.SendAsync(new CreateDocumentCommand(id, "Policy v1", "Line A\nOld line", alice));
+        await bus.SendAsync(new UpdateDocumentContentCommand(id, "Line A\nNew line", expectedVersion: 0, alice));
+
+        var cut = ctx.Render<DocumentDetail>(parameters => parameters.Add(p => p.Id, id));
+
+        var compareTab = cut.FindAll("button.pill").Single(b => b.TextContent.Trim() == "Compare Versions");
+        compareTab.Click();
+
+        Assert.That(cut.Markup, Does.Contain("v0"));
+        Assert.That(cut.Markup, Does.Contain("Old line"));
+        Assert.That(cut.Markup, Does.Contain("New line"));
+        Assert.That(cut.FindAll(".diff-added"), Has.Count.EqualTo(1));
+        Assert.That(cut.FindAll(".diff-removed"), Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public async Task DocumentDetail_TimeTravelRestore_AppendsRestoredEvent()
+    {
+        var alice = new ActorContext("alice", "Alice Chen", DocumentRole.Editor);
+        var (ctx, bus, readStore, _) = CreateDetailedContext(currentActor: alice);
+        using var _ = ctx;
+
+        var id = Guid.NewGuid();
+        await bus.SendAsync(new CreateDocumentCommand(id, "Original Title", "Original Body", alice));
+        await bus.SendAsync(new RenameDocumentCommand(id, "Wrong Title", expectedVersion: 0, alice));
+
+        var cut = ctx.Render<DocumentDetail>(parameters => parameters.Add(p => p.Id, id));
+
+        cut.FindAll("button").First(b => b.TextContent.Trim() == "Replay v0").Click();
+        cut.FindAll("button").First(b => b.TextContent.Trim() == "Restore v0").Click();
+
+        var doc = readStore.GetDocument(id);
+        Assert.That(doc!.Title, Is.EqualTo("Original Title"));
+        Assert.That(doc.Version, Is.EqualTo(2));
+        Assert.That(cut.Markup, Does.Contain("DocumentRestoredEvent"));
+    }
+
+    [Test]
+    public async Task DocumentDetail_FourEyesApproval_ShowsReviewBannerAndApprovesAsApprover()
+    {
+        var alice = new ActorContext("alice", "Alice Chen", DocumentRole.Editor);
+        var bob = new ActorContext("bob", "Bob Martinez", DocumentRole.Approver);
+
+        var (ctx, bus, readStore, _) = CreateDetailedContext(currentActor: bob);
+        using var _ = ctx;
+
+        var id = Guid.NewGuid();
+        await bus.SendAsync(new CreateDocumentCommand(id, "Access Policy", "Policy text", alice));
+        await bus.SendAsync(new SubmitForReviewCommand(id, expectedVersion: 0, reviewCycleDays: 90, alice));
+
+        var cut = ctx.Render<DocumentDetail>(parameters => parameters.Add(p => p.Id, id));
+
+        Assert.That(cut.Markup, Does.Contain("Pending Four-Eyes Approval:"));
+        Assert.That(cut.Markup, Does.Contain("Alice Chen"));
+
+        cut.FindAll("button").First(b => b.TextContent.Trim() == "Approve & Publish").Click();
+
+        var doc = readStore.GetDocument(id);
+        Assert.That(doc!.Status, Is.EqualTo(DocumentStatus.Published));
+        Assert.That(doc.LastModifiedBy, Is.EqualTo("Bob Martinez"));
+        Assert.That(doc.NextReviewDueUtc, Is.Not.Null);
+    }
+
+    [Test]
+    public async Task HomePage_ViewerRole_HidesNewDocumentButtonAndShowsSignInLink()
+    {
+        var viewer = new ActorContext("dan", "Dan Patel", DocumentRole.Viewer);
+        var (ctx, _, _, _) = CreateDetailedContext(currentActor: viewer);
+        using var _ = ctx;
+
+        var cut = ctx.Render<Home>();
+
+        Assert.That(cut.Markup, Does.Not.Contain("+ New Document"));
+        Assert.That(cut.Markup, Does.Contain("Switch to Editor"));
+        await Task.CompletedTask;
     }
 }

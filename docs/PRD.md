@@ -199,7 +199,7 @@ Each proposed feature below maps directly to an architectural affordance or expl
 | Release | Theme | Key Deliverables |
 |---|---|---|
 | **v0.1 (Done)** | **Foundation & Event-Sourced MVP** | `.NET 10 LTS`, `Documenta.Infrastructure`, `Documenta.Domain`, Blazor Web App (Workspace, Editor, Event Audit, Time-Travel), MongoDB 8.0 `MongoStore`, chiseled Docker Compose, ADRs, 19 automated tests. |
-| **v0.2 (Next — P0)** | **Audit-Ready Multi-User Control** | OIDC/Cookie Auth + RBAC + Actor attribution (`F1`), SHA-256 event hash-chaining + CLI verifier (`F2`, `F11`), Side-by-side Version Diff & non-destructive Restore (`F3`), Review/Approval workflow (`F4`). |
+| **v0.2 (Done — P0)** | **Audit-Ready Multi-User Control** | Cookie/OIDC-ready Auth + RBAC + Actor attribution (`F1`), SHA-256 event hash-chaining + CLI verifier (`F2`, `F11`), Side-by-side Version Diff & non-destructive Restore (`F3`), Review/Approval workflow with four-eyes enforcement (`F4`). |
 | **v0.3 (P1)** | **Scale & Compliance Portability** | Auditor ZIP/PDF export bundles (`F5`), Policy Acknowledgement tracking (`F6`), Persistent MongoDB read models + text search + Event Type Registry (`F7`), Write REST/OpenAPI + Webhooks (`F8`). |
 | **v1.0 (P2)** | **Enterprise Ecosystem** | S3/MinIO SHA-256 evidence attachments (`F9`), Self-hosted MCP server for cited policy/audit Q&A (`F10`), multi-replica Redis/MongoDB SignalR & DataProtection support. |
 

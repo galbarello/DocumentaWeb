@@ -13,6 +13,7 @@ This directory captures the architectural and engineering decisions made while m
 | [ADR-0005](0005-blazor-web-app-ui-architecture.md) | .NET 10 Blazor Web App UI & Testing Architecture | Accepted | 2026-12-11 |
 | [ADR-0006](0006-antigravity-multi-agent-factory.md) | Native Antigravity Multi-Agent Factory Setup | Accepted | 2026-12-11 |
 | [ADR-0007](0007-cryptographic-event-hash-chaining.md) | Cryptographic Event Hash Chaining & Integrity Verification | Accepted | 2026-12-11 |
+| [ADR-0008](0008-p0-compliance-auth-diff-approval.md) | P0 Compliance Features — Actor Attribution, RBAC, Version Diff/Restore, and Four-Eyes Approval | Accepted | 2026-12-11 |
 
 ## Adding a New ADR
 

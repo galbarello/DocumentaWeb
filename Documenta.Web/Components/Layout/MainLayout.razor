@@ -1,6 +1,7 @@
 @inherits LayoutComponentBase
 @inject IJSRuntime JS
 @inject StorageRuntimeInfo StorageInfo
+@inject ICurrentActorService ActorService
 
 <div class="app-shell">
     <aside class="sidebar">
@@ -13,6 +14,31 @@
         </div>
 
         <NavMenu />
+
+        <div class="actor-panel">
+            @if (ActorService.IsAuthenticated)
+            {
+                <div class="actor-info">
+                    <div class="actor-name">@ActorService.Current.DisplayName</div>
+                    <span class="badge badge-role">@ActorService.Current.Role</span>
+                </div>
+                <div class="actor-actions">
+                    <a class="btn-icon" href="/login">Switch</a>
+                    <form method="post" action="/auth/logout" style="margin: 0;">
+                        <AntiforgeryToken />
+                        <button type="submit" class="btn-icon">Sign out</button>
+                    </form>
+                </div>
+            }
+            else
+            {
+                <div class="actor-info">
+                    <div class="actor-name">Guest Viewer</div>
+                    <span class="badge badge-archived">Read-only</span>
+                </div>
+                <a class="btn btn-sm btn-primary" href="/login" style="width: 100%; margin-top: 8px;">Sign In</a>
+            }
+        </div>
 
         <div class="sidebar-footer">
             <div class="storage-pill" title="Active event store backend">
@@ -38,6 +64,11 @@
 
 @code {
     private string _theme = "light";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ActorService.RefreshAsync();
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

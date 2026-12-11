@@ -1,11 +1,14 @@
 using Documenta.Domain.Documents;
 using Documenta.Domain.ReadModels;
-using Documenta.Infrastructure;
 using Documenta.Infrastructure.Bus;
 using Documenta.Infrastructure.Domain;
 using Documenta.Infrastructure.Storage;
 using Documenta.Web;
+using Documenta.Web.Auth;
 using Documenta.Web.Components;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Mvc;
 using MongoDB.Driver;
 
 if (args.Contains("--healthcheck", StringComparer.OrdinalIgnoreCase))
@@ -27,6 +30,26 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+
+var authOptions = builder.Configuration.GetSection(AuthOptions.SectionName).Get<AuthOptions>() ?? new AuthOptions();
+builder.Services.AddSingleton(authOptions);
+builder.Services.AddSingleton<UserDirectory>();
+
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.LoginPath = "/login";
+        options.LogoutPath = "/auth/logout";
+        options.Cookie.Name = "documenta.auth";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        options.SlidingExpiration = true;
+        options.ExpireTimeSpan = TimeSpan.FromHours(8);
+    });
+builder.Services.AddAuthorization();
+builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddScoped<ICurrentActorService, BlazorCurrentActorService>();
 
 var bus = new InMemoryBus();
 builder.Services.AddSingleton(bus);
@@ -63,8 +86,9 @@ projector.RegisterOn(bus);
 builder.Services.AddSingleton(readStore);
 builder.Services.AddSingleton<IDocumentReadStore>(readStore);
 builder.Services.AddSingleton(projector);
-builder.Services.AddSingleton<DocumentCommandHandlers>();
 builder.Services.AddSingleton<DocumentTimeTravelService>();
+builder.Services.AddSingleton<DocumentDiffService>();
+builder.Services.AddSingleton<DocumentCommandHandlers>();
 builder.Services.AddSingleton<SampleDataSeeder>();
 builder.Services.AddHostedService<DocumentProjectionInitializer>();
 
@@ -78,8 +102,64 @@ if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
 }
 
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseAntiforgery();
 app.MapStaticAssets();
+
+// Auth endpoints (cookie sign-in / demo switch / sign-out)
+static string SanitizeReturnUrl(string? returnUrl) =>
+    !string.IsNullOrWhiteSpace(returnUrl)
+    && returnUrl.StartsWith('/')
+    && !returnUrl.StartsWith("//", StringComparison.Ordinal)
+    && !returnUrl.StartsWith("/\\", StringComparison.Ordinal)
+        ? returnUrl
+        : "/";
+
+app.MapPost("/auth/login", async (
+    HttpContext httpContext,
+    UserDirectory directory,
+    [FromForm] string username,
+    [FromForm] string password,
+    [FromForm] string? returnUrl) =>
+{
+    var actor = directory.Authenticate(username, password);
+    if (actor is null)
+    {
+        return Results.Redirect($"/login?error=invalid&returnUrl={Uri.EscapeDataString(SanitizeReturnUrl(returnUrl))}");
+    }
+
+    await httpContext.SignInAsync(
+        CookieAuthenticationDefaults.AuthenticationScheme,
+        UserDirectory.CreatePrincipal(actor));
+
+    return Results.Redirect(SanitizeReturnUrl(returnUrl));
+});
+
+app.MapPost("/auth/demo-login", async (
+    HttpContext httpContext,
+    UserDirectory directory,
+    [FromForm] string username,
+    [FromForm] string? returnUrl) =>
+{
+    var actor = directory.FindDemoActor(username);
+    if (actor is null)
+    {
+        return Results.Redirect("/login?error=invalid");
+    }
+
+    await httpContext.SignInAsync(
+        CookieAuthenticationDefaults.AuthenticationScheme,
+        UserDirectory.CreatePrincipal(actor));
+
+    return Results.Redirect(SanitizeReturnUrl(returnUrl));
+});
+
+app.MapPost("/auth/logout", async (HttpContext httpContext) =>
+{
+    await httpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+    return Results.Redirect("/login");
+});
 
 // Health & readiness probes
 app.MapGet("/health/live", () => Results.Ok(new

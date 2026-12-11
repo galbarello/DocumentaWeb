@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Documenta.Domain.Documents;
-using Documenta.Infrastructure;
 using Documenta.Infrastructure.Bus;
 using Documenta.Infrastructure.Storage;
 
@@ -14,7 +13,19 @@ public sealed record DocumentView(
     IReadOnlyList<string> Tags,
     int Version,
     DateTimeOffset CreatedAtUtc,
-    DateTimeOffset UpdatedAtUtc);
+    DateTimeOffset UpdatedAtUtc,
+    string LastModifiedBy = "System",
+    string? SubmittedByActorId = null,
+    string? SubmittedByDisplayName = null,
+    string? LastReviewComment = null,
+    int? ReviewCycleDays = null,
+    DateTimeOffset? NextReviewDueUtc = null)
+{
+    public bool IsReviewOverdue(DateTimeOffset? asOfUtc = null) =>
+        Status == DocumentStatus.Published
+        && NextReviewDueUtc is not null
+        && NextReviewDueUtc.Value <= (asOfUtc ?? DateTimeOffset.UtcNow);
+}
 
 public sealed record AuditEventRecord(
     Guid AggregateId,
@@ -22,14 +33,19 @@ public sealed record AuditEventRecord(
     string EventType,
     string Summary,
     string PayloadJson,
-    DateTimeOffset OccurredAtUtc);
+    DateTimeOffset OccurredAtUtc,
+    string ActorId = "system",
+    string ActorDisplayName = "System",
+    string? ChangeReason = null);
 
 public sealed record WorkspaceStats(
     int TotalDocuments,
     int DraftCount,
     int PublishedCount,
     int ArchivedCount,
-    int TotalEvents);
+    int TotalEvents,
+    int InReviewCount = 0,
+    int OverdueReviewCount = 0);
 
 public interface IDocumentReadStore
 {
@@ -66,9 +82,29 @@ public sealed class InMemoryDocumentReadStore : IDocumentReadStore
         public int Version { get; set; }
         public DateTimeOffset CreatedAtUtc { get; set; }
         public DateTimeOffset UpdatedAtUtc { get; set; }
+        public string LastModifiedBy { get; set; } = ActorContext.System.DisplayName;
+        public string? SubmittedByActorId { get; set; }
+        public string? SubmittedByDisplayName { get; set; }
+        public string? LastReviewComment { get; set; }
+        public int? ReviewCycleDays { get; set; }
+        public DateTimeOffset? NextReviewDueUtc { get; set; }
 
         public DocumentView ToView() =>
-            new(Id, Title, Content, Status, Tags.OrderBy(t => t, StringComparer.OrdinalIgnoreCase).ToList(), Version, CreatedAtUtc, UpdatedAtUtc);
+            new(
+                Id,
+                Title,
+                Content,
+                Status,
+                Tags.OrderBy(t => t, StringComparer.OrdinalIgnoreCase).ToList(),
+                Version,
+                CreatedAtUtc,
+                UpdatedAtUtc,
+                LastModifiedBy,
+                SubmittedByActorId,
+                SubmittedByDisplayName,
+                LastReviewComment,
+                ReviewCycleDays,
+                NextReviewDueUtc);
     }
 
     public void Reset()
@@ -127,7 +163,10 @@ public sealed class InMemoryDocumentReadStore : IDocumentReadStore
             @event.GetType().Name,
             @event.ToString() ?? @event.GetType().Name,
             payload,
-            @event.OccurredAtUtc));
+            @event.OccurredAtUtc,
+            @event.ActorId,
+            @event.ActorDisplayName,
+            @event.ChangeReason));
 
         switch (@event)
         {
@@ -140,7 +179,8 @@ public sealed class InMemoryDocumentReadStore : IDocumentReadStore
                     Status = DocumentStatus.Draft,
                     Version = created.Version,
                     CreatedAtUtc = created.OccurredAtUtc,
-                    UpdatedAtUtc = created.OccurredAtUtc
+                    UpdatedAtUtc = created.OccurredAtUtc,
+                    LastModifiedBy = created.ActorDisplayName
                 };
                 break;
 
@@ -148,36 +188,93 @@ public sealed class InMemoryDocumentReadStore : IDocumentReadStore
                 state.Title = renamed.Title;
                 state.Version = renamed.Version;
                 state.UpdatedAtUtc = renamed.OccurredAtUtc;
+                state.LastModifiedBy = renamed.ActorDisplayName;
                 break;
 
             case DocumentContentUpdatedEvent updated when _documents.TryGetValue(updated.DocumentId, out var state):
                 state.Content = updated.Content;
                 state.Version = updated.Version;
                 state.UpdatedAtUtc = updated.OccurredAtUtc;
+                state.LastModifiedBy = updated.ActorDisplayName;
                 break;
 
             case DocumentTagAddedEvent added when _documents.TryGetValue(added.DocumentId, out var state):
                 state.Tags.Add(added.Tag);
                 state.Version = added.Version;
                 state.UpdatedAtUtc = added.OccurredAtUtc;
+                state.LastModifiedBy = added.ActorDisplayName;
                 break;
 
             case DocumentTagRemovedEvent removed when _documents.TryGetValue(removed.DocumentId, out var state):
                 state.Tags.Remove(removed.Tag);
                 state.Version = removed.Version;
                 state.UpdatedAtUtc = removed.OccurredAtUtc;
+                state.LastModifiedBy = removed.ActorDisplayName;
+                break;
+
+            case DocumentSubmittedForReviewEvent submitted when _documents.TryGetValue(submitted.DocumentId, out var state):
+                state.Status = DocumentStatus.InReview;
+                state.SubmittedByActorId = submitted.ActorId;
+                state.SubmittedByDisplayName = submitted.ActorDisplayName;
+                state.LastReviewComment = null;
+                if (submitted.ReviewCycleDays is > 0)
+                {
+                    state.ReviewCycleDays = submitted.ReviewCycleDays;
+                }
+                state.Version = submitted.Version;
+                state.UpdatedAtUtc = submitted.OccurredAtUtc;
+                state.LastModifiedBy = submitted.ActorDisplayName;
+                break;
+
+            case DocumentChangesRequestedEvent changesRequested when _documents.TryGetValue(changesRequested.DocumentId, out var state):
+                state.Status = DocumentStatus.Draft;
+                state.LastReviewComment = changesRequested.Comment;
+                state.SubmittedByActorId = null;
+                state.SubmittedByDisplayName = null;
+                state.Version = changesRequested.Version;
+                state.UpdatedAtUtc = changesRequested.OccurredAtUtc;
+                state.LastModifiedBy = changesRequested.ActorDisplayName;
                 break;
 
             case DocumentPublishedEvent published when _documents.TryGetValue(published.DocumentId, out var state):
                 state.Status = DocumentStatus.Published;
+                state.SubmittedByActorId = null;
+                state.SubmittedByDisplayName = null;
+                state.LastReviewComment = null;
+                if (published.ReviewCycleDays is > 0)
+                {
+                    state.ReviewCycleDays = published.ReviewCycleDays;
+                }
+                state.NextReviewDueUtc = published.NextReviewDueUtc;
                 state.Version = published.Version;
                 state.UpdatedAtUtc = published.OccurredAtUtc;
+                state.LastModifiedBy = published.ActorDisplayName;
                 break;
 
             case DocumentArchivedEvent archived when _documents.TryGetValue(archived.DocumentId, out var state):
                 state.Status = DocumentStatus.Archived;
+                state.SubmittedByActorId = null;
+                state.SubmittedByDisplayName = null;
                 state.Version = archived.Version;
                 state.UpdatedAtUtc = archived.OccurredAtUtc;
+                state.LastModifiedBy = archived.ActorDisplayName;
+                break;
+
+            case DocumentRestoredEvent restored when _documents.TryGetValue(restored.DocumentId, out var state):
+                state.Title = restored.Title;
+                state.Content = restored.Content;
+                state.Tags.Clear();
+                foreach (var tag in restored.Tags)
+                {
+                    state.Tags.Add(tag);
+                }
+                state.Status = DocumentStatus.Draft;
+                state.SubmittedByActorId = null;
+                state.SubmittedByDisplayName = null;
+                state.LastReviewComment = null;
+                state.Version = restored.Version;
+                state.UpdatedAtUtc = restored.OccurredAtUtc;
+                state.LastModifiedBy = restored.ActorDisplayName;
                 break;
         }
     }
@@ -234,6 +331,7 @@ public sealed class InMemoryDocumentReadStore : IDocumentReadStore
 
     public WorkspaceStats GetStats()
     {
+        var now = DateTimeOffset.UtcNow;
         lock (_lock)
         {
             var docs = _documents.Values;
@@ -242,7 +340,12 @@ public sealed class InMemoryDocumentReadStore : IDocumentReadStore
                 DraftCount: docs.Count(d => d.Status == DocumentStatus.Draft),
                 PublishedCount: docs.Count(d => d.Status == DocumentStatus.Published),
                 ArchivedCount: docs.Count(d => d.Status == DocumentStatus.Archived),
-                TotalEvents: _auditLog.Count);
+                TotalEvents: _auditLog.Count,
+                InReviewCount: docs.Count(d => d.Status == DocumentStatus.InReview),
+                OverdueReviewCount: docs.Count(d =>
+                    d.Status == DocumentStatus.Published
+                    && d.NextReviewDueUtc is not null
+                    && d.NextReviewDueUtc.Value <= now));
         }
     }
 }
@@ -260,8 +363,11 @@ public sealed class DocumentReadModelProjector(InMemoryDocumentReadStore readSto
         bus.RegisterHandler<DocumentContentUpdatedEvent>(e => _readStore.Apply(e));
         bus.RegisterHandler<DocumentTagAddedEvent>(e => _readStore.Apply(e));
         bus.RegisterHandler<DocumentTagRemovedEvent>(e => _readStore.Apply(e));
+        bus.RegisterHandler<DocumentSubmittedForReviewEvent>(e => _readStore.Apply(e));
+        bus.RegisterHandler<DocumentChangesRequestedEvent>(e => _readStore.Apply(e));
         bus.RegisterHandler<DocumentPublishedEvent>(e => _readStore.Apply(e));
         bus.RegisterHandler<DocumentArchivedEvent>(e => _readStore.Apply(e));
+        bus.RegisterHandler<DocumentRestoredEvent>(e => _readStore.Apply(e));
     }
 
     public async Task RebuildFromStoreAsync(IEventStore eventStore, CancellationToken cancellationToken = default)

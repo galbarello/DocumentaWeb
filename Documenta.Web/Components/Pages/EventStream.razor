@@ -7,7 +7,7 @@
 <div class="page-header">
     <div>
         <h1>Event Stream</h1>
-        <p class="muted">Live chronological audit log of every domain event persisted in the event store.</p>
+        <p class="muted">Live chronological audit log of every attributed, hash-chained domain event.</p>
     </div>
     <span class="version-badge">@FilteredEvents.Count of @_events.Count events</span>
 </div>
@@ -15,7 +15,7 @@
 <div class="toolbar">
     <input class="input search-input"
            type="search"
-           placeholder="Filter by summary, payload, or aggregate ID..."
+           placeholder="Filter by actor, summary, payload, or aggregate ID..."
            @bind="_searchQuery"
            @bind:event="oninput" />
 
@@ -49,6 +49,7 @@ else
                     <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                         <span class="event-type">@ev.EventType</span>
                         <span class="version-badge">v@(ev.Version)</span>
+                        <span class="actor-chip">@ev.ActorDisplayName</span>
                         <a href="/documents/@ev.AggregateId" style="font-family: var(--font-mono); font-size: 11px;">
                             @ev.AggregateId
                         </a>
@@ -57,7 +58,13 @@ else
                         @(isExpanded ? "Hide JSON" : "Inspect JSON")
                     </button>
                 </div>
-                <div class="event-summary">@ev.Summary</div>
+                <div class="event-summary">
+                    @ev.Summary
+                    @if (!string.IsNullOrWhiteSpace(ev.ChangeReason))
+                    {
+                        <span class="muted"> &mdash; &ldquo;@ev.ChangeReason&rdquo;</span>
+                    }
+                </div>
                 <div class="event-meta">
                     <span>@ev.OccurredAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</span>
                     <a href="/documents/@ev.AggregateId">Open document →</a>
@@ -86,6 +93,9 @@ else
             .Where(e => string.IsNullOrWhiteSpace(_typeFilter) || e.EventType == _typeFilter)
             .Where(e => string.IsNullOrWhiteSpace(_searchQuery)
                 || e.Summary.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase)
+                || e.ActorDisplayName.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase)
+                || e.ActorId.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase)
+                || (e.ChangeReason?.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase) ?? false)
                 || e.PayloadJson.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase)
                 || e.AggregateId.ToString().Contains(_searchQuery, StringComparison.OrdinalIgnoreCase))
             .ToList();
