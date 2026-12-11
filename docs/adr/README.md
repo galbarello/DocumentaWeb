@@ -1,0 +1,19 @@
+# Architecture Decision Records (ADRs)
+
+This directory captures the architectural and engineering decisions made while modernizing **DocumentaWeb** from its 2013 `.NET Framework 4.0` baseline into a `.NET 10 LTS` event-sourced web application with Docker deployment.
+
+## Index
+
+| ID | Title | Status | Date |
+|---|---|---|---|
+| [ADR-0001](0001-upgrade-to-dotnet-10-lts.md) | Upgrade Solution to .NET 10 LTS & Modern Build System | Accepted | 2026-12-11 |
+| [ADR-0002](0002-cqrs-event-sourcing-modernization.md) | Modernize CQRS & Event Sourcing Architecture | Accepted | 2026-12-11 |
+| [ADR-0003](0003-mongodb-event-store-persistence.md) | MongoDB 8.0 Event Store Persistence & Serialization | Accepted | 2026-12-11 |
+| [ADR-0004](0004-docker-chiseled-deployment-strategy.md) | Chiseled Docker & Compose Deployment Strategy | Accepted | 2026-12-11 |
+| [ADR-0005](0005-blazor-web-app-ui-architecture.md) | .NET 10 Blazor Web App UI & Testing Architecture | Accepted | 2026-12-11 |
+
+## Adding a New ADR
+
+1. Copy [0000-template.md](0000-template.md) to `NNNN-short-kebab-title.md`.
+2. Fill in **Context**, **Decision**, **Alternatives Considered**, and **Consequences**.
+3. Add the new record to the index table above.
