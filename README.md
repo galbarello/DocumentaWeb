@@ -24,6 +24,7 @@ dotnet test Documenta.slnx --configuration Release
 
 ## Documentation
 
+- **Multi-Agent Factory Guide:** [AGENTS.md](AGENTS.md) (`.agents/` skills, hooks, and specialist roles)
 - **Product Requirements & Market Analysis (PRD):** [docs/PRD.md](docs/PRD.md)
 - **Architecture Decision Records (ADRs):** [docs/adr/README.md](docs/adr/README.md)
 - **Docker Deployment & Operations Guide:** [DEPLOYMENT.md](DEPLOYMENT.md)
