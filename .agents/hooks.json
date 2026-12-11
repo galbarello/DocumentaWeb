@@ -1,0 +1,17 @@
+{
+  "guard-protected-branch": {
+    "enabled": true,
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./hooks/guard-protected-branch.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

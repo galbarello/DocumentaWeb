@@ -1,0 +1,66 @@
+# DocumentaWeb — Antigravity Multi-Agent Factory Guide
+
+This repository is configured as an **Antigravity Multi-Agent Software Factory** for **DocumentaWeb** (`.NET 10 LTS`, Blazor Web App, CQRS / Event Sourcing, MongoDB 8.0, and chiseled Docker).
+
+Every agent (primary, subagent, or workflow worker) working in this repository MUST follow these rules.
+
+---
+
+## 1. Non-Negotiable Git & PR Policy
+
+- **NEVER commit directly to `master` or `main`.**
+- **NEVER push directly to `origin/master` or `origin/main`.**
+- Always fetch `origin`, branch off `origin/master` using a descriptive branch name (`feat/<slug>`, `fix/<slug>`, `chore/<slug>`, `docs/<slug>`), run `./scripts/checks.sh`, push the feature branch, and open a Pull Request targeting `master`.
+- This policy is also enforced automatically by the workspace `PreToolUse` hook at `.agents/hooks.json`.
+- Do **not** modify `.github/workflows/` unless the user confirms their GitHub token has the `workflow` OAuth scope; keep workflow templates under `docs/`.
+
+---
+
+## 2. Repository Map
+
+| Path | Ownership & Responsibility |
+|---|---|
+| `Documenta.Infrastructure/` | Generic CQRS/ES primitives (`IMessage`, `Command`, `Event`, `IBus`, `InMemoryBus`, `AggregateRoot`, `IRepository<T>`, `IEventStore`, `MongoStore`, `InMemoryEventStore`). Zero domain-specific dependencies. |
+| `Documenta.Domain/` | `DocumentAggregate`, commands, events, `DocumentCommandHandlers`, `IDocumentReadStore`, `DocumentReadModelProjector`, `DocumentTimeTravelService`. Depends only on `Documenta.Infrastructure`. |
+| `Documenta.Web/` | `.NET 10` Blazor Web App (`InteractiveServer`), REST read APIs (`/api/*`), health probes (`/health/live`, `/health/ready`, `--healthcheck`), `wwwroot/app.css` custom design system, and `Dockerfile`. |
+| `Documenta.Console/` | Operational CLI container (`profiles: [tools]`) and `Dockerfile`. |
+| `Documenta.Tests/` | NUnit 4.6.x + bUnit 2.10.x + CompareNETObjects test suite (unit, domain, Blazor component, and `[Category("Integration")]` MongoDB tests). |
+| `docs/PRD.md` | Product Requirements Document, competitive comparison, PMF wedge, and P0–P2 roadmap. |
+| `docs/adr/` | Architecture Decision Records (`ADR-0001` onward). Record any non-trivial architectural change as a new ADR. |
+| `DEPLOYMENT.md` | Local dev, CI/CD, production Compose, rollback, and MongoDB backup runbook. |
+| `scripts/checks.sh` | Deterministic local verification gate run before every PR. |
+
+---
+
+## 3. Engineering Standards
+
+- **Framework & Build:** Target `net10.0` (C# 14) via root `Directory.Build.props`. `<Nullable>enable</Nullable>`, `<AnalysisLevel>latest</AnalysisLevel>`, and `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>` are mandatory.
+- **Package Management:** Manage all NuGet versions centrally in `Directory.Packages.props` with `<CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>`. Pin vulnerable transitive dependencies cleanly whenever NuGet Audit (`NU190x`) triggers.
+- **CQRS & Event Sourcing Invariants:**
+  - All `IBus`, `IRepository<T>`, and `IEventStore` methods are async (`Task` + `CancellationToken`).
+  - Domain rule failures MUST throw `DomainError.Named("<stable-kebab-code>", ...)`.
+  - Never mutate or delete persisted events; represent reversals/restores as new append-only events.
+  - Keep `AggregateRoot.Version` aligned with persisted history (`-1` on brand-new aggregate, incremented in `LoadsFromHistory` and `MarkChangesAsCommitted()`).
+- **UI & Styling:** Use the custom CSS token design system in `Documenta.Web/wwwroot/app.css` (Light + Dark mode, zero external CDNs). Use XSS-safe rendering (`MarkdownFormatter.ToSafeHtml`) for user-authored Markdown.
+- **Docker:** Keep images on `mcr.microsoft.com/dotnet/*:10.0-noble-chiseled` (non-root, read-only root filesystem, built-in `--healthcheck`). Do **not** add `--no-restore` to `dotnet publish` in `Documenta.Web/Dockerfile` (required so `.NET 10` resolves `_framework/blazor.web.js` static web assets).
+
+---
+
+## 4. Multi-Agent Factory Roles & Skills
+
+Specialist prompts live under `.agents/agents/` and reusable runbooks live under `.agents/skills/`:
+
+| Role Prompt | Domain Focus |
+|---|---|
+| `.agents/agents/architect.md` | PRD triage, slice planning, ADR authoring, boundary enforcement |
+| `.agents/agents/backend-cqrs.md` | `Documenta.Infrastructure`, `Documenta.Domain`, MongoDB event store |
+| `.agents/agents/frontend-blazor.md` | `Documenta.Web` Blazor pages, custom CSS tokens, accessibility |
+| `.agents/agents/qa-security.md` | NUnit, bUnit, integration tests, security & concurrency review |
+| `.agents/agents/devops-docker.md` | Chiseled Dockerfiles, Compose overlays, health probes, CI/CD |
+
+### Available Factory Skills
+- `factory-orchestrator` — End-to-end multi-agent delivery pipeline (Intake → Slice Plan → Parallel Build → Deterministic Gate → Specialist Review → PR).
+- `cqrs-feature` — Adding commands, events, aggregate invariants, projections, and tests.
+- `blazor-ui-feature` — Adding/updating Blazor views, CSS tokens, bUnit tests, and browser checks.
+- `docker-release-check` — Verifying chiseled Docker builds, Blazor static assets, health probes, and MongoDB restart persistence.
+- `pr-and-adr` — Authoring an ADR, running `./scripts/checks.sh`, pushing a feature branch, and opening a PR.
