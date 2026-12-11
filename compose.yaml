@@ -19,6 +19,24 @@ services:
     networks:
       - documenta-net
 
+  minio:
+    image: pgsty/minio:latest
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-documenta-s3}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-dev-only-s3-secret}
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - documenta-net
+
   web:
     image: ${IMAGE_REGISTRY:-ghcr.io/galbarello}/documenta-web:${IMAGE_TAG:-latest}
     build:
@@ -28,10 +46,18 @@ services:
     depends_on:
       mongo:
         condition: service_healthy
+      minio:
+        condition: service_healthy
     environment:
       ASPNETCORE_HTTP_PORTS: "8080"
       ConnectionStrings__MongoDb: "mongodb://${MONGO_ROOT_USER:-documenta}:${MONGO_ROOT_PASSWORD:-dev-only-password}@mongo:27017/${MONGO_DB_NAME:-documenta}?authSource=admin"
       MongoDb__DatabaseName: ${MONGO_DB_NAME:-documenta}
+      BlobStorage__ServiceUrl: ${S3_SERVICE_URL:-http://minio:9000}
+      BlobStorage__BucketName: ${S3_BUCKET_NAME:-documenta-evidence}
+      BlobStorage__AccessKey: ${S3_ACCESS_KEY:-documenta-s3}
+      BlobStorage__SecretKey: ${S3_SECRET_KEY:-dev-only-s3-secret}
+      BlobStorage__ForcePathStyle: "true"
+      Auth__Jwt__SigningKey: ${JWT_SIGNING_KEY:-dev-only-jwt-signing-key-at-least-32-bytes-long}
     ports:
       - "${WEB_PORT:-8080}:8080"
     read_only: true
@@ -63,6 +89,7 @@ services:
 
 volumes:
   mongo_data:
+  minio_data:
 
 networks:
   documenta-net:
