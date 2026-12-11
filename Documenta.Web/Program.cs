@@ -1,7 +1,11 @@
+using Documenta.Domain.Documents;
+using Documenta.Domain.ReadModels;
+using Documenta.Infrastructure;
 using Documenta.Infrastructure.Bus;
 using Documenta.Infrastructure.Domain;
 using Documenta.Infrastructure.Storage;
 using Documenta.Web;
+using Documenta.Web.Components;
 using MongoDB.Driver;
 
 if (args.Contains("--healthcheck", StringComparer.OrdinalIgnoreCase))
@@ -21,6 +25,9 @@ if (args.Contains("--healthcheck", StringComparer.OrdinalIgnoreCase))
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddRazorComponents()
+    .AddInteractiveServerComponents();
+
 var bus = new InMemoryBus();
 builder.Services.AddSingleton(bus);
 builder.Services.AddSingleton<IBus>(bus);
@@ -29,6 +36,8 @@ builder.Services.AddSingleton<ISender>(bus);
 
 var mongoConnectionString = builder.Configuration.GetConnectionString("MongoDb");
 var usesMongo = !string.IsNullOrWhiteSpace(mongoConnectionString);
+builder.Services.AddSingleton(new StorageRuntimeInfo(usesMongo ? "MongoDB" : "InMemory", usesMongo));
+
 if (usesMongo)
 {
     var databaseName = builder.Configuration["MongoDb:DatabaseName"] ?? "documenta";
@@ -45,17 +54,34 @@ else
         new InMemoryEventStore(sp.GetRequiredService<IPublisher>()));
 }
 
-builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
+builder.Services.AddSingleton(typeof(IRepository<>), typeof(Repository<>));
+
+var readStore = new InMemoryDocumentReadStore();
+var projector = new DocumentReadModelProjector(readStore);
+projector.RegisterOn(bus);
+
+builder.Services.AddSingleton(readStore);
+builder.Services.AddSingleton<IDocumentReadStore>(readStore);
+builder.Services.AddSingleton(projector);
+builder.Services.AddSingleton<DocumentCommandHandlers>();
+builder.Services.AddSingleton<DocumentTimeTravelService>();
+builder.Services.AddSingleton<SampleDataSeeder>();
+builder.Services.AddHostedService<DocumentProjectionInitializer>();
 
 var app = builder.Build();
 
-app.MapGet("/", () => Results.Ok(new
-{
-    Application = "Documenta.Web",
-    Status = "Running",
-    Storage = usesMongo ? "MongoDB" : "InMemory"
-}));
+// Wire CQRS command handlers onto the bus
+app.Services.GetRequiredService<DocumentCommandHandlers>().RegisterOn(bus);
 
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/Error", createScopeForErrors: true);
+}
+
+app.UseAntiforgery();
+app.MapStaticAssets();
+
+// Health & readiness probes
 app.MapGet("/health/live", () => Results.Ok(new
 {
     Status = "Healthy",
@@ -102,5 +128,19 @@ async Task<IResult> CheckReadinessAsync(IServiceProvider services, CancellationT
 app.MapGet("/health/ready", CheckReadinessAsync);
 app.MapGet("/health", CheckReadinessAsync);
 
+// Lightweight JSON API endpoints alongside Blazor UI
+var api = app.MapGroup("/api");
+api.MapGet("/documents", (IDocumentReadStore store) => Results.Ok(store.GetAllDocuments()));
+api.MapGet("/documents/{id:guid}", (Guid id, IDocumentReadStore store) =>
+    store.GetDocument(id) is { } doc ? Results.Ok(doc) : Results.NotFound());
+api.MapGet("/documents/{id:guid}/events", (Guid id, IDocumentReadStore store) =>
+    Results.Ok(store.GetAuditEventsForDocument(id)));
+api.MapGet("/events", (IDocumentReadStore store) => Results.Ok(store.GetAllAuditEvents()));
+
+app.MapRazorComponents<App>()
+    .AddInteractiveServerRenderMode();
+
 await app.RunAsync();
 return 0;
+
+public sealed record StorageRuntimeInfo(string Mode, bool UsesMongo);

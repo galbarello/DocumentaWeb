@@ -1,0 +1,15 @@
+<Router AppAssembly="typeof(Program).Assembly">
+    <Found Context="routeData">
+        <RouteView RouteData="routeData" DefaultLayout="typeof(MainLayout)" />
+        <FocusOnNavigate RouteData="routeData" Selector="h1" />
+    </Found>
+    <NotFound>
+        <LayoutView Layout="typeof(MainLayout)">
+            <div class="empty-state">
+                <h2>Page not found</h2>
+                <p class="muted">The page you requested does not exist.</p>
+                <a class="btn btn-primary" href="/">Return to Workspace</a>
+            </div>
+        </LayoutView>
+    </NotFound>
+</Router>

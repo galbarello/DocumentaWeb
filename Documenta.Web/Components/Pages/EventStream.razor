@@ -1,0 +1,117 @@
+@page "/events"
+@implements IDisposable
+@inject IDocumentReadStore ReadStore
+
+<PageTitle>Event Stream — Documenta</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1>Event Stream</h1>
+        <p class="muted">Live chronological audit log of every domain event persisted in the event store.</p>
+    </div>
+    <span class="version-badge">@FilteredEvents.Count of @_events.Count events</span>
+</div>
+
+<div class="toolbar">
+    <input class="input search-input"
+           type="search"
+           placeholder="Filter by summary, payload, or aggregate ID..."
+           @bind="_searchQuery"
+           @bind:event="oninput" />
+
+    <select class="select" style="width: auto;" @bind="_typeFilter" aria-label="Filter by event type">
+        <option value="">All event types</option>
+        @foreach (var eventType in EventTypes)
+        {
+            <option value="@eventType">@eventType</option>
+        }
+    </select>
+</div>
+
+@if (FilteredEvents.Count == 0)
+{
+    <div class="empty-state">
+        <h3>No events recorded yet</h3>
+        <p class="muted">Create or edit a document to see immutable domain events stream in live.</p>
+        <a class="btn btn-primary" href="/">Go to Documents</a>
+    </div>
+}
+else
+{
+    <div class="timeline">
+        @foreach (var ev in FilteredEvents)
+        {
+            var key = $"{ev.AggregateId:N}:{ev.Version}";
+            var isExpanded = _expanded.Contains(key);
+
+            <div class="event-item">
+                <div class="event-head">
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <span class="event-type">@ev.EventType</span>
+                        <span class="version-badge">v@(ev.Version)</span>
+                        <a href="/documents/@ev.AggregateId" style="font-family: var(--font-mono); font-size: 11px;">
+                            @ev.AggregateId
+                        </a>
+                    </div>
+                    <button type="button" class="btn-icon" @onclick="() => Toggle(key)">
+                        @(isExpanded ? "Hide JSON" : "Inspect JSON")
+                    </button>
+                </div>
+                <div class="event-summary">@ev.Summary</div>
+                <div class="event-meta">
+                    <span>@ev.OccurredAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</span>
+                    <a href="/documents/@ev.AggregateId">Open document →</a>
+                </div>
+
+                @if (isExpanded)
+                {
+                    <pre class="json-payload">@ev.PayloadJson</pre>
+                }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private IReadOnlyList<AuditEventRecord> _events = [];
+    private readonly HashSet<string> _expanded = [];
+    private string _searchQuery = string.Empty;
+    private string _typeFilter = string.Empty;
+
+    private IReadOnlyList<string> EventTypes =>
+        _events.Select(e => e.EventType).Distinct(StringComparer.Ordinal).OrderBy(t => t).ToList();
+
+    private IReadOnlyList<AuditEventRecord> FilteredEvents =>
+        _events
+            .Where(e => string.IsNullOrWhiteSpace(_typeFilter) || e.EventType == _typeFilter)
+            .Where(e => string.IsNullOrWhiteSpace(_searchQuery)
+                || e.Summary.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase)
+                || e.PayloadJson.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase)
+                || e.AggregateId.ToString().Contains(_searchQuery, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+    protected override void OnInitialized()
+    {
+        _events = ReadStore.GetAllAuditEvents();
+        ReadStore.Changed += OnReadStoreChanged;
+    }
+
+    private void OnReadStoreChanged()
+    {
+        _events = ReadStore.GetAllAuditEvents();
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void Toggle(string key)
+    {
+        if (!_expanded.Add(key))
+        {
+            _expanded.Remove(key);
+        }
+    }
+
+    public void Dispose()
+    {
+        ReadStore.Changed -= OnReadStoreChanged;
+    }
+}

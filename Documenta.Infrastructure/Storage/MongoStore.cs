@@ -145,19 +145,32 @@ public class MongoStore : IEventStore
             throw new AggregateNotFoundException(aggregateId);
         }
 
-        var events = new List<Event>(documents.Count);
-        foreach (var doc in documents)
-        {
-            var eventType = Type.GetType(doc.EventType)
-                ?? throw new InvalidOperationException($"Unable to resolve event type '{doc.EventType}'.");
+        return documents.Select(DeserializeEvent).ToList();
+    }
 
-            var deserialized = JsonSerializer.Deserialize(doc.Payload, eventType, _serializerOptions) as Event
-                ?? throw new InvalidOperationException($"Failed to deserialize payload for event type '{doc.EventType}'.");
+    public async Task<IReadOnlyList<StoredEventEnvelope>> GetAllEventsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var documents = await _collection
+            .Find(FilterDefinition<StoredEventDocument>.Empty)
+            .SortBy(d => d.Id)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
 
-            deserialized.Version = doc.Version;
-            events.Add(deserialized);
-        }
+        return documents
+            .Select(doc => new StoredEventEnvelope(doc.AggregateId, doc.Version, DeserializeEvent(doc), doc.TimestampUtc))
+            .ToList();
+    }
 
-        return events;
+    private Event DeserializeEvent(StoredEventDocument doc)
+    {
+        var eventType = Type.GetType(doc.EventType)
+            ?? throw new InvalidOperationException($"Unable to resolve event type '{doc.EventType}'.");
+
+        var deserialized = JsonSerializer.Deserialize(doc.Payload, eventType, _serializerOptions) as Event
+            ?? throw new InvalidOperationException($"Failed to deserialize payload for event type '{doc.EventType}'.");
+
+        deserialized.Version = doc.Version;
+        return deserialized;
     }
 }

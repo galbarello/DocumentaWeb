@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <ItemGroup>
+    <ProjectReference Include="..\Documenta.Domain\Documenta.Domain.csproj" />
     <ProjectReference Include="..\Documenta.Infrastructure\Documenta.Infrastructure.csproj" />
   </ItemGroup>
 

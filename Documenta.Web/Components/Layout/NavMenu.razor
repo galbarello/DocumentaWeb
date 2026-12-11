@@ -1,0 +1,42 @@
+@implements IDisposable
+@inject IDocumentReadStore ReadStore
+
+<nav class="nav-list" aria-label="Primary navigation">
+    <NavLink class="nav-item" href="" Match="NavLinkMatch.All">
+        <span class="nav-icon">&#9783;</span>
+        <span class="nav-label">Documents</span>
+        <span class="nav-count">@_stats.TotalDocuments</span>
+    </NavLink>
+
+    <NavLink class="nav-item" href="events">
+        <span class="nav-icon">&#9889;</span>
+        <span class="nav-label">Event Stream</span>
+        <span class="nav-count">@_stats.TotalEvents</span>
+    </NavLink>
+
+    <NavLink class="nav-item" href="status">
+        <span class="nav-icon">&#9881;</span>
+        <span class="nav-label">System Health</span>
+    </NavLink>
+</nav>
+
+@code {
+    private WorkspaceStats _stats = new(0, 0, 0, 0, 0);
+
+    protected override void OnInitialized()
+    {
+        _stats = ReadStore.GetStats();
+        ReadStore.Changed += OnReadStoreChanged;
+    }
+
+    private void OnReadStoreChanged()
+    {
+        _stats = ReadStore.GetStats();
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        ReadStore.Changed -= OnReadStoreChanged;
+    }
+}
