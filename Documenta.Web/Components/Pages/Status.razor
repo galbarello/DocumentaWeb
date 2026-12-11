@@ -1,6 +1,8 @@
 @page "/status"
+@using System.Globalization
 @implements IDisposable
 @inject IDocumentReadStore ReadStore
+@inject IEventStore EventStore
 @inject StorageRuntimeInfo StorageInfo
 @inject IServiceProvider Services
 @inject SampleDataSeeder Seeder
@@ -61,12 +63,119 @@
     </ul>
 </div>
 
+<div class="panel" style="margin-top: 20px;">
+    <div class="panel-header">
+        <h2 class="panel-title">Audit Chain Integrity</h2>
+        <button type="button"
+                class="btn btn-primary"
+                @onclick="VerifyAuditChainAsync"
+                disabled="@(_isBusy || _isVerifyingChain)">
+            Verify Audit Chain
+        </button>
+    </div>
+
+    @if (_integrityResult is null)
+    {
+        <p class="muted" style="margin: 0;">
+            Each aggregate stream uses SHA-256 per-aggregate hash chaining (<code>PreviousHash</code> and <code>EventHash</code>).
+            Click <strong>Verify Audit Chain</strong> to validate hashes, linkage, and version continuity across stored events.
+        </p>
+    }
+    else
+    {
+        @if (_integrityResult.IsValid)
+        {
+            <div class="alert alert-success" role="status">
+                <span>
+                    Audit chain verified: @_integrityResult.VerifiedEvents event(s) across @_integrityResult.AggregatesChecked aggregate(s) passed SHA-256 integrity checks.
+                </span>
+            </div>
+        }
+        else
+        {
+            <div class="alert alert-error" role="alert">
+                <span>
+                    Audit chain compromised: @_integrityResult.CompromisedEvents.Count compromised event(s) detected across @_integrityResult.AggregatesChecked aggregate(s).
+                </span>
+            </div>
+        }
+
+        <section class="stats-grid" style="margin-bottom: @(_integrityResult.CompromisedEvents.Count > 0 ? "18px" : "0");">
+            <div class="stat-card">
+                <div class="stat-label">Total Checked</div>
+                <div class="stat-value">@_integrityResult.TotalEventsChecked</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Verified</div>
+                <div class="stat-value">@_integrityResult.VerifiedEvents</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Unhashed</div>
+                <div class="stat-value">@_integrityResult.UnhashedEvents</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Aggregates</div>
+                <div class="stat-value">@_integrityResult.AggregatesChecked</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Verified At (UTC)</div>
+                <div class="stat-value" style="font-size: 16px;">
+                    @_integrityResult.VerifiedAtUtc.ToUniversalTime().ToString("yyyy-MM-dd HH:mm:ss 'UTC'", CultureInfo.InvariantCulture)
+                </div>
+            </div>
+        </section>
+
+        @if (_integrityResult.CompromisedEvents.Count > 0)
+        {
+            <div class="audit-table-wrap">
+                <table class="audit-table">
+                    <thead>
+                        <tr>
+                            <th>AggregateId</th>
+                            <th>Version</th>
+                            <th>EventType</th>
+                            <th>Reason</th>
+                            <th>ExpectedHash</th>
+                            <th>ActualHash</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in _integrityResult.CompromisedEvents)
+                        {
+                            <tr>
+                                <td>
+                                    <a class="hash-code" href="/documents/@item.AggregateId">@item.AggregateId</a>
+                                </td>
+                                <td>
+                                    <span class="version-badge">v@(item.Version)</span>
+                                </td>
+                                <td>
+                                    <span class="event-type">@item.EventType</span>
+                                </td>
+                                <td>@item.Reason</td>
+                                <td>
+                                    <span class="hash-code">@(item.ExpectedHash ?? "—")</span>
+                                </td>
+                                <td>
+                                    <span class="hash-code hash-code-danger">@(item.ActualHash ?? "—")</span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+</div>
+
 @code {
     private WorkspaceStats _stats = new(0, 0, 0, 0, 0);
     private string _connectivityStatus = "Checking...";
     private string? _feedback;
     private bool _isError;
     private bool _isBusy;
+    private IntegrityVerificationResult? _integrityResult;
+    private bool _isVerifyingChain;
 
     protected override async Task OnInitializedAsync()
     {
@@ -126,6 +235,27 @@
         finally
         {
             _isBusy = false;
+        }
+    }
+
+    private async Task VerifyAuditChainAsync()
+    {
+        _isError = false;
+        _feedback = null;
+        _isVerifyingChain = true;
+        try
+        {
+            _integrityResult = await EventStore.VerifyIntegrityAsync();
+        }
+        catch (Exception ex)
+        {
+            _integrityResult = null;
+            _isError = true;
+            _feedback = $"Audit chain verification failed: {ex.Message}";
+        }
+        finally
+        {
+            _isVerifyingChain = false;
         }
     }
 

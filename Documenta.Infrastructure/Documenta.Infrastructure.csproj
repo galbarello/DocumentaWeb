@@ -4,4 +4,8 @@
     <PackageReference Include="MongoDB.Driver" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Documenta.Tests" />
+  </ItemGroup>
+
 </Project>

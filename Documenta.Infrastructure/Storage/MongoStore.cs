@@ -81,8 +81,11 @@ public class MongoStore : IEventStore
         }
 
         var version = expectedVersion == -1 ? currentVersion : expectedVersion;
+        var previousHash = string.IsNullOrEmpty(latest?.EventHash)
+            ? EventHashCalculator.GenesisHash
+            : latest.EventHash;
         var documents = new List<StoredEventDocument>(eventList.Count);
-        var now = DateTimeOffset.UtcNow;
+        var now = EventHashCalculator.NormalizeTimestampUtc(DateTimeOffset.UtcNow);
 
         foreach (var @event in eventList)
         {
@@ -92,15 +95,21 @@ public class MongoStore : IEventStore
             var eventType = @event.GetType();
             var typeName = eventType.AssemblyQualifiedName
                 ?? throw new InvalidOperationException($"Cannot resolve assembly-qualified name for event type '{eventType}'.");
+            var payload = JsonSerializer.Serialize(@event, eventType, _serializerOptions);
+            var eventHash = EventHashCalculator.ComputeHash(previousHash, aggregateId, version, typeName, payload, now);
 
             documents.Add(new StoredEventDocument
             {
                 AggregateId = aggregateId,
                 Version = version,
                 EventType = typeName,
-                Payload = JsonSerializer.Serialize(@event, eventType, _serializerOptions),
-                TimestampUtc = now
+                Payload = payload,
+                TimestampUtc = now,
+                PreviousHash = previousHash,
+                EventHash = eventHash
             });
+
+            previousHash = eventHash;
         }
 
         try
@@ -160,6 +169,24 @@ public class MongoStore : IEventStore
         return documents
             .Select(doc => new StoredEventEnvelope(doc.AggregateId, doc.Version, DeserializeEvent(doc), doc.TimestampUtc))
             .ToList();
+    }
+
+    public Task<IntegrityVerificationResult> VerifyIntegrityAsync(
+        CancellationToken cancellationToken = default) =>
+        VerifyIntegrityAsync(allowLegacyUnhashed: false, cancellationToken);
+
+    public async Task<IntegrityVerificationResult> VerifyIntegrityAsync(
+        bool allowLegacyUnhashed,
+        CancellationToken cancellationToken = default)
+    {
+        var documents = await _collection
+            .Find(FilterDefinition<StoredEventDocument>.Empty)
+            .SortBy(d => d.AggregateId)
+            .ThenBy(d => d.Version)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return EventChainVerifier.Verify(documents, allowLegacyUnhashed);
     }
 
     private Event DeserializeEvent(StoredEventDocument doc)

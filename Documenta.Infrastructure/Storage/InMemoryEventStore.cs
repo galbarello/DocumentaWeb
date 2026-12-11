@@ -1,13 +1,20 @@
+using System.Text.Json;
 using Documenta.Infrastructure.Bus;
 
 namespace Documenta.Infrastructure.Storage;
 
-public class InMemoryEventStore(IPublisher? publisher = null) : IEventStore
+public class InMemoryEventStore(
+    IPublisher? publisher = null,
+    JsonSerializerOptions? serializerOptions = null) : IEventStore
 {
     private readonly Lock _lock = new();
     private readonly Dictionary<Guid, List<StoredEventEnvelope>> _streams = [];
     private readonly List<StoredEventEnvelope> _timeline = [];
+    private readonly Dictionary<Guid, List<StoredEventDocument>> _documentsByAggregate = [];
+    private readonly List<StoredEventDocument> _documents = [];
     private readonly IPublisher? _publisher = publisher;
+    private readonly JsonSerializerOptions _serializerOptions =
+        serializerOptions ?? new JsonSerializerOptions(JsonSerializerDefaults.Web);
 
     public async Task SaveEventsAsync(
         Guid aggregateId,
@@ -40,12 +47,46 @@ public class InMemoryEventStore(IPublisher? publisher = null) : IEventStore
                 throw new ConcurrencyException(aggregateId, expectedVersion, descriptors[^1].Version);
             }
 
+            if (!_documentsByAggregate.TryGetValue(aggregateId, out var aggregateDocs))
+            {
+                aggregateDocs = [];
+                _documentsByAggregate.Add(aggregateId, aggregateDocs);
+            }
+
+            var latestDoc = aggregateDocs.Count > 0 ? aggregateDocs[^1] : null;
+            var previousHash = string.IsNullOrEmpty(latestDoc?.EventHash)
+                ? EventHashCalculator.GenesisHash
+                : latestDoc.EventHash;
+
             var version = descriptors.Count == 0 ? -1 : descriptors[^1].Version;
-            var now = DateTimeOffset.UtcNow;
+            var now = EventHashCalculator.NormalizeTimestampUtc(DateTimeOffset.UtcNow);
+
             foreach (var @event in eventList)
             {
                 version++;
                 @event.Version = version;
+
+                var eventType = @event.GetType();
+                var typeName = eventType.AssemblyQualifiedName
+                    ?? throw new InvalidOperationException($"Cannot resolve assembly-qualified name for event type '{eventType}'.");
+                var payload = JsonSerializer.Serialize(@event, eventType, _serializerOptions);
+                var eventHash = EventHashCalculator.ComputeHash(previousHash, aggregateId, version, typeName, payload, now);
+
+                var doc = new StoredEventDocument
+                {
+                    AggregateId = aggregateId,
+                    Version = version,
+                    EventType = typeName,
+                    Payload = payload,
+                    TimestampUtc = now,
+                    PreviousHash = previousHash,
+                    EventHash = eventHash
+                };
+
+                aggregateDocs.Add(doc);
+                _documents.Add(doc);
+                previousHash = eventHash;
+
                 var envelope = new StoredEventEnvelope(aggregateId, version, @event, now);
                 descriptors.Add(envelope);
                 _timeline.Add(envelope);
@@ -89,6 +130,33 @@ public class InMemoryEventStore(IPublisher? publisher = null) : IEventStore
         {
             IReadOnlyList<StoredEventEnvelope> result = [.. _timeline];
             return Task.FromResult(result);
+        }
+    }
+
+    public Task<IntegrityVerificationResult> VerifyIntegrityAsync(
+        CancellationToken cancellationToken = default) =>
+        VerifyIntegrityAsync(allowLegacyUnhashed: false, cancellationToken);
+
+    public Task<IntegrityVerificationResult> VerifyIntegrityAsync(
+        bool allowLegacyUnhashed,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        List<StoredEventDocument> snapshot;
+        lock (_lock)
+        {
+            snapshot = [.. _documents];
+        }
+
+        return Task.FromResult(EventChainVerifier.Verify(snapshot, allowLegacyUnhashed));
+    }
+
+    internal IReadOnlyList<StoredEventDocument> GetStoredDocumentsSnapshot()
+    {
+        lock (_lock)
+        {
+            return [.. _documents];
         }
     }
 }

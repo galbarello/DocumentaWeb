@@ -14,4 +14,11 @@ public interface IEventStore
 
     Task<IReadOnlyList<StoredEventEnvelope>> GetAllEventsAsync(
         CancellationToken cancellationToken = default);
+
+    Task<IntegrityVerificationResult> VerifyIntegrityAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<IntegrityVerificationResult> VerifyIntegrityAsync(
+        bool allowLegacyUnhashed,
+        CancellationToken cancellationToken = default);
 }
