@@ -1,0 +1,9 @@
+# Local development overrides (auto-loaded by `docker compose up`)
+services:
+  mongo:
+    ports:
+      - "127.0.0.1:${MONGO_PORT:-27017}:27017"
+
+  web:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development

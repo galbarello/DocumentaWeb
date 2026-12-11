@@ -1,20 +1,12 @@
-using System;
-using Documenta.Infraestructure;
-using System.Collections.Generic;
-using NUnit.Framework;
-using System.Linq;
-using System.Text;
+using Documenta.Infrastructure;
 
-namespace Documenta.Tests
+namespace Documenta.Tests;
+
+public class SpecificationInfo
 {
-
-	public class SpecificationInfo
-	{
-		public string GroupName;
-		public string CaseName;
-		public Event[] Given;
-		public Command When;
-		public Event[] Then;
-	}
-	
+    public string GroupName { get; init; } = string.Empty;
+    public string CaseName { get; init; } = string.Empty;
+    public Event[] Given { get; init; } = [];
+    public Command? When { get; init; }
+    public Event[] Then { get; init; } = [];
 }

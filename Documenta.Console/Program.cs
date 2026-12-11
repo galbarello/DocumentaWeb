@@ -1,16 +1,4 @@
-namespace Documenta.Console
-{
-	using System;
-	using Documenta.Infraestructure.Bus;
+using Documenta.Infrastructure.Bus;
 
-	class MainClass
-	{
-
-		private static readonly IBus _bus = new InMemoryBus ();
-
-		public static void Main (string[] args)
-		{
-			Console.WriteLine ("Hello World!");
-		}
-	}
-}
+IBus bus = new InMemoryBus();
+Console.WriteLine($"Documenta Console ready (bus: {bus.GetType().Name}).");
