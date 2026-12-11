@@ -422,8 +422,173 @@ a:hover {
 }
 
 .badge-draft { background: var(--draft-bg); color: var(--draft-text); }
+.badge-inreview { background: var(--accent-soft); color: var(--accent-text); }
 .badge-published { background: var(--published-bg); color: var(--published-text); }
 .badge-archived { background: var(--archived-bg); color: var(--archived-text); }
+.badge-overdue { background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger-border); }
+.badge-role { background: var(--accent-soft); color: var(--accent-text); }
+
+/* Sidebar Actor Panel & Login */
+.actor-panel {
+    border-top: 1px solid var(--border);
+    padding: 12px 4px;
+    margin-bottom: 6px;
+}
+
+.actor-info {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.actor-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.actor-actions {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.actor-chip {
+    display: inline-flex;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent-text);
+}
+
+.event-actor-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 6px;
+}
+
+.login-wrap {
+    max-width: 560px;
+    margin: 24px auto;
+}
+
+.login-card {
+    padding: 26px;
+}
+
+.demo-section {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+}
+
+.demo-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 8px;
+}
+
+.demo-account-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--bg-subtle);
+    color: var(--text-primary);
+    cursor: pointer;
+    font-family: inherit;
+    transition: border-color 120ms ease, background 120ms ease;
+}
+
+.demo-account-btn:hover {
+    border-color: var(--accent);
+    background: var(--bg-hover);
+}
+
+/* Version Diff Viewer */
+.diff-controls {
+    flex-wrap: wrap;
+    width: 100%;
+}
+
+.diff-select {
+    width: auto;
+    max-width: 220px;
+    min-width: 0;
+}
+
+.diff-summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+    font-size: 12px;
+}
+
+.diff-stat-add { color: var(--success-text); font-weight: 600; font-family: var(--font-mono); }
+.diff-stat-del { color: var(--danger); font-weight: 600; font-family: var(--font-mono); }
+
+.diff-meta-box,
+.diff-container {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    overflow-x: auto;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    background: var(--bg-surface);
+    margin-bottom: 12px;
+}
+
+.diff-line {
+    display: grid;
+    grid-template-columns: 36px 36px 18px minmax(0, 1fr);
+    padding: 2px 8px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    line-height: 1.55;
+}
+
+.diff-meta-box .diff-line {
+    grid-template-columns: 18px minmax(0, 1fr);
+}
+
+.diff-num {
+    color: var(--text-muted);
+    user-select: none;
+    text-align: right;
+    padding-right: 8px;
+    font-size: 11px;
+}
+
+.diff-sign {
+    font-weight: 700;
+    user-select: none;
+}
+
+.diff-added {
+    background: var(--success-soft);
+    color: var(--success-text);
+}
+
+.diff-removed {
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+
+.diff-unchanged {
+    color: var(--text-secondary);
+}
 
 .version-badge {
     font-family: var(--font-mono);

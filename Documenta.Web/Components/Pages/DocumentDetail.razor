@@ -3,6 +3,8 @@
 @inject IDocumentReadStore ReadStore
 @inject ISender Sender
 @inject DocumentTimeTravelService TimeTravel
+@inject DocumentDiffService DiffService
+@inject ICurrentActorService ActorService
 
 <PageTitle>@(_document?.Title ?? "Document") — Documenta</PageTitle>
 
@@ -16,6 +18,12 @@
 }
 else
 {
+    var actor = ActorService.Current;
+    var activeStatus = _snapshot?.Status ?? _document.Status;
+    var isArchived = _document.Status == DocumentStatus.Archived;
+    var isInReview = _document.Status == DocumentStatus.InReview;
+    var canEditDoc = actor.CanEdit && !isArchived && !isInReview;
+
     <div class="page-header">
         <div>
             <div style="margin-bottom: 8px;">
@@ -23,29 +31,59 @@ else
             </div>
             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                 <h1>@(_snapshot?.Title ?? _document.Title)</h1>
-                <span class="badge @GetStatusBadgeClass(_snapshot?.Status ?? _document.Status)">@(_snapshot?.Status ?? _document.Status)</span>
+                <span class="badge @GetStatusBadgeClass(activeStatus)">@FormatStatus(activeStatus)</span>
                 <span class="version-badge">v@(_snapshot?.Version ?? _document.Version)</span>
+                @if (_snapshot is null && _document.IsReviewOverdue())
+                {
+                    <span class="badge badge-overdue">Review Overdue</span>
+                }
             </div>
             <div class="muted" style="font-family: var(--font-mono); font-size: 11px; margin-top: 4px;">
-                Aggregate @Id
+                Aggregate @Id &middot; Last modified by @_document.LastModifiedBy
+                @if (_document.NextReviewDueUtc is not null && _document.Status == DocumentStatus.Published)
+                {
+                    <span> &middot; Next review due @_document.NextReviewDueUtc.Value.ToLocalTime().ToString("yyyy-MM-dd")</span>
+                }
             </div>
         </div>
 
         <div class="header-actions">
-            @if (_snapshot is null)
+            @if (_snapshot is not null)
             {
-                @if (_document.Status == DocumentStatus.Draft)
+                @if (canEditDoc && _snapshot.Version < _document.Version)
                 {
-                    <button type="button" class="btn btn-primary" @onclick="PublishAsync" disabled="@_isBusy">Publish</button>
+                    <button type="button" class="btn btn-primary" @onclick="() => RestoreVersionAsync(_snapshot.Version)" disabled="@_isBusy">
+                        Restore v@(_snapshot.Version)
+                    </button>
                 }
-                @if (_document.Status != DocumentStatus.Archived)
-                {
-                    <button type="button" class="btn btn-danger" @onclick="ArchiveAsync" disabled="@_isBusy">Archive</button>
-                }
+                <button type="button" class="btn" @onclick="ExitTimeTravel">Return to Live (v@(_document.Version))</button>
             }
             else
             {
-                <button type="button" class="btn btn-primary" @onclick="ExitTimeTravel">Return to Live (v@(_document.Version))</button>
+                @if (_document.Status == DocumentStatus.Draft && actor.CanEdit)
+                {
+                    <button type="button" class="btn btn-primary" @onclick="SubmitForReviewAsync" disabled="@_isBusy">
+                        Submit for Review
+                    </button>
+                }
+                @if (_document.Status == DocumentStatus.InReview && actor.CanApproveOrArchive)
+                {
+                    <button type="button" class="btn btn-primary" @onclick="ApproveAndPublishAsync" disabled="@_isBusy">
+                        Approve &amp; Publish
+                    </button>
+                }
+                @if (_document.Status == DocumentStatus.Draft && actor.CanApproveOrArchive)
+                {
+                    <button type="button" class="btn" @onclick="PublishAsync" disabled="@_isBusy">Publish</button>
+                }
+                @if (!isArchived && actor.CanApproveOrArchive)
+                {
+                    <button type="button" class="btn btn-danger" @onclick="ArchiveAsync" disabled="@_isBusy">Archive</button>
+                }
+                @if (!actor.CanEdit && !actor.CanApproveOrArchive)
+                {
+                    <a class="btn btn-primary" href="/login?returnUrl=/documents/@Id">Sign In to Act</a>
+                }
             }
         </div>
     </div>
@@ -56,7 +94,50 @@ else
             <span>
                 <strong>Time-Travel Preview:</strong> Viewing replayed state at <code>v@(_snapshot.Version)</code> of <code>v@(_document.Version)</code> (read-only).
             </span>
-            <button type="button" class="btn btn-sm" @onclick="ExitTimeTravel">Exit Preview</button>
+            <div class="header-actions">
+                @if (canEditDoc && _snapshot.Version < _document.Version)
+                {
+                    <button type="button" class="btn btn-sm btn-primary" @onclick="() => RestoreVersionAsync(_snapshot.Version)" disabled="@_isBusy">
+                        Restore v@(_snapshot.Version)
+                    </button>
+                }
+                <button type="button" class="btn btn-sm" @onclick="ExitTimeTravel">Exit Preview</button>
+            </div>
+        </div>
+    }
+
+    @if (_snapshot is null && isInReview)
+    {
+        <div class="alert alert-info" role="status" style="flex-direction: column; align-items: stretch;">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+                <span>
+                    <strong>Pending Four-Eyes Approval:</strong> Submitted by <strong>@(_document.SubmittedByDisplayName ?? "Unknown")</strong>
+                    @if (_document.ReviewCycleDays is > 0)
+                    {
+                        <span> (&commat; @_document.ReviewCycleDays-day review cycle)</span>
+                    }.
+                    Editing is locked until an independent <strong>Approver</strong> approves or requests changes.
+                </span>
+            </div>
+            @if (actor.CanApproveOrArchive)
+            {
+                <div class="inline-form" style="margin-top: 8px;">
+                    <input class="input" placeholder="Review comment (required if requesting changes)..." @bind="_reviewComment" disabled="@_isBusy" />
+                    <button type="button" class="btn btn-sm" @onclick="RequestChangesAsync" disabled="@(_isBusy || string.IsNullOrWhiteSpace(_reviewComment))">
+                        Request Changes
+                    </button>
+                    <button type="button" class="btn btn-sm btn-primary" @onclick="ApproveAndPublishAsync" disabled="@_isBusy">
+                        Approve &amp; Publish
+                    </button>
+                </div>
+            }
+        </div>
+    }
+
+    @if (_snapshot is null && _document.Status == DocumentStatus.Draft && !string.IsNullOrWhiteSpace(_document.LastReviewComment))
+    {
+        <div class="alert alert-error" role="status">
+            <span><strong>Changes Requested:</strong> @_document.LastReviewComment</span>
         </div>
     }
 
@@ -107,81 +188,202 @@ else
             }
             else
             {
-                var isArchived = _document.Status == DocumentStatus.Archived;
-
                 <div class="panel-header">
                     <h2 class="panel-title">Editor</h2>
                     <div class="filter-pills">
-                        <button type="button" class="pill @(!_previewMode ? "active" : "")" @onclick="() => _previewMode = false">Write</button>
-                        <button type="button" class="pill @(_previewMode ? "active" : "")" @onclick="() => _previewMode = true">Preview</button>
+                        <button type="button" class="pill @(_activeTab == EditorTab.Write ? "active" : "")" @onclick="() => _activeTab = EditorTab.Write">Write</button>
+                        <button type="button" class="pill @(_activeTab == EditorTab.Preview ? "active" : "")" @onclick="() => _activeTab = EditorTab.Preview">Preview</button>
+                        <button type="button" class="pill @(_activeTab == EditorTab.Compare ? "active" : "")" @onclick="OpenCompareTabAsync">Compare Versions</button>
                     </div>
                 </div>
 
-                @if (isArchived)
+                @if (_activeTab == EditorTab.Compare)
                 {
-                    <div class="alert alert-info">This document is archived and read-only.</div>
-                }
-
-                <div class="form-group">
-                    <label class="form-label" for="doc-title-input">Title</label>
-                    <div class="inline-form">
-                        <input id="doc-title-input" class="input" @bind="_editTitle" disabled="@(isArchived || _isBusy)" />
-                        <button type="button" class="btn" @onclick="RenameAsync" disabled="@(isArchived || _isBusy || _editTitle == _document.Title)">
-                            Rename
-                        </button>
-                    </div>
-                </div>
-
-                <div class="form-group">
-                    <label class="form-label">Tags</label>
-                    <div class="tag-list" style="margin-bottom: 8px;">
-                        @if (_document.Tags.Count == 0)
-                        {
-                            <span class="muted" style="font-size: 12px;">No tags assigned</span>
-                        }
-                        @foreach (var tag in _document.Tags)
-                        {
-                            <span class="tag">
-                                #@tag
-                                @if (!isArchived)
+                    <div class="toolbar diff-toolbar" style="margin-bottom: 14px;">
+                        <div class="inline-form diff-controls">
+                            <label class="form-label" style="margin: 0;" for="diff-from">From</label>
+                            <select id="diff-from" class="select diff-select" @bind="_diffFromVersion">
+                                @foreach (var ev in _events)
                                 {
-                                    <button type="button" class="tag-remove" title="Remove tag" @onclick="() => RemoveTagAsync(tag)" disabled="@_isBusy">×</button>
+                                    <option value="@ev.Version">v@(ev.Version) — @ev.EventType</option>
                                 }
-                            </span>
+                            </select>
+                            <label class="form-label" style="margin: 0;" for="diff-to">To</label>
+                            <select id="diff-to" class="select diff-select" @bind="_diffToVersion">
+                                @foreach (var ev in _events)
+                                {
+                                    <option value="@ev.Version">v@(ev.Version) — @ev.EventType</option>
+                                }
+                            </select>
+                            <button type="button" class="btn btn-sm btn-primary" @onclick="LoadDiffAsync">Compare</button>
+                        </div>
+                    </div>
+
+                    @if (_currentDiff is not null)
+                    {
+                        <div class="diff-summary">
+                            <span class="version-badge">v@(_currentDiff.FromVersion) &rarr; v@(_currentDiff.ToVersion)</span>
+                            <span class="diff-stat-add">+@(_currentDiff.AddedLineCount) added</span>
+                            <span class="diff-stat-del">-@(_currentDiff.RemovedLineCount) removed</span>
+                            @if (_currentDiff.TitleChanged)
+                            {
+                                <span class="badge badge-draft">Title changed</span>
+                            }
+                            @if (_currentDiff.StatusChanged)
+                            {
+                                <span class="badge badge-inreview">@FormatStatus(_currentDiff.OldStatus) &rarr; @FormatStatus(_currentDiff.NewStatus)</span>
+                            }
+                        </div>
+
+                        @if (_currentDiff.TitleChanged)
+                        {
+                            <div class="diff-meta-box">
+                                <div class="diff-line diff-removed"><span class="diff-sign">-</span><span>Title: @_currentDiff.OldTitle</span></div>
+                                <div class="diff-line diff-added"><span class="diff-sign">+</span><span>Title: @_currentDiff.NewTitle</span></div>
+                            </div>
+                        }
+
+                        @if (_currentDiff.AddedTags.Count > 0 || _currentDiff.RemovedTags.Count > 0)
+                        {
+                            <div class="tag-list" style="margin-bottom: 12px;">
+                                @foreach (var tag in _currentDiff.AddedTags)
+                                {
+                                    <span class="badge badge-published">+#@tag</span>
+                                }
+                                @foreach (var tag in _currentDiff.RemovedTags)
+                                {
+                                    <span class="badge badge-overdue">-#@tag</span>
+                                }
+                            </div>
+                        }
+
+                        <div class="diff-container">
+                            @if (_currentDiff.ContentLines.Count == 0)
+                            {
+                                <div class="muted" style="padding: 12px;">Both versions have empty content.</div>
+                            }
+                            else
+                            {
+                                @foreach (var line in _currentDiff.ContentLines)
+                                {
+                                    var css = line.Kind switch
+                                    {
+                                        DiffLineKind.Added => "diff-added",
+                                        DiffLineKind.Removed => "diff-removed",
+                                        _ => "diff-unchanged"
+                                    };
+                                    var sign = line.Kind switch
+                                    {
+                                        DiffLineKind.Added => "+",
+                                        DiffLineKind.Removed => "-",
+                                        _ => " "
+                                    };
+                                    <div class="diff-line @css">
+                                        <span class="diff-num">@(line.OldLineNumber?.ToString() ?? "")</span>
+                                        <span class="diff-num">@(line.NewLineNumber?.ToString() ?? "")</span>
+                                        <span class="diff-sign">@sign</span>
+                                        <span class="diff-text">@line.Text</span>
+                                    </div>
+                                }
+                            }
+                        </div>
+                    }
+                }
+                else
+                {
+                    @if (isArchived)
+                    {
+                        <div class="alert alert-info">This document is archived and read-only.</div>
+                    }
+                    else if (!actor.CanEdit)
+                    {
+                        <div class="alert alert-info">
+                            <span>Signed in as <strong>@actor.DisplayName (@actor.Role)</strong> — editing requires the <strong>Editor</strong> or <strong>Admin</strong> role.</span>
+                        </div>
+                    }
+
+                    @if (canEditDoc)
+                    {
+                        <div class="form-group">
+                            <label class="form-label" for="doc-reason-input">Audit Change Reason (optional)</label>
+                            <input id="doc-reason-input" class="input" @bind="_changeReason" placeholder="Why are you making this change? (recorded in event payload)" disabled="@_isBusy" />
+                        </div>
+                    }
+
+                    <div class="form-group">
+                        <label class="form-label" for="doc-title-input">Title</label>
+                        <div class="inline-form">
+                            <input id="doc-title-input" class="input" @bind="_editTitle" disabled="@(!canEditDoc || _isBusy)" />
+                            <button type="button" class="btn" @onclick="RenameAsync" disabled="@(!canEditDoc || _isBusy || _editTitle == _document.Title)">
+                                Rename
+                            </button>
+                        </div>
+                    </div>
+
+                    @if (canEditDoc && _document.Status == DocumentStatus.Draft)
+                    {
+                        <div class="form-group">
+                            <label class="form-label" for="doc-review-cycle">Review Cycle (days, ISO 27001 Clause 7.5)</label>
+                            <div class="inline-form" style="max-width: 320px;">
+                                <input id="doc-review-cycle" type="number" min="1" max="3650" class="input" @bind="_reviewCycleDays" disabled="@_isBusy" />
+                                <button type="button" class="btn btn-sm" @onclick="SubmitForReviewAsync" disabled="@_isBusy">
+                                    Submit for Review
+                                </button>
+                            </div>
+                        </div>
+                    }
+
+                    <div class="form-group">
+                        <label class="form-label">Tags</label>
+                        <div class="tag-list" style="margin-bottom: 8px;">
+                            @if (_document.Tags.Count == 0)
+                            {
+                                <span class="muted" style="font-size: 12px;">No tags assigned</span>
+                            }
+                            @foreach (var tag in _document.Tags)
+                            {
+                                <span class="tag">
+                                    #@tag
+                                    @if (canEditDoc)
+                                    {
+                                        <button type="button" class="tag-remove" title="Remove tag" @onclick="() => RemoveTagAsync(tag)" disabled="@_isBusy">×</button>
+                                    }
+                                </span>
+                            }
+                        </div>
+                        @if (canEditDoc)
+                        {
+                            <div class="inline-form" style="max-width: 300px;">
+                                <input class="input" placeholder="Add tag..." @bind="_newTag" disabled="@_isBusy" />
+                                <button type="button" class="btn btn-sm" @onclick="AddTagAsync" disabled="@(_isBusy || string.IsNullOrWhiteSpace(_newTag))">
+                                    + Add
+                                </button>
+                            </div>
                         }
                     </div>
-                    @if (!isArchived)
+
+                    <div class="form-group">
+                        <label class="form-label" for="doc-content-editor">Content (Markdown)</label>
+                        @if (_activeTab == EditorTab.Preview || !canEditDoc)
+                        {
+                            <div class="markdown-preview">
+                                @((MarkupString)MarkdownFormatter.ToSafeHtml(_editContent))
+                            </div>
+                        }
+                        else
+                        {
+                            <textarea id="doc-content-editor" class="textarea" @bind="_editContent" disabled="@_isBusy"></textarea>
+                        }
+                    </div>
+
+                    @if (canEditDoc)
                     {
-                        <div class="inline-form" style="max-width: 300px;">
-                            <input class="input" placeholder="Add tag..." @bind="_newTag" disabled="@_isBusy" />
-                            <button type="button" class="btn btn-sm" @onclick="AddTagAsync" disabled="@(_isBusy || string.IsNullOrWhiteSpace(_newTag))">
-                                + Add
+                        <div style="display: flex; justify-content: flex-end;">
+                            <button type="button" class="btn btn-primary" @onclick="SaveContentAsync" disabled="@(_isBusy || _editContent == _document.Content)">
+                                @(_isBusy ? "Saving..." : "Save Content")
                             </button>
                         </div>
                     }
-                </div>
-
-                <div class="form-group">
-                    <label class="form-label" for="doc-content-editor">Content (Markdown)</label>
-                    @if (_previewMode || isArchived)
-                    {
-                        <div class="markdown-preview">
-                            @((MarkupString)MarkdownFormatter.ToSafeHtml(_editContent))
-                        </div>
-                    }
-                    else
-                    {
-                        <textarea id="doc-content-editor" class="textarea" @bind="_editContent" disabled="@_isBusy"></textarea>
-                    }
-                </div>
-
-                @if (!isArchived)
-                {
-                    <div style="display: flex; justify-content: flex-end;">
-                        <button type="button" class="btn btn-primary" @onclick="SaveContentAsync" disabled="@(_isBusy || _editContent == _document.Content)">
-                            @(_isBusy ? "Saving..." : "Save Content")
-                        </button>
-                    </div>
                 }
             }
         </section>
@@ -204,6 +406,13 @@ else
                             <span class="version-badge">v@(ev.Version)</span>
                         </div>
                         <div class="event-summary">@ev.Summary</div>
+                        <div class="event-actor-row">
+                            <span class="actor-chip">@ev.ActorDisplayName</span>
+                            @if (!string.IsNullOrWhiteSpace(ev.ChangeReason))
+                            {
+                                <span class="muted" style="font-size: 11px;">&ldquo;@ev.ChangeReason&rdquo;</span>
+                            }
+                        </div>
                         <div class="event-meta">
                             <span>@ev.OccurredAtUtc.ToLocalTime().ToString("MMM d, HH:mm:ss")</span>
                             <div style="display: flex; gap: 6px;">
@@ -230,29 +439,44 @@ else
 @code {
     [Parameter] public Guid Id { get; set; }
 
+    private enum EditorTab
+    {
+        Write,
+        Preview,
+        Compare
+    }
+
     private DocumentView? _document;
     private IReadOnlyList<AuditEventRecord> _events = [];
     private DocumentSnapshot? _snapshot;
+    private DocumentVersionDiff? _currentDiff;
     private readonly HashSet<int> _expandedVersions = [];
 
+    private EditorTab _activeTab = EditorTab.Write;
     private string _editTitle = string.Empty;
     private string _editContent = string.Empty;
+    private string _changeReason = string.Empty;
+    private string _reviewComment = string.Empty;
+    private int _reviewCycleDays = 90;
     private string _newTag = string.Empty;
-    private bool _previewMode;
+    private int _diffFromVersion;
+    private int _diffToVersion;
     private bool _isBusy;
     private bool _hadConcurrencyConflict;
     private string? _errorMessage;
     private string? _successMessage;
 
+    protected override async Task OnInitializedAsync()
+    {
+        await ActorService.RefreshAsync();
+        ReadStore.Changed += OnReadStoreChanged;
+    }
+
     protected override void OnParametersSet()
     {
         _snapshot = null;
+        _currentDiff = null;
         LoadFromReadStore(syncEditorFields: true);
-    }
-
-    protected override void OnInitialized()
-    {
-        ReadStore.Changed += OnReadStoreChanged;
     }
 
     private void LoadFromReadStore(bool syncEditorFields)
@@ -264,6 +488,9 @@ else
         {
             _editTitle = _document.Title;
             _editContent = _document.Content;
+            _reviewCycleDays = _document.ReviewCycleDays ?? 90;
+            _diffFromVersion = 0;
+            _diffToVersion = _document.Version;
         }
     }
 
@@ -287,7 +514,7 @@ else
         LoadFromReadStore(syncEditorFields: true);
     }
 
-    private async Task ExecuteAsync(Func<DocumentView, Task> action, string successMessage, bool syncEditorAfter = true)
+    private async Task ExecuteAsync(Func<DocumentView, ActorContext, Task> action, string successMessage, bool syncEditorAfter = true)
     {
         if (_document is null) return;
 
@@ -298,8 +525,10 @@ else
 
         try
         {
-            await action(_document);
+            var actor = await ActorService.RefreshAsync();
+            await action(_document, actor);
             LoadFromReadStore(syncEditorFields: syncEditorAfter);
+            _changeReason = string.Empty;
             _successMessage = successMessage;
         }
         catch (DomainError ex)
@@ -323,19 +552,19 @@ else
 
     private Task RenameAsync() =>
         ExecuteAsync(
-            doc => Sender.SendAsync(new RenameDocumentCommand(doc.Id, _editTitle, doc.Version)),
+            (doc, actor) => Sender.SendAsync(new RenameDocumentCommand(doc.Id, _editTitle, doc.Version, actor, _changeReason)),
             "Title updated.");
 
     private Task SaveContentAsync() =>
         ExecuteAsync(
-            doc => Sender.SendAsync(new UpdateDocumentContentCommand(doc.Id, _editContent, doc.Version)),
-            "Content saved as a new event.");
+            (doc, actor) => Sender.SendAsync(new UpdateDocumentContentCommand(doc.Id, _editContent, doc.Version, actor, _changeReason)),
+            "Content saved as a new SHA-256 chained event.");
 
     private async Task AddTagAsync()
     {
         var tagToAdd = _newTag;
         await ExecuteAsync(
-            doc => Sender.SendAsync(new AddDocumentTagCommand(doc.Id, tagToAdd, doc.Version)),
+            (doc, actor) => Sender.SendAsync(new AddDocumentTagCommand(doc.Id, tagToAdd, doc.Version, actor, _changeReason)),
             $"Added tag #{tagToAdd.Trim().TrimStart('#').ToLowerInvariant()}.",
             syncEditorAfter: false);
 
@@ -347,19 +576,78 @@ else
 
     private Task RemoveTagAsync(string tag) =>
         ExecuteAsync(
-            doc => Sender.SendAsync(new RemoveDocumentTagCommand(doc.Id, tag, doc.Version)),
+            (doc, actor) => Sender.SendAsync(new RemoveDocumentTagCommand(doc.Id, tag, doc.Version, actor, _changeReason)),
             $"Removed tag #{tag}.",
             syncEditorAfter: false);
 
+    private Task SubmitForReviewAsync() =>
+        ExecuteAsync(
+            (doc, actor) => Sender.SendAsync(new SubmitForReviewCommand(doc.Id, doc.Version, _reviewCycleDays, actor, _changeReason)),
+            "Submitted for four-eyes review.");
+
+    private Task ApproveAndPublishAsync() =>
+        ExecuteAsync(
+            (doc, actor) => Sender.SendAsync(new ApproveAndPublishCommand(doc.Id, doc.Version, doc.ReviewCycleDays ?? _reviewCycleDays, actor, _changeReason)),
+            "Document approved and published.");
+
+    private async Task RequestChangesAsync()
+    {
+        var comment = _reviewComment;
+        await ExecuteAsync(
+            (doc, actor) => Sender.SendAsync(new RequestChangesCommand(doc.Id, doc.Version, comment, actor)),
+            "Requested changes and unlocked document as Draft.");
+
+        if (_errorMessage is null)
+        {
+            _reviewComment = string.Empty;
+        }
+    }
+
     private Task PublishAsync() =>
         ExecuteAsync(
-            doc => Sender.SendAsync(new PublishDocumentCommand(doc.Id, doc.Version)),
+            (doc, actor) => Sender.SendAsync(new PublishDocumentCommand(doc.Id, doc.Version, _reviewCycleDays, actor, _changeReason)),
             "Document published.");
 
     private Task ArchiveAsync() =>
         ExecuteAsync(
-            doc => Sender.SendAsync(new ArchiveDocumentCommand(doc.Id, doc.Version)),
+            (doc, actor) => Sender.SendAsync(new ArchiveDocumentCommand(doc.Id, doc.Version, actor, _changeReason)),
             "Document archived.");
+
+    private async Task RestoreVersionAsync(int targetVersion)
+    {
+        await ExecuteAsync(
+            (doc, actor) => Sender.SendAsync(new RestoreDocumentVersionCommand(doc.Id, targetVersion, doc.Version, actor, _changeReason)),
+            $"Restored snapshot from v{targetVersion} as a new Draft event.");
+
+        if (_errorMessage is null)
+        {
+            _snapshot = null;
+        }
+    }
+
+    private async Task OpenCompareTabAsync()
+    {
+        _activeTab = EditorTab.Compare;
+        if (_document is not null)
+        {
+            _diffFromVersion = Math.Max(0, _document.Version - 1);
+            _diffToVersion = _document.Version;
+            await LoadDiffAsync();
+        }
+    }
+
+    private async Task LoadDiffAsync()
+    {
+        _errorMessage = null;
+        try
+        {
+            _currentDiff = await DiffService.CompareVersionsAsync(Id, _diffFromVersion, _diffToVersion);
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Unable to compare versions: {ex.Message}";
+        }
+    }
 
     private async Task PreviewVersionAsync(int version)
     {
@@ -387,8 +675,15 @@ else
         }
     }
 
+    private static string FormatStatus(DocumentStatus status) => status switch
+    {
+        DocumentStatus.InReview => "In Review",
+        _ => status.ToString()
+    };
+
     private static string GetStatusBadgeClass(DocumentStatus status) => status switch
     {
+        DocumentStatus.InReview => "badge-inreview",
         DocumentStatus.Published => "badge-published",
         DocumentStatus.Archived => "badge-archived",
         _ => "badge-draft"
