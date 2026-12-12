@@ -66,6 +66,8 @@ if (usesMongo)
     builder.Services.AddSingleton<IRefreshTokenStore>(sp => sp.GetRequiredService<MongoRefreshTokenStore>());
     builder.Services.AddSingleton(sp => new MongoGatePassReadStore(sp.GetRequiredService<IMongoDatabase>()));
     builder.Services.AddSingleton<IGatePassReadStore>(sp => sp.GetRequiredService<MongoGatePassReadStore>());
+    builder.Services.AddSingleton(sp => new MongoTenantSigningKeyStore(sp.GetRequiredService<IMongoDatabase>()));
+    builder.Services.AddSingleton<ITenantSigningKeyStore>(sp => sp.GetRequiredService<MongoTenantSigningKeyStore>());
     builder.Services.AddHostedService<MongoIndexInitializer>();
 }
 else
@@ -74,6 +76,7 @@ else
         new InMemoryEventStore(sp.GetRequiredService<IPublisher>()));
     builder.Services.AddSingleton<IRefreshTokenStore, InMemoryRefreshTokenStore>();
     builder.Services.AddSingleton<IGatePassReadStore, InMemoryGatePassReadStore>();
+    builder.Services.AddSingleton<ITenantSigningKeyStore, InMemoryTenantSigningKeyStore>();
 }
 
 var blobOptions = builder.Configuration.GetSection(BlobStorageOptions.SectionName).Get<BlobStorageOptions>() ?? new BlobStorageOptions();
@@ -113,6 +116,28 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
         options.SlidingExpiration = true;
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
+        options.Events.OnRedirectToLogin = context =>
+        {
+            if (context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
+            {
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return Task.CompletedTask;
+            }
+
+            context.Response.Redirect(context.RedirectUri);
+            return Task.CompletedTask;
+        };
+        options.Events.OnRedirectToAccessDenied = context =>
+        {
+            if (context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return Task.CompletedTask;
+            }
+
+            context.Response.Redirect(context.RedirectUri);
+            return Task.CompletedTask;
+        };
     })
     .AddJwtBearer(options =>
     {
@@ -142,6 +167,10 @@ builder.Services.AddSingleton<DocumentCommandHandlers>();
 builder.Services.AddSingleton<GatePassReadModelProjector>();
 builder.Services.AddSingleton<GatePassCommandHandlers>();
 builder.Services.AddSingleton<ClearanceEvaluator>();
+builder.Services.AddSingleton<GateQrTokenService>();
+builder.Services.AddSingleton<GateCheckCommandHandlers>();
+builder.Services.AddSingleton<GateCheckService>();
+builder.Services.AddSingleton<GateQrRenderer>();
 builder.Services.AddSingleton<SampleDataSeeder>();
 builder.Services.AddSingleton<GatePassSampleSeeder>();
 builder.Services.AddHostedService<DocumentProjectionInitializer>();
@@ -152,6 +181,7 @@ var app = builder.Build();
 app.Services.GetRequiredService<DocumentCommandHandlers>().RegisterOn(bus);
 app.Services.GetRequiredService<GatePassReadModelProjector>().RegisterOn(bus);
 app.Services.GetRequiredService<GatePassCommandHandlers>().RegisterOn(bus);
+app.Services.GetRequiredService<GateCheckCommandHandlers>().RegisterOn(bus);
 
 if (!app.Environment.IsDevelopment())
 {
@@ -350,8 +380,12 @@ apiV1.MapGet("/tenants/{tenantId}/evidence/{*storageKey}", async (
     }
 }).RequireAuthorization(new AuthorizeAttribute { AuthenticationSchemes = ApiAuthSchemes });
 
+// Public JWKS endpoint for offline gate scanner key distribution
+app.MapGatePassJwks();
+
 // GatePass compliance domain REST API v1
 apiV1.MapGatePassApiV1(ApiAuthSchemes);
+apiV1.MapGatePassPhase3ApiV1(ApiAuthSchemes);
 
 // Health & readiness probes
 app.MapGet("/health/live", () => Results.Ok(new

@@ -87,6 +87,81 @@ public sealed record GatePassTenantSummary(
     int PendingReviewsCount,
     int ApprovedCredentialsCount);
 
+public sealed record GateLogEntryView(
+    Guid ScanId,
+    Guid GateAggregateId,
+    int ChainVersion,
+    string TenantId,
+    string SiteId,
+    string GateId,
+    GateDirection Direction,
+    RuleSubjectScope? SubjectScope,
+    string SubjectId,
+    string SubjectLabel,
+    string ContractorOrgId,
+    string? PhotoStorageKey,
+    int BadgeVersion,
+    bool SignatureValid,
+    string Outcome,
+    bool IsOfflineSync,
+    string? OfflineOutcome,
+    bool HasDiscrepancy,
+    IReadOnlyList<string> DiscrepancyReasons,
+    IReadOnlyList<ClearanceDeficiency> Deficiencies,
+    IReadOnlyList<ClearanceWarning> Warnings,
+    string CheckedByActorId,
+    string CheckedByDisplayName,
+    DateTimeOffset CheckedAtUtc,
+    DateTimeOffset? SyncedAtUtc);
+
+public sealed record MusterEntryView(
+    string TenantId,
+    string SiteId,
+    RuleSubjectScope SubjectScope,
+    string SubjectId,
+    string SubjectLabel,
+    string ContractorOrgId,
+    string? PhotoStorageKey,
+    int BadgeVersion,
+    Guid EntryScanId,
+    string EntryGateId,
+    DateTimeOffset CheckedInAtUtc,
+    bool HasDiscrepancy,
+    IReadOnlyList<string> DiscrepancyReasons);
+
+public sealed record MusterListResponse(
+    string TenantId,
+    string? SiteId,
+    int TotalOnSite,
+    int WorkersOnSite,
+    int EquipmentOnSite,
+    DateTimeOffset GeneratedAtUtc,
+    IReadOnlyList<MusterEntryView> Entries);
+
+public sealed record GateLogsResponse(
+    string TenantId,
+    string? SiteId,
+    bool ChainIntegrityValid,
+    int TotalLogsReturned,
+    IReadOnlyList<CompromisedEventRecord> CompromisedGateEvents,
+    IReadOnlyList<GateLogEntryView> Logs);
+
+public sealed record GateSubjectBadgeStatus(
+    RuleSubjectScope SubjectScope,
+    string SubjectId,
+    string ContractorOrgId,
+    int BadgeVersion,
+    string SubjectStatus,
+    string OrgStatus,
+    bool IsRevokedOrInactive,
+    DateTimeOffset UpdatedAtUtc);
+
+public sealed record GateRevocationsResponse(
+    string TenantId,
+    DateTimeOffset GeneratedAtUtc,
+    IReadOnlyList<GateSubjectBadgeStatus> RevokedOrInactive,
+    IReadOnlyList<GateSubjectBadgeStatus> AllSubjects);
+
 public interface IGatePassReadStore
 {
     event Action? Changed;
@@ -114,16 +189,40 @@ public interface IGatePassReadStore
     Task<ComplianceCredentialView?> GetCredentialByIdAsync(string tenantId, Guid credentialId, CancellationToken cancellationToken = default);
 
     Task<GatePassTenantSummary> GetSummaryAsync(string tenantId, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<GateLogEntryView>> GetGateLogsAsync(
+        string tenantId,
+        string? siteId = null,
+        GateDirection? direction = null,
+        RuleSubjectScope? subjectScope = null,
+        string? subjectId = null,
+        int limit = 200,
+        CancellationToken cancellationToken = default);
+
+    Task<GateLogEntryView?> GetGateLogByScanIdAsync(
+        string tenantId,
+        Guid scanId,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<MusterEntryView>> GetMusterEntriesAsync(
+        string tenantId,
+        string? siteId = null,
+        RuleSubjectScope? subjectScope = null,
+        CancellationToken cancellationToken = default);
 }
 
 public sealed class InMemoryGatePassReadStore : IGatePassReadStore
 {
+    private sealed record MusterState(MusterEntryView Entry, bool IsOnSite, DateTimeOffset LastEventAtUtc);
+
     private readonly Lock _lock = new();
     private readonly Dictionary<Guid, ComplianceProfileView> _profiles = [];
     private readonly Dictionary<Guid, ContractorOrgView> _orgs = [];
     private readonly Dictionary<Guid, WorkerView> _workers = [];
     private readonly Dictionary<Guid, EquipmentView> _equipment = [];
     private readonly Dictionary<Guid, ComplianceCredentialView> _credentials = [];
+    private readonly Dictionary<(string TenantId, Guid ScanId), GateLogEntryView> _gateLogs = [];
+    private readonly Dictionary<(string TenantId, string SiteId, RuleSubjectScope Scope, string SubjectId), MusterState> _muster = [];
 
     public event Action? Changed;
 
@@ -136,6 +235,8 @@ public sealed class InMemoryGatePassReadStore : IGatePassReadStore
             _workers.Clear();
             _equipment.Clear();
             _credentials.Clear();
+            _gateLogs.Clear();
+            _muster.Clear();
         }
 
         Changed?.Invoke();
@@ -268,11 +369,112 @@ public sealed class InMemoryGatePassReadStore : IGatePassReadStore
                         UpdatedAtUtc = e.OccurredAtUtc
                     };
                     break;
+
+                case GateAccessCheckedEvent e:
+                    ApplyGateAccessChecked(e);
+                    break;
             }
         }
 
         Changed?.Invoke();
         return Task.CompletedTask;
+    }
+
+    private void ApplyGateAccessChecked(GateAccessCheckedEvent e)
+    {
+        var normTenant = e.TenantId.Trim().ToLowerInvariant();
+        var normSite = e.SiteId.Trim().ToLowerInvariant();
+
+        _gateLogs[(normTenant, e.ScanId)] = new GateLogEntryView(
+            e.ScanId,
+            e.GateCheckAggregateId,
+            e.Version,
+            normTenant,
+            normSite,
+            e.GateId,
+            e.Direction,
+            e.SubjectScope,
+            e.SubjectId,
+            e.SubjectLabel,
+            e.ContractorOrgId,
+            e.PhotoStorageKey,
+            e.BadgeVersion,
+            e.SignatureValid,
+            e.Outcome,
+            e.IsOfflineSync,
+            e.OfflineOutcome,
+            e.HasDiscrepancy,
+            e.DiscrepancyReasons,
+            e.Deficiencies,
+            e.Warnings,
+            e.ActorId,
+            e.ActorDisplayName,
+            e.OccurredAtUtc,
+            e.SyncedAtUtc);
+
+        if (e.SubjectScope is not { } scope || string.IsNullOrWhiteSpace(e.SubjectId))
+        {
+            return;
+        }
+
+        var shouldEnter = e.Direction == GateDirection.Entry
+            && (e.IsOfflineSync
+                ? e.SignatureValid && string.Equals(e.OfflineOutcome, "GRANTED", StringComparison.Ordinal)
+                : string.Equals(e.Outcome, "GRANTED", StringComparison.Ordinal));
+
+        var shouldExit = e.Direction == GateDirection.Exit
+            && (e.IsOfflineSync
+                ? e.SignatureValid && string.Equals(e.OfflineOutcome, "GRANTED", StringComparison.Ordinal)
+                : e.SignatureValid);
+
+        if (!shouldEnter && !shouldExit)
+        {
+            return;
+        }
+
+        var normSubjectId = e.SubjectId.Trim().ToLowerInvariant();
+        var key = (normTenant, normSite, scope, normSubjectId);
+        if (_muster.TryGetValue(key, out var existing) && e.OccurredAtUtc < existing.LastEventAtUtc)
+        {
+            return;
+        }
+
+        if (shouldEnter)
+        {
+            var entry = new MusterEntryView(
+                normTenant,
+                normSite,
+                scope,
+                e.SubjectId.Trim(),
+                e.SubjectLabel,
+                e.ContractorOrgId,
+                e.PhotoStorageKey,
+                e.BadgeVersion,
+                e.ScanId,
+                e.GateId,
+                e.OccurredAtUtc,
+                e.HasDiscrepancy,
+                e.DiscrepancyReasons);
+            _muster[key] = new MusterState(entry, IsOnSite: true, e.OccurredAtUtc);
+        }
+        else
+        {
+            var entry = existing?.Entry ?? new MusterEntryView(
+                normTenant,
+                normSite,
+                scope,
+                e.SubjectId.Trim(),
+                e.SubjectLabel,
+                e.ContractorOrgId,
+                e.PhotoStorageKey,
+                e.BadgeVersion,
+                e.ScanId,
+                e.GateId,
+                e.OccurredAtUtc,
+                e.HasDiscrepancy,
+                e.DiscrepancyReasons);
+            _muster[key] = new MusterState(entry, IsOnSite: false, e.OccurredAtUtc);
+        }
     }
 
     public Task<IReadOnlyList<ComplianceProfileView>> GetProfilesAsync(string tenantId, CancellationToken ct = default)
@@ -417,6 +619,99 @@ public sealed class InMemoryGatePassReadStore : IGatePassReadStore
                 creds.Count(c => c.Status == CredentialStatus.Approved)));
         }
     }
+
+    public Task<IReadOnlyList<GateLogEntryView>> GetGateLogsAsync(
+        string tenantId,
+        string? siteId = null,
+        GateDirection? direction = null,
+        RuleSubjectScope? subjectScope = null,
+        string? subjectId = null,
+        int limit = 200,
+        CancellationToken ct = default)
+    {
+        var normTenant = tenantId.Trim().ToLowerInvariant();
+        var normSite = string.IsNullOrWhiteSpace(siteId) ? null : siteId.Trim().ToLowerInvariant();
+        var normSubject = string.IsNullOrWhiteSpace(subjectId) ? null : subjectId.Trim();
+
+        lock (_lock)
+        {
+            IEnumerable<GateLogEntryView> query = _gateLogs.Values
+                .Where(x => string.Equals(x.TenantId, normTenant, StringComparison.OrdinalIgnoreCase));
+
+            if (normSite is not null)
+            {
+                query = query.Where(x => string.Equals(x.SiteId, normSite, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (direction is not null)
+            {
+                query = query.Where(x => x.Direction == direction.Value);
+            }
+
+            if (subjectScope is not null)
+            {
+                query = query.Where(x => x.SubjectScope == subjectScope.Value);
+            }
+
+            if (normSubject is not null)
+            {
+                query = query.Where(x => string.Equals(x.SubjectId, normSubject, StringComparison.OrdinalIgnoreCase));
+            }
+
+            query = query
+                .OrderByDescending(x => x.CheckedAtUtc)
+                .ThenByDescending(x => x.ChainVersion);
+
+            if (limit > 0)
+            {
+                query = query.Take(limit);
+            }
+
+            IReadOnlyList<GateLogEntryView> list = query.ToList();
+            return Task.FromResult(list);
+        }
+    }
+
+    public Task<GateLogEntryView?> GetGateLogByScanIdAsync(string tenantId, Guid scanId, CancellationToken ct = default)
+    {
+        var normTenant = tenantId.Trim().ToLowerInvariant();
+        lock (_lock)
+        {
+            return Task.FromResult(_gateLogs.TryGetValue((normTenant, scanId), out var log) ? log : null);
+        }
+    }
+
+    public Task<IReadOnlyList<MusterEntryView>> GetMusterEntriesAsync(
+        string tenantId,
+        string? siteId = null,
+        RuleSubjectScope? subjectScope = null,
+        CancellationToken ct = default)
+    {
+        var normTenant = tenantId.Trim().ToLowerInvariant();
+        var normSite = string.IsNullOrWhiteSpace(siteId) ? null : siteId.Trim().ToLowerInvariant();
+
+        lock (_lock)
+        {
+            IEnumerable<MusterEntryView> query = _muster.Values
+                .Where(m => m.IsOnSite && string.Equals(m.Entry.TenantId, normTenant, StringComparison.OrdinalIgnoreCase))
+                .Select(m => m.Entry);
+
+            if (normSite is not null)
+            {
+                query = query.Where(e => string.Equals(e.SiteId, normSite, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (subjectScope is not null)
+            {
+                query = query.Where(e => e.SubjectScope == subjectScope.Value);
+            }
+
+            IReadOnlyList<MusterEntryView> list = query
+                .OrderByDescending(e => e.CheckedInAtUtc)
+                .ToList();
+            return Task.FromResult(list);
+        }
+    }
 }
 
 public sealed class GatePassReadModelProjector(IGatePassReadStore readStore)
@@ -442,6 +737,7 @@ public sealed class GatePassReadModelProjector(IGatePassReadStore readStore)
         bus.RegisterHandler<CredentialApprovedEvent>((e, ct) => readStore.ApplyEventAsync(e, ct));
         bus.RegisterHandler<CredentialRejectedEvent>((e, ct) => readStore.ApplyEventAsync(e, ct));
         bus.RegisterHandler<CredentialRevokedEvent>((e, ct) => readStore.ApplyEventAsync(e, ct));
+        bus.RegisterHandler<GateAccessCheckedEvent>((e, ct) => readStore.ApplyEventAsync(e, ct));
     }
 
     public async Task RebuildFromStoreAsync(IEventStore eventStore, CancellationToken cancellationToken = default)
