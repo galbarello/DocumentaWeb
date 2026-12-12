@@ -78,10 +78,20 @@ public sealed class AuthOptions
             Username = "contractor1",
             Password = "documenta",
             DisplayName = "Elena Rojas (Apex)",
-            Role = DocumentRole.Editor,
+            Role = DocumentRole.Viewer,
             ContractorOrgId = "apex-contractors",
             AuthorizedTenantIds = ["acme-plant"],
             GatePassRoles = [GatePassRole.ContractorAdmin]
+        },
+        new LocalUserAccount
+        {
+            Username = "solo1",
+            Password = "documenta",
+            DisplayName = "Carlos Mendez (Solo)",
+            Role = DocumentRole.Viewer,
+            ContractorOrgId = "solo-mendez",
+            AuthorizedTenantIds = ["acme-plant"],
+            GatePassRoles = [GatePassRole.ContractorAdmin, GatePassRole.ContractorWorker]
         },
         new LocalUserAccount
         {

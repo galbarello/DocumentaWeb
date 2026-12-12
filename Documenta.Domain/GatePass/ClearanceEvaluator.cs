@@ -1,0 +1,310 @@
+namespace Documenta.Domain.GatePass;
+
+public sealed record ClearanceDeficiency(
+    string RuleCode,
+    string RuleName,
+    RuleSubjectScope Scope,
+    string Reason);
+
+public sealed record ClearanceWarning(
+    string RuleCode,
+    string RuleName,
+    string Message,
+    DateTimeOffset? ExpiresAtUtc);
+
+public sealed record ClearanceDecision(
+    bool IsGranted,
+    ClearanceStatus Status,
+    string TenantId,
+    string ContractorOrgId,
+    RuleSubjectScope SubjectScope,
+    string SubjectId,
+    string SubjectLabel,
+    int BadgeVersion,
+    DateTimeOffset? ValidUntilUtc,
+    bool UsedTemporaryWaiver,
+    IReadOnlyList<ClearanceDeficiency> Deficiencies,
+    IReadOnlyList<ClearanceWarning> Warnings,
+    DateTimeOffset EvaluatedAtUtc);
+
+public sealed class ClearanceEvaluator(IGatePassReadStore readStore)
+{
+    public async Task<ClearanceDecision> EvaluateWorkerAsync(
+        string tenantId,
+        Guid workerId,
+        string? siteId = null,
+        DateTimeOffset? asOfUtc = null,
+        CancellationToken ct = default)
+    {
+        var now = asOfUtc ?? DateTimeOffset.UtcNow;
+        var worker = await readStore.GetWorkerByIdAsync(tenantId, workerId, ct).ConfigureAwait(false);
+        if (worker is null)
+        {
+            return Denied(tenantId, "", RuleSubjectScope.Worker, workerId.ToString(), "Unknown Worker", 0, now,
+                [new ClearanceDeficiency("WORKER-NOT-FOUND", "Worker Registration", RuleSubjectScope.Worker, "Worker is not registered in this tenant.")]);
+        }
+
+        return await EvaluateSubjectAsync(
+            tenantId,
+            worker.ContractorOrgId,
+            RuleSubjectScope.Worker,
+            worker.Id.ToString(),
+            worker.FullName,
+            worker.BadgeVersion,
+            isSubjectActive: worker.Status == SubjectStatus.Active,
+            inactiveReason: $"Worker status is {worker.Status}.",
+            worker.AssignedProfileCodes,
+            worker.Waivers,
+            siteId,
+            now,
+            ct).ConfigureAwait(false);
+    }
+
+    public async Task<ClearanceDecision> EvaluateEquipmentAsync(
+        string tenantId,
+        Guid equipmentId,
+        string? siteId = null,
+        DateTimeOffset? asOfUtc = null,
+        CancellationToken ct = default)
+    {
+        var now = asOfUtc ?? DateTimeOffset.UtcNow;
+        var equipment = await readStore.GetEquipmentByIdAsync(tenantId, equipmentId, ct).ConfigureAwait(false);
+        if (equipment is null)
+        {
+            return Denied(tenantId, "", RuleSubjectScope.Equipment, equipmentId.ToString(), "Unknown Equipment", 0, now,
+                [new ClearanceDeficiency("EQUIP-NOT-FOUND", "Equipment Registration", RuleSubjectScope.Equipment, "Equipment is not registered in this tenant.")]);
+        }
+
+        return await EvaluateSubjectAsync(
+            tenantId,
+            equipment.ContractorOrgId,
+            RuleSubjectScope.Equipment,
+            equipment.Id.ToString(),
+            equipment.Label,
+            equipment.BadgeVersion,
+            isSubjectActive: equipment.Status == EquipmentStatus.Operational,
+            inactiveReason: $"Equipment status is {equipment.Status}.",
+            equipment.AssignedProfileCodes,
+            equipment.Waivers,
+            siteId,
+            now,
+            ct).ConfigureAwait(false);
+    }
+
+    private async Task<ClearanceDecision> EvaluateSubjectAsync(
+        string tenantId,
+        string contractorOrgId,
+        RuleSubjectScope subjectScope,
+        string subjectId,
+        string subjectLabel,
+        int badgeVersion,
+        bool isSubjectActive,
+        string inactiveReason,
+        IReadOnlyList<string> assignedProfileCodes,
+        IReadOnlyList<TemporaryWaiver> waivers,
+        string? siteId,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
+        var deficiencies = new List<ClearanceDeficiency>();
+        var warnings = new List<ClearanceWarning>();
+        DateTimeOffset? validUntil = null;
+        var usedWaiver = false;
+
+        // 1. Validate parent Contractor Organization & Contract Window & Site scope
+        var org = await readStore.GetContractorOrgAsync(tenantId, contractorOrgId, ct).ConfigureAwait(false);
+        if (org is null)
+        {
+            deficiencies.Add(new ClearanceDeficiency(
+                "ORG-NOT-FOUND", "Contractor Authorization", RuleSubjectScope.ContractorOrg,
+                $"Contractor organization '{contractorOrgId}' is not authorized for tenant '{tenantId}'."));
+        }
+        else
+        {
+            if (org.Status != SubjectStatus.Active)
+            {
+                deficiencies.Add(new ClearanceDeficiency(
+                    "ORG-INACTIVE", "Contractor Organization Status", RuleSubjectScope.ContractorOrg,
+                    $"Contractor organization '{org.Name}' is {org.Status}."));
+            }
+
+            if (org.ContractStartUtc is not null && now < org.ContractStartUtc.Value)
+            {
+                deficiencies.Add(new ClearanceDeficiency(
+                    "CONTRACT-NOT-STARTED", "Contract Window", RuleSubjectScope.ContractorOrg,
+                    $"Contract does not start until {org.ContractStartUtc.Value:yyyy-MM-dd}."));
+            }
+
+            if (org.ContractEndUtc is not null)
+            {
+                if (now >= org.ContractEndUtc.Value)
+                {
+                    deficiencies.Add(new ClearanceDeficiency(
+                        "CONTRACT-EXPIRED", "Contract Window", RuleSubjectScope.ContractorOrg,
+                        $"Contract expired on {org.ContractEndUtc.Value:yyyy-MM-dd}."));
+                }
+                else
+                {
+                    validUntil = MinDate(validUntil, org.ContractEndUtc.Value);
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(siteId)
+                && org.AllowedSiteIds.Count > 0
+                && !org.AllowedSiteIds.Contains(siteId, StringComparer.OrdinalIgnoreCase))
+            {
+                deficiencies.Add(new ClearanceDeficiency(
+                    "SITE-NOT-AUTHORIZED", "Site Access Scope", RuleSubjectScope.ContractorOrg,
+                    $"Contractor organization '{org.Name}' is not authorized to enter site '{siteId}'."));
+            }
+        }
+
+        // 2. Validate Subject Status
+        if (!isSubjectActive)
+        {
+            deficiencies.Add(new ClearanceDeficiency("SUBJECT-INACTIVE", "Subject Status", subjectScope, inactiveReason));
+        }
+
+        // 3. Gather mandatory rules from assigned profiles (including company-level inherited rules!)
+        var allProfiles = await readStore.GetProfilesAsync(tenantId, ct).ConfigureAwait(false);
+        var assignedSet = new HashSet<string>(assignedProfileCodes, StringComparer.OrdinalIgnoreCase);
+        var applicableRules = allProfiles
+            .Where(p => assignedSet.Contains(p.Code))
+            .SelectMany(p => p.Rules)
+            .Where(r => r.Mandatory && (r.AppliesTo == RuleSubjectScope.ContractorOrg || r.AppliesTo == subjectScope))
+            .GroupBy(r => (r.AppliesTo, r.RuleCode.ToUpperInvariant()))
+            .Select(g => g.First())
+            .ToList();
+
+        var allCredentials = await readStore.GetCredentialsAsync(tenantId, contractorOrgId, cancellationToken: ct).ConfigureAwait(false);
+
+        foreach (var rule in applicableRules)
+        {
+            var expectedSubjectId = rule.AppliesTo == RuleSubjectScope.ContractorOrg ? contractorOrgId : subjectId;
+            var matching = allCredentials
+                .Where(c => c.SubjectScope == rule.AppliesTo
+                    && string.Equals(c.SubjectId, expectedSubjectId, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(c.RuleCode, rule.RuleCode, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(c => c.UpdatedAtUtc)
+                .ToList();
+
+            var validApproved = matching.FirstOrDefault(c =>
+                c.Status == CredentialStatus.Approved
+                && (!rule.RequiresExpiryDate || (c.ExpiresAtUtc is not null && c.ExpiresAtUtc.Value > now)));
+
+            if (validApproved is not null)
+            {
+                if (validApproved.ExpiresAtUtc is not null)
+                {
+                    validUntil = MinDate(validUntil, validApproved.ExpiresAtUtc.Value);
+                    if (rule.WarningDaysBeforeExpiry > 0
+                        && validApproved.ExpiresAtUtc.Value <= now.AddDays(rule.WarningDaysBeforeExpiry))
+                    {
+                        warnings.Add(new ClearanceWarning(
+                            rule.RuleCode,
+                            rule.DisplayName,
+                            $"{rule.DisplayName} expires on {validApproved.ExpiresAtUtc.Value:yyyy-MM-dd}.",
+                            validApproved.ExpiresAtUtc.Value));
+                    }
+                }
+
+                continue;
+            }
+
+            // Check for an active time-boxed HostAdmin emergency waiver on this subject
+            var activeWaiver = waivers.FirstOrDefault(w =>
+                string.Equals(w.RuleCode, rule.RuleCode, StringComparison.OrdinalIgnoreCase)
+                && w.ExpiresAtUtc > now);
+
+            if (activeWaiver is not null)
+            {
+                usedWaiver = true;
+                validUntil = MinDate(validUntil, activeWaiver.ExpiresAtUtc);
+                warnings.Add(new ClearanceWarning(
+                    rule.RuleCode,
+                    rule.DisplayName,
+                    $"Temporary waiver granted by {activeWaiver.GrantedByDisplayName} until {activeWaiver.ExpiresAtUtc:yyyy-MM-dd HH:mm} UTC: {activeWaiver.Justification}",
+                    activeWaiver.ExpiresAtUtc));
+                continue;
+            }
+
+            var reason = DescribeMissingOrInvalidReason(matching, rule, now);
+            deficiencies.Add(new ClearanceDeficiency(rule.RuleCode, rule.DisplayName, rule.AppliesTo, reason));
+        }
+
+        if (deficiencies.Count > 0)
+        {
+            return Denied(tenantId, contractorOrgId, subjectScope, subjectId, subjectLabel, badgeVersion, now, deficiencies);
+        }
+
+        var status = warnings.Count > 0 ? ClearanceStatus.ExpiringSoon : ClearanceStatus.Cleared;
+        return new ClearanceDecision(
+            IsGranted: true,
+            Status: status,
+            TenantId: tenantId,
+            ContractorOrgId: contractorOrgId,
+            SubjectScope: subjectScope,
+            SubjectId: subjectId,
+            SubjectLabel: subjectLabel,
+            BadgeVersion: badgeVersion,
+            ValidUntilUtc: validUntil,
+            UsedTemporaryWaiver: usedWaiver,
+            Deficiencies: [],
+            Warnings: warnings,
+            EvaluatedAtUtc: now);
+    }
+
+    private static string DescribeMissingOrInvalidReason(
+        IReadOnlyList<ComplianceCredentialView> matching,
+        ComplianceRuleDefinition rule,
+        DateTimeOffset now)
+    {
+        if (matching.Count == 0)
+        {
+            return $"Missing required document: {rule.DisplayName}.";
+        }
+
+        var expiredApproved = matching.FirstOrDefault(c =>
+            c.Status == CredentialStatus.Approved && c.ExpiresAtUtc is not null && c.ExpiresAtUtc.Value <= now);
+        if (expiredApproved is not null)
+        {
+            return $"{rule.DisplayName} expired on {expiredApproved.ExpiresAtUtc!.Value:yyyy-MM-dd}.";
+        }
+
+        var latest = matching[0];
+        return latest.Status switch
+        {
+            CredentialStatus.Submitted => $"{rule.DisplayName} is pending compliance review.",
+            CredentialStatus.Rejected => $"{rule.DisplayName} was rejected: {latest.ReviewNotes}",
+            CredentialStatus.Revoked => $"{rule.DisplayName} was revoked: {latest.ReviewNotes}",
+            _ => $"{rule.DisplayName} does not meet validity requirements."
+        };
+    }
+
+    private static DateTimeOffset? MinDate(DateTimeOffset? current, DateTimeOffset candidate) =>
+        current is null || candidate < current.Value ? candidate : current;
+
+    private static ClearanceDecision Denied(
+        string tenantId,
+        string contractorOrgId,
+        RuleSubjectScope scope,
+        string subjectId,
+        string subjectLabel,
+        int badgeVersion,
+        DateTimeOffset now,
+        IReadOnlyList<ClearanceDeficiency> deficiencies) =>
+        new(
+            IsGranted: false,
+            Status: ClearanceStatus.Denied,
+            TenantId: tenantId,
+            ContractorOrgId: contractorOrgId,
+            SubjectScope: scope,
+            SubjectId: subjectId,
+            SubjectLabel: subjectLabel,
+            BadgeVersion: badgeVersion,
+            ValidUntilUtc: null,
+            UsedTemporaryWaiver: false,
+            Deficiencies: deficiencies,
+            Warnings: [],
+            EvaluatedAtUtc: now);
+}

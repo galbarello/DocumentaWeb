@@ -5,6 +5,7 @@ namespace Documenta.Domain.Documents;
 public abstract class DocumentEvent : Event
 {
     public Guid DocumentId { get; init; }
+    public string TenantId { get; init; } = "acme-plant";
     public DateTimeOffset OccurredAtUtc { get; init; } = DateTimeOffset.UtcNow;
     public string ActorId { get; init; } = ActorContext.System.ActorId;
     public string ActorDisplayName { get; init; } = ActorContext.System.DisplayName;

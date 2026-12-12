@@ -1,41 +1,43 @@
 @page "/"
 @implements IDisposable
-@inject IDocumentReadStore ReadStore
+@inject IGatePassReadStore GatePassStore
+@inject ClearanceEvaluator ClearanceEvaluator
+@inject GatePassSampleSeeder GatePassSeeder
 @inject ISender Sender
-@inject SampleDataSeeder Seeder
 @inject ICurrentActorService ActorService
-@inject NavigationManager Nav
 
-<PageTitle>Documents — Documenta</PageTitle>
+<PageTitle>GatePass Compliance — Documenta</PageTitle>
 
 <div class="page-header">
     <div>
-        <h1>Documents</h1>
-        <p class="muted">Event-sourced document control workspace with RBAC, four-eyes review, and SHA-256 audit trails.</p>
+        <h1>GatePass Compliance Hub</h1>
+        <p class="muted">
+            Tenant <strong>@_activeTenantId</strong> &middot;
+            Real-time contractor, solo worker, and equipment clearance driven by immutable event sourcing.
+        </p>
     </div>
     <div class="header-actions">
-        @if (_stats.TotalDocuments == 0)
+        @if (_summary.ProfilesCount == 0)
         {
-            <button type="button" class="btn" @onclick="SeedSampleDataAsync" disabled="@_isBusy">
-                Load Sample Data
+            <button type="button" class="btn btn-primary" @onclick="SeedDemoAsync" disabled="@_isBusy">
+                @(_isBusy ? "Loading..." : "Load GatePass Demo Data")
             </button>
         }
-        @if (ActorService.Current.CanEdit)
+        <a class="btn" href="/host/policies">Host Safety Policies</a>
+        @if (!ActorService.IsAuthenticated)
         {
-            <button type="button" class="btn btn-primary" @onclick="OpenCreateModal">
-                + New Document
-            </button>
-        }
-        else if (ActorService.IsAuthenticated)
-        {
-            <a class="btn" href="/login">Switch to Editor</a>
-        }
-        else
-        {
-            <a class="btn btn-primary" href="/login">Sign In to Edit</a>
+            <a class="btn btn-primary" href="/login">Sign In</a>
         }
     </div>
 </div>
+
+@if (!string.IsNullOrEmpty(_feedbackMessage))
+{
+    <div class="alert alert-success" role="status">
+        <span>@_feedbackMessage</span>
+        <button type="button" class="btn-icon" @onclick="() => _feedbackMessage = null">✕</button>
+    </div>
+}
 
 @if (!string.IsNullOrEmpty(_errorMessage))
 {
@@ -45,287 +47,341 @@
     </div>
 }
 
-<section class="stats-grid" aria-label="Workspace statistics">
+<section class="stats-grid" aria-label="GatePass compliance metrics">
     <div class="stat-card">
-        <div class="stat-label">Total Documents</div>
-        <div class="stat-value">@_stats.TotalDocuments</div>
+        <div class="stat-label">Compliance Profiles</div>
+        <div class="stat-value">@_summary.ProfilesCount</div>
     </div>
     <div class="stat-card">
-        <div class="stat-label">Drafts</div>
-        <div class="stat-value">@_stats.DraftCount</div>
+        <div class="stat-label">Contractor Orgs (Solo)</div>
+        <div class="stat-value">@_summary.ContractorOrgsCount <span class="muted" style="font-size: 13px; font-weight: 500;">(@_summary.SoloContractorsCount solo)</span></div>
     </div>
     <div class="stat-card">
-        <div class="stat-label">In Review</div>
-        <div class="stat-value">@_stats.InReviewCount</div>
+        <div class="stat-label">Workers</div>
+        <div class="stat-value">@_summary.WorkersCount</div>
     </div>
     <div class="stat-card">
-        <div class="stat-label">Published</div>
-        <div class="stat-value">@_stats.PublishedCount</div>
+        <div class="stat-label">Equipment Assets</div>
+        <div class="stat-value">@_summary.EquipmentCount</div>
     </div>
     <div class="stat-card">
-        <div class="stat-label">Review Overdue</div>
-        <div class="stat-value" style="color: @(_stats.OverdueReviewCount > 0 ? "var(--danger)" : "inherit")">@_stats.OverdueReviewCount</div>
+        <div class="stat-label">Pending Reviews</div>
+        <div class="stat-value" style="color: @(_summary.PendingReviewsCount > 0 ? "var(--draft-text)" : "inherit")">@_summary.PendingReviewsCount</div>
     </div>
     <div class="stat-card">
-        <div class="stat-label">Stored Events</div>
-        <div class="stat-value">@_stats.TotalEvents</div>
+        <div class="stat-label">Approved Credentials</div>
+        <div class="stat-value">@_summary.ApprovedCredentialsCount</div>
     </div>
 </section>
 
-<div class="toolbar">
-    <input class="input search-input"
-           type="search"
-           placeholder="Search titles, content, tags, or authors..."
-           @bind="_searchQuery"
-           @bind:event="oninput" />
-
-    <div class="filter-pills" role="group" aria-label="Filter by status">
-        <button type="button" class="pill @(_statusFilter is null && !_overdueOnly ? "active" : "")" @onclick="ShowAll">
-            All
-        </button>
-        <button type="button" class="pill @(_statusFilter == DocumentStatus.Draft ? "active" : "")" @onclick="() => SetStatusFilter(DocumentStatus.Draft)">
-            Draft
-        </button>
-        <button type="button" class="pill @(_statusFilter == DocumentStatus.InReview ? "active" : "")" @onclick="() => SetStatusFilter(DocumentStatus.InReview)">
-            In Review
-        </button>
-        <button type="button" class="pill @(_statusFilter == DocumentStatus.Published && !_overdueOnly ? "active" : "")" @onclick="() => SetStatusFilter(DocumentStatus.Published)">
-            Published
-        </button>
-        <button type="button" class="pill @(_overdueOnly ? "active" : "")" @onclick="ShowOverdueOnly">
-            Review Overdue
-        </button>
-        <button type="button" class="pill @(_statusFilter == DocumentStatus.Archived ? "active" : "")" @onclick="() => SetStatusFilter(DocumentStatus.Archived)">
-            Archived
-        </button>
-
-        @if (_allTags.Count > 0)
-        {
-            <select class="select" style="width: auto;" @bind="_tagFilter" aria-label="Filter by tag">
-                <option value="">All tags</option>
-                @foreach (var tag in _allTags)
-                {
-                    <option value="@tag">#@tag</option>
-                }
-            </select>
-        }
+<div class="panel" style="margin-bottom: 18px;">
+    <div class="panel-header">
+        <h2 style="margin: 0; font-size: 15px;">Active Persona Context</h2>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            @foreach (var role in ActorService.TenantActor.Roles)
+            {
+                <span class="badge badge-role">@role</span>
+            }
+            @if (!string.IsNullOrWhiteSpace(ActorService.TenantActor.ContractorOrgId))
+            {
+                <span class="badge badge-archived">Org: @ActorService.TenantActor.ContractorOrgId</span>
+            }
+        </div>
     </div>
+    <p class="muted" style="margin: 0;">@GetPersonaGuidance()</p>
 </div>
 
-@if (FilteredDocuments.Count == 0)
+@if (_summary.ProfilesCount == 0)
 {
     <div class="empty-state">
-        @if (_stats.TotalDocuments == 0)
-        {
-            <h2>Your workspace is empty</h2>
-            <p class="muted">Create your first event-sourced document or load sample data to explore CQRS, approval workflows, and time-travel.</p>
-            <div class="header-actions" style="justify-content: center;">
-                @if (ActorService.Current.CanEdit)
-                {
-                    <button type="button" class="btn btn-primary" @onclick="OpenCreateModal">+ Create First Document</button>
-                }
-                else
-                {
-                    <a class="btn btn-primary" href="/login">Sign In as Editor</a>
-                }
-                <button type="button" class="btn" @onclick="SeedSampleDataAsync" disabled="@_isBusy">Load Sample Data</button>
-            </div>
-        }
-        else
-        {
-            <h3>No matching documents</h3>
-            <p class="muted">Try clearing your search or status filters.</p>
-            <button type="button" class="btn" @onclick="ClearFilters">Clear Filters</button>
-        }
+        <h2>No GatePass compliance rules configured yet</h2>
+        <p class="muted">
+            Load the GatePass demo dataset to see <strong>Work at Height</strong>, <strong>Automated Ladder</strong>,
+            company-level insurance inheritance, solo contractors, and live gate clearance decisions.
+        </p>
+        <div class="header-actions" style="justify-content: center;">
+            <button type="button" class="btn btn-primary" @onclick="SeedDemoAsync" disabled="@_isBusy">
+                Load GatePass Demo Data
+            </button>
+            <a class="btn" href="/host/policies">Open Host Safety Policies</a>
+        </div>
     </div>
 }
 else
 {
-    <div class="doc-grid">
-        @foreach (var doc in FilteredDocuments)
-        {
-            var isOverdue = doc.IsReviewOverdue();
-            <a class="doc-card" href="/documents/@doc.Id">
-                <div class="doc-card-head">
-                    <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                        <span class="badge @GetStatusBadgeClass(doc.Status)">@FormatStatus(doc.Status)</span>
-                        @if (isOverdue)
-                        {
-                            <span class="badge badge-overdue">Review Overdue</span>
-                        }
-                    </div>
-                    <span class="version-badge">v@(doc.Version)</span>
-                </div>
-                <h2 class="doc-card-title">@doc.Title</h2>
-                <p class="doc-card-excerpt">@GetExcerpt(doc.Content)</p>
-
-                @if (doc.Tags.Count > 0)
+    @if (_pendingCredentials.Count > 0 && CanReviewCredentials)
+    {
+        <div class="panel" style="margin-bottom: 18px;">
+            <div class="panel-header">
+                <h2 style="margin: 0; font-size: 15px;">Compliance Review Queue (@_pendingCredentials.Count)</h2>
+                <span class="badge badge-inreview">Four-Eyes Review</span>
+            </div>
+            <div style="display: grid; gap: 10px;">
+                @foreach (var cred in _pendingCredentials)
                 {
-                    <div class="tag-list">
-                        @foreach (var tag in doc.Tags)
-                        {
-                            <span class="tag">#@tag</span>
-                        }
+                    <div class="doc-card" style="cursor: default; padding: 14px;">
+                        <div class="doc-card-head" style="margin-bottom: 6px;">
+                            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                                <strong>@cred.RuleCode</strong>
+                                <span class="badge badge-inreview">@cred.SubjectScope</span>
+                                <span class="muted">@cred.ContractorOrgId</span>
+                            </div>
+                            <span class="muted" style="font-size: 12px;">Submitted by @cred.SubmittedByDisplayName</span>
+                        </div>
+                        <div class="muted" style="font-size: 13px; margin-bottom: 10px;">
+                            File: <code>@cred.FileName</code>
+                            @if (!string.IsNullOrWhiteSpace(cred.PolicyNumber))
+                            {
+                                <span> &middot; Policy: <strong>@cred.PolicyNumber</strong></span>
+                            }
+                            @if (cred.ExpiresAtUtc is not null)
+                            {
+                                <span> &middot; Expires: @cred.ExpiresAtUtc.Value.ToString("yyyy-MM-dd")</span>
+                            }
+                        </div>
+                        <div class="header-actions">
+                            <button type="button" class="btn btn-sm btn-primary" @onclick="() => ApproveCredentialAsync(cred)" disabled="@_isBusy">
+                                Approve Credential
+                            </button>
+                            <button type="button" class="btn btn-sm" @onclick="() => RejectCredentialAsync(cred)" disabled="@_isBusy">
+                                Reject
+                            </button>
+                        </div>
                     </div>
                 }
+            </div>
+        </div>
+    }
 
-                <div class="doc-card-foot">
-                    <span>by @doc.LastModifiedBy &middot; @doc.UpdatedAtUtc.ToLocalTime().ToString("MMM d, HH:mm")</span>
-                    @if (doc.NextReviewDueUtc is not null && doc.Status == DocumentStatus.Published)
+    <div class="panel" style="margin-bottom: 18px;">
+        <div class="panel-header">
+            <h2 style="margin: 0; font-size: 15px;">Live Site Clearance Matrix (Workers &amp; Equipment)</h2>
+            <span class="muted" style="font-size: 12px;">Evaluated dynamically against assigned profiles &amp; company insurance</span>
+        </div>
+
+        <div class="doc-grid">
+            @foreach (var item in _clearanceItems)
+            {
+                <div class="doc-card" style="cursor: default;">
+                    <div class="doc-card-head">
+                        <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                            <span class="badge @GetClearanceBadgeClass(item.Decision.Status)">@FormatClearance(item.Decision.Status)</span>
+                            <span class="badge badge-archived">@item.Decision.SubjectScope</span>
+                            @if (item.Decision.UsedTemporaryWaiver)
+                            {
+                                <span class="badge badge-draft">Waiver Active</span>
+                            }
+                        </div>
+                        <span class="version-badge">badge v@(item.Decision.BadgeVersion)</span>
+                    </div>
+
+                    <h3 class="doc-card-title" style="margin-bottom: 4px;">@item.Decision.SubjectLabel</h3>
+                    <div class="muted" style="font-size: 12px; margin-bottom: 10px;">
+                        Org: <strong>@item.Decision.ContractorOrgId</strong>
+                        @if (item.Subtitle is not null)
+                        {
+                            <span> &middot; @item.Subtitle</span>
+                        }
+                    </div>
+
+                    @if (item.Profiles.Count > 0)
                     {
-                        <span>Due @doc.NextReviewDueUtc.Value.ToLocalTime().ToString("MMM d, yyyy")</span>
+                        <div class="tag-list" style="margin-bottom: 10px;">
+                            @foreach (var profileCode in item.Profiles)
+                            {
+                                <span class="tag">@profileCode</span>
+                            }
+                        </div>
+                    }
+
+                    @if (item.Decision.Deficiencies.Count > 0)
+                    {
+                        <div class="alert alert-error" style="padding: 8px 10px; margin: 0 0 8px; font-size: 12px;">
+                            <div>
+                                @foreach (var def in item.Decision.Deficiencies)
+                                {
+                                    <div><strong>@def.RuleCode:</strong> @def.Reason</div>
+                                }
+                            </div>
+                        </div>
+                    }
+                    else if (item.Decision.Warnings.Count > 0)
+                    {
+                        <div style="padding: 8px 10px; margin: 0 0 8px; font-size: 12px; border-radius: var(--radius-sm); background: var(--draft-bg); color: var(--draft-text);">
+                            @foreach (var warn in item.Decision.Warnings)
+                            {
+                                <div><strong>@warn.RuleCode:</strong> @warn.Message</div>
+                            }
+                        </div>
                     }
                     else
                     {
-                        <span>@doc.Id.ToString("N")[..8]</span>
+                        <div class="muted" style="font-size: 12px; color: var(--success-text);">
+                            All mandatory rules satisfied.
+                        </div>
                     }
+
+                    <div class="doc-card-foot">
+                        <span>@(item.Decision.IsGranted ? "Gate Access: GRANTED" : "Gate Access: DENIED")</span>
+                        @if (item.Decision.ValidUntilUtc is not null)
+                        {
+                            <span>Valid until @item.Decision.ValidUntilUtc.Value.ToString("yyyy-MM-dd")</span>
+                        }
+                    </div>
                 </div>
-            </a>
-        }
-    </div>
-}
-
-@if (_showCreateModal)
-{
-    <div class="modal-backdrop" @onclick="CloseCreateModal">
-        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="create-doc-title" @onclick:stopPropagation="true">
-            <div class="modal-header">
-                <h2 id="create-doc-title">New Document</h2>
-                <button type="button" class="btn-icon" @onclick="CloseCreateModal">✕</button>
-            </div>
-
-            @if (!string.IsNullOrEmpty(_modalError))
-            {
-                <div class="alert alert-error" role="alert">@_modalError</div>
             }
+        </div>
+    </div>
 
-            <div class="form-group">
-                <label class="form-label" for="new-doc-title">Title</label>
-                <input id="new-doc-title" class="input" @bind="_newTitle" placeholder="e.g., System Architecture Overview" />
-            </div>
-
-            <div class="form-group">
-                <label class="form-label" for="new-doc-reason">Change Reason (optional)</label>
-                <input id="new-doc-reason" class="input" @bind="_newReason" placeholder="e.g., Initial Q4 compliance policy draft" />
-            </div>
-
-            <div class="form-group">
-                <label class="form-label" for="new-doc-content">Initial Content (Markdown supported)</label>
-                <textarea id="new-doc-content" class="textarea" style="min-height: 160px;" @bind="_newContent" placeholder="# Overview&#10;Write your document content..."></textarea>
-            </div>
-
-            <div class="modal-footer">
-                <button type="button" class="btn" @onclick="CloseCreateModal">Cancel</button>
-                <button type="button" class="btn btn-primary" @onclick="CreateDocumentAsync" disabled="@_isBusy">
-                    @(_isBusy ? "Creating..." : "Create Document")
-                </button>
-            </div>
+    <div class="panel">
+        <div class="panel-header">
+            <h2 style="margin: 0; font-size: 15px;">Configured Compliance Profiles</h2>
+            <span class="muted" style="font-size: 12px;">@_profiles.Count profiles</span>
+        </div>
+        <div class="doc-grid">
+            @foreach (var profile in _profiles)
+            {
+                <div class="doc-card" style="cursor: default;">
+                    <div class="doc-card-head">
+                        <span class="badge badge-role">@profile.Code</span>
+                        <span class="version-badge">@profile.Rules.Count rules</span>
+                    </div>
+                    <h3 class="doc-card-title">@profile.Name</h3>
+                    <p class="doc-card-excerpt">@profile.Description</p>
+                    <div class="tag-list">
+                        @foreach (var rule in profile.Rules)
+                        {
+                            <span class="tag" title="@rule.DisplayName">@rule.RuleCode (@rule.AppliesTo)</span>
+                        }
+                    </div>
+                </div>
+            }
         </div>
     </div>
 }
 
 @code {
-    private IReadOnlyList<DocumentView> _documents = [];
-    private IReadOnlyList<string> _allTags = [];
-    private WorkspaceStats _stats = new(0, 0, 0, 0, 0);
+    private sealed record ClearanceCardItem(
+        ClearanceDecision Decision,
+        IReadOnlyList<string> Profiles,
+        string? Subtitle);
 
-    private string _searchQuery = string.Empty;
-    private DocumentStatus? _statusFilter;
-    private bool _overdueOnly;
-    private string _tagFilter = string.Empty;
+    private string _activeTenantId = GatePassSampleSeeder.DefaultTenantId;
+    private GatePassTenantSummary _summary = new(GatePassSampleSeeder.DefaultTenantId, 0, 0, 0, 0, 0, 0, 0);
+    private IReadOnlyList<ComplianceProfileView> _profiles = [];
+    private IReadOnlyList<ComplianceCredentialView> _pendingCredentials = [];
+    private IReadOnlyList<ClearanceCardItem> _clearanceItems = [];
 
-    private bool _showCreateModal;
-    private string _newTitle = string.Empty;
-    private string _newReason = string.Empty;
-    private string _newContent = string.Empty;
-    private string? _modalError;
-    private string? _errorMessage;
     private bool _isBusy;
+    private string? _feedbackMessage;
+    private string? _errorMessage;
 
-    private IReadOnlyList<DocumentView> FilteredDocuments =>
-        _documents
-            .Where(d => !_overdueOnly || d.IsReviewOverdue())
-            .Where(d => _statusFilter is null || d.Status == _statusFilter)
-            .Where(d => string.IsNullOrWhiteSpace(_tagFilter) || d.Tags.Contains(_tagFilter, StringComparer.OrdinalIgnoreCase))
-            .Where(d => string.IsNullOrWhiteSpace(_searchQuery)
-                || d.Title.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase)
-                || d.Content.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase)
-                || d.LastModifiedBy.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase)
-                || d.Tags.Any(t => t.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase)))
-            .ToList();
+    private bool CanReviewCredentials =>
+        ActorService.TenantActor.CanReviewCompliance(_activeTenantId);
 
     protected override async Task OnInitializedAsync()
     {
         await ActorService.RefreshAsync();
-        Refresh();
-        ReadStore.Changed += OnReadStoreChanged;
+        _activeTenantId = ResolveActiveTenant();
+        await RefreshAsync();
+        GatePassStore.Changed += OnStoreChanged;
     }
 
-    private void Refresh()
+    private string ResolveActiveTenant()
     {
-        _documents = ReadStore.GetAllDocuments();
-        _allTags = ReadStore.GetAllTags();
-        _stats = ReadStore.GetStats();
+        var actor = ActorService.TenantActor;
+        if (!string.IsNullOrWhiteSpace(actor.TenantId))
+        {
+            return actor.TenantId;
+        }
+
+        return actor.AuthorizedTenantIds.FirstOrDefault() ?? GatePassSampleSeeder.DefaultTenantId;
     }
 
-    private void OnReadStoreChanged()
+    private async Task RefreshAsync()
     {
-        Refresh();
-        _ = InvokeAsync(StateHasChanged);
+        var actor = ActorService.TenantActor;
+        var isHostWide = actor.IsPlatformAdmin
+            || actor.HasRole(GatePassRole.HostAdmin)
+            || actor.HasRole(GatePassRole.HostComplianceReviewer)
+            || actor.HasRole(GatePassRole.GateController)
+            || actor.HasRole(GatePassRole.Auditor);
+        var orgFilter = isHostWide ? null : actor.ContractorOrgId;
+
+        _summary = await GatePassStore.GetSummaryAsync(_activeTenantId);
+        _profiles = await GatePassStore.GetProfilesAsync(_activeTenantId);
+        _pendingCredentials = await GatePassStore.GetCredentialsAsync(_activeTenantId, orgFilter, CredentialStatus.Submitted);
+
+        var workers = await GatePassStore.GetWorkersAsync(_activeTenantId, orgFilter);
+        var equipment = await GatePassStore.GetEquipmentAsync(_activeTenantId, orgFilter);
+
+        var cards = new List<ClearanceCardItem>(workers.Count + equipment.Count);
+        foreach (var worker in workers)
+        {
+            var decision = await ClearanceEvaluator.EvaluateWorkerAsync(_activeTenantId, worker.Id);
+            cards.Add(new ClearanceCardItem(decision, worker.AssignedProfileCodes, $"Doc: {worker.DocumentNumber}"));
+        }
+
+        foreach (var eq in equipment)
+        {
+            var decision = await ClearanceEvaluator.EvaluateEquipmentAsync(_activeTenantId, eq.Id);
+            cards.Add(new ClearanceCardItem(decision, eq.AssignedProfileCodes, $"{eq.AssetCategory} · {eq.SerialNumber}"));
+        }
+
+        _clearanceItems = cards;
     }
 
-    private void ShowAll()
+    private void OnStoreChanged()
     {
-        _statusFilter = null;
-        _overdueOnly = false;
+        _ = InvokeAsync(async () =>
+        {
+            await RefreshAsync();
+            StateHasChanged();
+        });
     }
 
-    private void SetStatusFilter(DocumentStatus status)
+    private async Task SeedDemoAsync()
     {
-        _statusFilter = status;
-        _overdueOnly = false;
-    }
-
-    private void ShowOverdueOnly()
-    {
-        _statusFilter = null;
-        _overdueOnly = true;
-    }
-
-    private void OpenCreateModal()
-    {
-        _newTitle = string.Empty;
-        _newReason = string.Empty;
-        _newContent = string.Empty;
-        _modalError = null;
-        _showCreateModal = true;
-    }
-
-    private void CloseCreateModal()
-    {
-        _showCreateModal = false;
-        _modalError = null;
-    }
-
-    private async Task CreateDocumentAsync()
-    {
-        _modalError = null;
+        _errorMessage = null;
+        _feedbackMessage = null;
         _isBusy = true;
         try
         {
-            var actor = await ActorService.RefreshAsync();
-            var id = Guid.NewGuid();
-            await Sender.SendAsync(new CreateDocumentCommand(id, _newTitle, _newContent, actor, _newReason));
-            _showCreateModal = false;
-            Nav.NavigateTo($"/documents/{id}");
+            await GatePassSeeder.SeedAsync();
+            await RefreshAsync();
+            _feedbackMessage = "Loaded GatePass demo data for acme-plant (Work-at-Height, Automated Ladder, Apex Industrial, Solo Contractor).";
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Failed to load GatePass demo data: {ex.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task ApproveCredentialAsync(ComplianceCredentialView cred)
+    {
+        _errorMessage = null;
+        _feedbackMessage = null;
+        _isBusy = true;
+        try
+        {
+            await ActorService.RefreshAsync();
+            await Sender.SendAsync(new ApproveCredentialCommand(
+                cred.Id,
+                cred.TenantId,
+                cred.Version,
+                cred.ExpiresAtUtc,
+                "Approved via GatePass Hub",
+                ActorService.TenantActor));
+            await RefreshAsync();
+            _feedbackMessage = $"Approved {cred.RuleCode} ({cred.FileName}). Clearance updated immediately.";
         }
         catch (DomainError ex)
         {
-            _modalError = ex.Message;
-        }
-        catch (Exception ex)
-        {
-            _modalError = $"Failed to create document: {ex.Message}";
+            _errorMessage = ex.Message;
         }
         finally
         {
@@ -333,17 +389,26 @@ else
         }
     }
 
-    private async Task SeedSampleDataAsync()
+    private async Task RejectCredentialAsync(ComplianceCredentialView cred)
     {
         _errorMessage = null;
+        _feedbackMessage = null;
         _isBusy = true;
         try
         {
-            await Seeder.SeedAsync();
+            await ActorService.RefreshAsync();
+            await Sender.SendAsync(new RejectCredentialCommand(
+                cred.Id,
+                cred.TenantId,
+                cred.Version,
+                "Rejected during compliance review: please upload a valid certificate.",
+                ActorService.TenantActor));
+            await RefreshAsync();
+            _feedbackMessage = $"Rejected {cred.RuleCode} ({cred.FileName}).";
         }
-        catch (Exception ex)
+        catch (DomainError ex)
         {
-            _errorMessage = $"Failed to load sample data: {ex.Message}";
+            _errorMessage = ex.Message;
         }
         finally
         {
@@ -351,41 +416,48 @@ else
         }
     }
 
-    private void ClearFilters()
+    private string GetPersonaGuidance()
     {
-        _searchQuery = string.Empty;
-        _statusFilter = null;
-        _overdueOnly = false;
-        _tagFilter = string.Empty;
-    }
-
-    private static string FormatStatus(DocumentStatus status) => status switch
-    {
-        DocumentStatus.InReview => "In Review",
-        _ => status.ToString()
-    };
-
-    private static string GetStatusBadgeClass(DocumentStatus status) => status switch
-    {
-        DocumentStatus.InReview => "badge-inreview",
-        DocumentStatus.Published => "badge-published",
-        DocumentStatus.Archived => "badge-archived",
-        _ => "badge-draft"
-    };
-
-    private static string GetExcerpt(string content)
-    {
-        if (string.IsNullOrWhiteSpace(content))
+        var actor = ActorService.TenantActor;
+        if (actor.HasRole(GatePassRole.HostComplianceReviewer))
         {
-            return "Empty document.";
+            return "You can review submitted insurance & equipment certificates (four-eyes enforced) and audit live worker/equipment clearances.";
         }
 
-        var singleLine = content.Replace("#", string.Empty).Replace("`", string.Empty).Replace("\r", " ").Replace("\n", " ").Trim();
-        return singleLine.Length > 150 ? $"{singleLine[..147]}..." : singleLine;
+        if (actor.HasRole(GatePassRole.HostAdmin))
+        {
+            return "You manage compliance profiles, contractor companies, solo contractors, emergency waivers (≤72h), and Host Safety Policies.";
+        }
+
+        if (actor.HasRole(GatePassRole.ContractorAdmin))
+        {
+            return "Scoped to your contractor organization: track your workers, equipment assets, company-level insurance inheritance, and clearance readiness.";
+        }
+
+        if (actor.HasRole(GatePassRole.GateController))
+        {
+            return "Door gate mode: verify live worker and equipment clearances before authorizing physical site entry. Signed QR scanning arrives in Phase 3.";
+        }
+
+        return "Read-only compliance overview. Sign in as a Host Admin, Compliance Reviewer, or Contractor to manage credentials and policies.";
     }
+
+    private static string FormatClearance(ClearanceStatus status) => status switch
+    {
+        ClearanceStatus.Cleared => "Cleared",
+        ClearanceStatus.ExpiringSoon => "Expiring Soon",
+        _ => "Denied"
+    };
+
+    private static string GetClearanceBadgeClass(ClearanceStatus status) => status switch
+    {
+        ClearanceStatus.Cleared => "badge-published",
+        ClearanceStatus.ExpiringSoon => "badge-draft",
+        _ => "badge-overdue"
+    };
 
     public void Dispose()
     {
-        ReadStore.Changed -= OnReadStoreChanged;
+        GatePassStore.Changed -= OnStoreChanged;
     }
 }

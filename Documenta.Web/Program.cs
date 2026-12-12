@@ -1,4 +1,5 @@
 using Documenta.Domain.Documents;
+using Documenta.Domain.GatePass;
 using Documenta.Domain.ReadModels;
 using Documenta.Domain.Tenancy;
 using Documenta.Infrastructure.Bus;
@@ -63,6 +64,8 @@ if (usesMongo)
     builder.Services.AddSingleton<IEventStore>(sp => sp.GetRequiredService<MongoStore>());
     builder.Services.AddSingleton(sp => new MongoRefreshTokenStore(sp.GetRequiredService<IMongoDatabase>()));
     builder.Services.AddSingleton<IRefreshTokenStore>(sp => sp.GetRequiredService<MongoRefreshTokenStore>());
+    builder.Services.AddSingleton(sp => new MongoGatePassReadStore(sp.GetRequiredService<IMongoDatabase>()));
+    builder.Services.AddSingleton<IGatePassReadStore>(sp => sp.GetRequiredService<MongoGatePassReadStore>());
     builder.Services.AddHostedService<MongoIndexInitializer>();
 }
 else
@@ -70,6 +73,7 @@ else
     builder.Services.AddSingleton<IEventStore>(sp =>
         new InMemoryEventStore(sp.GetRequiredService<IPublisher>()));
     builder.Services.AddSingleton<IRefreshTokenStore, InMemoryRefreshTokenStore>();
+    builder.Services.AddSingleton<IGatePassReadStore, InMemoryGatePassReadStore>();
 }
 
 var blobOptions = builder.Configuration.GetSection(BlobStorageOptions.SectionName).Get<BlobStorageOptions>() ?? new BlobStorageOptions();
@@ -135,13 +139,19 @@ builder.Services.AddSingleton(projector);
 builder.Services.AddSingleton<DocumentTimeTravelService>();
 builder.Services.AddSingleton<DocumentDiffService>();
 builder.Services.AddSingleton<DocumentCommandHandlers>();
+builder.Services.AddSingleton<GatePassReadModelProjector>();
+builder.Services.AddSingleton<GatePassCommandHandlers>();
+builder.Services.AddSingleton<ClearanceEvaluator>();
 builder.Services.AddSingleton<SampleDataSeeder>();
+builder.Services.AddSingleton<GatePassSampleSeeder>();
 builder.Services.AddHostedService<DocumentProjectionInitializer>();
 
 var app = builder.Build();
 
-// Wire CQRS command handlers onto the bus
+// Wire CQRS command handlers and projectors onto the bus
 app.Services.GetRequiredService<DocumentCommandHandlers>().RegisterOn(bus);
+app.Services.GetRequiredService<GatePassReadModelProjector>().RegisterOn(bus);
+app.Services.GetRequiredService<GatePassCommandHandlers>().RegisterOn(bus);
 
 if (!app.Environment.IsDevelopment())
 {
@@ -339,6 +349,9 @@ apiV1.MapGet("/tenants/{tenantId}/evidence/{*storageKey}", async (
         return Results.BadRequest(new { Code = ex.Name, Error = ex.Message });
     }
 }).RequireAuthorization(new AuthorizeAttribute { AuthenticationSchemes = ApiAuthSchemes });
+
+// GatePass compliance domain REST API v1
+apiV1.MapGatePassApiV1(ApiAuthSchemes);
 
 // Health & readiness probes
 app.MapGet("/health/live", () => Results.Ok(new
