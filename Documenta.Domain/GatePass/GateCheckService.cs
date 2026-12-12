@@ -716,7 +716,12 @@ public sealed class GateCheckService(
         var workers = await readStore.GetWorkersAsync(normTenant, cancellationToken: ct).ConfigureAwait(false);
         var equipment = await readStore.GetEquipmentAsync(normTenant, cancellationToken: ct).ConfigureAwait(false);
 
-        var orgStatuses = orgs.ToDictionary(o => o.ContractorOrgId, o => o.Status, StringComparer.OrdinalIgnoreCase);
+        var orgStatuses = orgs
+            .GroupBy(o => o.ContractorOrgId, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(
+                g => g.Key,
+                g => g.OrderByDescending(o => o.UpdatedAtUtc).First().Status,
+                StringComparer.OrdinalIgnoreCase);
 
         var allSubjects = new List<GateSubjectBadgeStatus>(workers.Count + equipment.Count);
 
