@@ -315,3 +315,56 @@ public sealed class RevokeCredentialCommand(
     public string Reason { get; } = reason;
     public TenantActorContext Actor { get; } = actor;
 }
+
+// --- Gate Checks ---
+public sealed class RecordGateCheckCommand(
+    Guid gateCheckAggregateId,
+    Guid scanId,
+    string tenantId,
+    string siteId,
+    string gateId,
+    GateDirection direction,
+    RuleSubjectScope? subjectScope,
+    string subjectId,
+    string subjectLabel,
+    string contractorOrgId,
+    string? photoStorageKey,
+    int badgeVersion,
+    bool signatureValid,
+    string outcome,
+    bool isOfflineSync,
+    string? offlineOutcome,
+    bool hasDiscrepancy,
+    IReadOnlyList<string> discrepancyReasons,
+    IReadOnlyList<ClearanceDeficiency> deficiencies,
+    IReadOnlyList<ClearanceWarning> warnings,
+    DateTimeOffset? validUntilUtc,
+    DateTimeOffset checkedAtUtc,
+    DateTimeOffset? syncedAtUtc,
+    TenantActorContext actor) : Command
+{
+    public Guid GateCheckAggregateId { get; } = gateCheckAggregateId;
+    public Guid ScanId { get; } = scanId;
+    public string TenantId { get; } = tenantId;
+    public string SiteId { get; } = siteId;
+    public string GateId { get; } = gateId;
+    public GateDirection Direction { get; } = direction;
+    public RuleSubjectScope? SubjectScope { get; } = subjectScope;
+    public string SubjectId { get; } = subjectId;
+    public string SubjectLabel { get; } = subjectLabel;
+    public string ContractorOrgId { get; } = contractorOrgId;
+    public string? PhotoStorageKey { get; } = photoStorageKey;
+    public int BadgeVersion { get; } = badgeVersion;
+    public bool SignatureValid { get; } = signatureValid;
+    public string Outcome { get; } = outcome;
+    public bool IsOfflineSync { get; } = isOfflineSync;
+    public string? OfflineOutcome { get; } = offlineOutcome;
+    public bool HasDiscrepancy { get; } = hasDiscrepancy;
+    public IReadOnlyList<string> DiscrepancyReasons { get; } = discrepancyReasons;
+    public IReadOnlyList<ClearanceDeficiency> Deficiencies { get; } = deficiencies;
+    public IReadOnlyList<ClearanceWarning> Warnings { get; } = warnings;
+    public DateTimeOffset? ValidUntilUtc { get; } = validUntilUtc;
+    public DateTimeOffset CheckedAtUtc { get; } = checkedAtUtc;
+    public DateTimeOffset? SyncedAtUtc { get; } = syncedAtUtc;
+    public TenantActorContext Actor { get; } = actor;
+}

@@ -24,6 +24,11 @@ internal sealed class MongoIndexInitializer(
             await gatePassReadStore.EnsureIndexesAsync(cancellationToken).ConfigureAwait(false);
         }
 
+        if (services.GetService<MongoTenantSigningKeyStore>() is { } signingKeyStore)
+        {
+            await signingKeyStore.EnsureIndexesAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         logger.LogInformation("MongoDB indexes are ready.");
     }
 

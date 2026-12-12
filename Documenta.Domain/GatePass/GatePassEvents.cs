@@ -195,3 +195,32 @@ public sealed class CredentialRevokedEvent : GatePassEvent
 
     public override string ToString() => $"Revoked compliance credential: {Reason}";
 }
+
+// --- Gate Check Events ---
+public sealed class GateAccessCheckedEvent : GatePassEvent
+{
+    public Guid GateCheckAggregateId { get; init; }
+    public Guid ScanId { get; init; }
+    public string SiteId { get; init; } = string.Empty;
+    public string GateId { get; init; } = string.Empty;
+    public GateDirection Direction { get; init; }
+    public RuleSubjectScope? SubjectScope { get; init; }
+    public string SubjectId { get; init; } = string.Empty;
+    public string SubjectLabel { get; init; } = string.Empty;
+    public string ContractorOrgId { get; init; } = string.Empty;
+    public string? PhotoStorageKey { get; init; }
+    public int BadgeVersion { get; init; }
+    public bool SignatureValid { get; init; } = true;
+    public string Outcome { get; init; } = "DENIED"; // "GRANTED" | "DENIED"
+    public bool IsOfflineSync { get; init; }
+    public string? OfflineOutcome { get; init; }
+    public bool HasDiscrepancy { get; init; }
+    public IReadOnlyList<string> DiscrepancyReasons { get; init; } = [];
+    public IReadOnlyList<ClearanceDeficiency> Deficiencies { get; init; } = [];
+    public IReadOnlyList<ClearanceWarning> Warnings { get; init; } = [];
+    public DateTimeOffset? ValidUntilUtc { get; init; }
+    public DateTimeOffset? SyncedAtUtc { get; init; }
+
+    public override string ToString() =>
+        $"Gate {Direction} {Outcome} for {SubjectScope?.ToString() ?? "Unknown"}:{SubjectId} at {SiteId}/{GateId} (scan {ScanId:N})";
+}

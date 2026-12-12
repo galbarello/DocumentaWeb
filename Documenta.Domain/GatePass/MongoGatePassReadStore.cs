@@ -11,6 +11,8 @@ public sealed class MongoGatePassReadStore(IMongoDatabase database) : IGatePassR
     private readonly IMongoCollection<WorkerDoc> _workers = database.GetCollection<WorkerDoc>("gp_workers");
     private readonly IMongoCollection<EquipmentDoc> _equipment = database.GetCollection<EquipmentDoc>("gp_equipment");
     private readonly IMongoCollection<CredentialDoc> _credentials = database.GetCollection<CredentialDoc>("gp_credentials");
+    private readonly IMongoCollection<GateLogDoc> _gateLogs = database.GetCollection<GateLogDoc>("gp_gate_logs");
+    private readonly IMongoCollection<MusterDoc> _muster = database.GetCollection<MusterDoc>("gp_muster");
 
     public event Action? Changed;
 
@@ -151,6 +153,111 @@ public sealed class MongoGatePassReadStore(IMongoDatabase database) : IGatePassR
                 ReviewedByDisplayName, ReviewNotes, Version, UpdatedAtUtc);
     }
 
+    [BsonIgnoreExtraElements]
+    private sealed class DeficiencySubDoc
+    {
+        public string RuleCode { get; set; } = string.Empty;
+        public string RuleName { get; set; } = string.Empty;
+        public RuleSubjectScope Scope { get; set; }
+        public string Reason { get; set; } = string.Empty;
+
+        public ClearanceDeficiency ToModel() => new(RuleCode, RuleName, Scope, Reason);
+
+        public static DeficiencySubDoc FromModel(ClearanceDeficiency d) =>
+            new() { RuleCode = d.RuleCode, RuleName = d.RuleName, Scope = d.Scope, Reason = d.Reason };
+    }
+
+    [BsonIgnoreExtraElements]
+    private sealed class WarningSubDoc
+    {
+        public string RuleCode { get; set; } = string.Empty;
+        public string RuleName { get; set; } = string.Empty;
+        public string Message { get; set; } = string.Empty;
+        public DateTimeOffset? ExpiresAtUtc { get; set; }
+
+        public ClearanceWarning ToModel() => new(RuleCode, RuleName, Message, ExpiresAtUtc);
+
+        public static WarningSubDoc FromModel(ClearanceWarning w) =>
+            new() { RuleCode = w.RuleCode, RuleName = w.RuleName, Message = w.Message, ExpiresAtUtc = w.ExpiresAtUtc };
+    }
+
+    [BsonIgnoreExtraElements]
+    private sealed class GateLogDoc
+    {
+        [BsonId]
+        public ObjectId Id { get; set; }
+
+        [BsonGuidRepresentation(GuidRepresentation.Standard)]
+        public Guid ScanId { get; set; }
+
+        [BsonGuidRepresentation(GuidRepresentation.Standard)]
+        public Guid GateAggregateId { get; set; }
+
+        public int ChainVersion { get; set; }
+        public string TenantId { get; set; } = string.Empty;
+        public string SiteId { get; set; } = string.Empty;
+        public string GateId { get; set; } = string.Empty;
+        public GateDirection Direction { get; set; }
+        public RuleSubjectScope? SubjectScope { get; set; }
+        public string SubjectId { get; set; } = string.Empty;
+        public string SubjectLabel { get; set; } = string.Empty;
+        public string ContractorOrgId { get; set; } = string.Empty;
+        public string? PhotoStorageKey { get; set; }
+        public int BadgeVersion { get; set; }
+        public bool SignatureValid { get; set; }
+        public string Outcome { get; set; } = string.Empty;
+        public bool IsOfflineSync { get; set; }
+        public string? OfflineOutcome { get; set; }
+        public bool HasDiscrepancy { get; set; }
+        public List<string> DiscrepancyReasons { get; set; } = [];
+        public List<DeficiencySubDoc> Deficiencies { get; set; } = [];
+        public List<WarningSubDoc> Warnings { get; set; } = [];
+        public string CheckedByActorId { get; set; } = string.Empty;
+        public string CheckedByDisplayName { get; set; } = string.Empty;
+        public DateTimeOffset CheckedAtUtc { get; set; }
+        public DateTimeOffset? SyncedAtUtc { get; set; }
+
+        public GateLogEntryView ToView() =>
+            new(ScanId, GateAggregateId, ChainVersion, TenantId, SiteId, GateId, Direction,
+                SubjectScope, SubjectId, SubjectLabel, ContractorOrgId, PhotoStorageKey,
+                BadgeVersion, SignatureValid, Outcome, IsOfflineSync, OfflineOutcome,
+                HasDiscrepancy, DiscrepancyReasons,
+                Deficiencies.Select(d => d.ToModel()).ToList(),
+                Warnings.Select(w => w.ToModel()).ToList(),
+                CheckedByActorId, CheckedByDisplayName, CheckedAtUtc, SyncedAtUtc);
+    }
+
+    [BsonIgnoreExtraElements]
+    private sealed class MusterDoc
+    {
+        [BsonId]
+        public ObjectId Id { get; set; }
+
+        public string TenantId { get; set; } = string.Empty;
+        public string SiteId { get; set; } = string.Empty;
+        public RuleSubjectScope SubjectScope { get; set; }
+        public string SubjectId { get; set; } = string.Empty;
+        public string SubjectLabel { get; set; } = string.Empty;
+        public string ContractorOrgId { get; set; } = string.Empty;
+        public string? PhotoStorageKey { get; set; }
+        public int BadgeVersion { get; set; }
+
+        [BsonGuidRepresentation(GuidRepresentation.Standard)]
+        public Guid EntryScanId { get; set; }
+
+        public string EntryGateId { get; set; } = string.Empty;
+        public DateTimeOffset CheckedInAtUtc { get; set; }
+        public bool HasDiscrepancy { get; set; }
+        public List<string> DiscrepancyReasons { get; set; } = [];
+        public bool IsOnSite { get; set; }
+        public DateTimeOffset LastEventAtUtc { get; set; }
+
+        public MusterEntryView ToView() =>
+            new(TenantId, SiteId, SubjectScope, SubjectId, SubjectLabel, ContractorOrgId,
+                PhotoStorageKey, BadgeVersion, EntryScanId, EntryGateId, CheckedInAtUtc,
+                HasDiscrepancy, DiscrepancyReasons);
+    }
+
     public async Task EnsureIndexesAsync(CancellationToken ct = default)
     {
         await _profiles.Indexes.CreateOneAsync(
@@ -186,6 +293,40 @@ public sealed class MongoGatePassReadStore(IMongoDatabase database) : IGatePassR
                     .Ascending(x => x.RuleCode),
                 new CreateIndexOptions { Name = "ix_gp_credentials_tenant_subject_rule" }),
             cancellationToken: ct).ConfigureAwait(false);
+
+        await _gateLogs.Indexes.CreateOneAsync(
+            new CreateIndexModel<GateLogDoc>(
+                Builders<GateLogDoc>.IndexKeys.Ascending(x => x.TenantId).Ascending(x => x.ScanId),
+                new CreateIndexOptions { Name = "ux_gp_gate_logs_tenant_scan", Unique = true }),
+            cancellationToken: ct).ConfigureAwait(false);
+
+        await _gateLogs.Indexes.CreateOneAsync(
+            new CreateIndexModel<GateLogDoc>(
+                Builders<GateLogDoc>.IndexKeys
+                    .Ascending(x => x.TenantId)
+                    .Ascending(x => x.SiteId)
+                    .Descending(x => x.CheckedAtUtc),
+                new CreateIndexOptions { Name = "ix_gp_gate_logs_tenant_site_time" }),
+            cancellationToken: ct).ConfigureAwait(false);
+
+        await _muster.Indexes.CreateOneAsync(
+            new CreateIndexModel<MusterDoc>(
+                Builders<MusterDoc>.IndexKeys
+                    .Ascending(x => x.TenantId)
+                    .Ascending(x => x.SiteId)
+                    .Ascending(x => x.SubjectScope)
+                    .Ascending(x => x.SubjectId),
+                new CreateIndexOptions { Name = "ux_gp_muster_tenant_site_subject", Unique = true }),
+            cancellationToken: ct).ConfigureAwait(false);
+
+        await _muster.Indexes.CreateOneAsync(
+            new CreateIndexModel<MusterDoc>(
+                Builders<MusterDoc>.IndexKeys
+                    .Ascending(x => x.TenantId)
+                    .Ascending(x => x.IsOnSite)
+                    .Ascending(x => x.SiteId),
+                new CreateIndexOptions { Name = "ix_gp_muster_tenant_onsite" }),
+            cancellationToken: ct).ConfigureAwait(false);
     }
 
     public async Task ResetAsync(CancellationToken ct = default)
@@ -195,6 +336,8 @@ public sealed class MongoGatePassReadStore(IMongoDatabase database) : IGatePassR
         await _workers.DeleteManyAsync(FilterDefinition<WorkerDoc>.Empty, ct).ConfigureAwait(false);
         await _equipment.DeleteManyAsync(FilterDefinition<EquipmentDoc>.Empty, ct).ConfigureAwait(false);
         await _credentials.DeleteManyAsync(FilterDefinition<CredentialDoc>.Empty, ct).ConfigureAwait(false);
+        await _gateLogs.DeleteManyAsync(FilterDefinition<GateLogDoc>.Empty, ct).ConfigureAwait(false);
+        await _muster.DeleteManyAsync(FilterDefinition<MusterDoc>.Empty, ct).ConfigureAwait(false);
         Changed?.Invoke();
     }
 
@@ -463,9 +606,143 @@ public sealed class MongoGatePassReadStore(IMongoDatabase database) : IGatePassR
                         .Set(x => x.UpdatedAtUtc, e.OccurredAtUtc),
                     cancellationToken: ct).ConfigureAwait(false);
                 break;
+
+            case GateAccessCheckedEvent e:
+                await ApplyGateAccessCheckedAsync(e, upsert, ct).ConfigureAwait(false);
+                break;
         }
 
         Changed?.Invoke();
+    }
+
+    private async Task ApplyGateAccessCheckedAsync(GateAccessCheckedEvent e, ReplaceOptions upsert, CancellationToken ct)
+    {
+        var normTenant = e.TenantId.Trim().ToLowerInvariant();
+        var normSite = e.SiteId.Trim().ToLowerInvariant();
+        var normSubjectId = e.SubjectId.Trim().ToLowerInvariant();
+
+        var existingLog = await _gateLogs
+            .Find(x => x.TenantId == normTenant && x.ScanId == e.ScanId)
+            .FirstOrDefaultAsync(ct)
+            .ConfigureAwait(false);
+
+        var logDoc = new GateLogDoc
+        {
+            Id = existingLog?.Id ?? ObjectId.GenerateNewId(),
+            ScanId = e.ScanId,
+            GateAggregateId = e.GateCheckAggregateId,
+            ChainVersion = e.Version,
+            TenantId = normTenant,
+            SiteId = normSite,
+            GateId = e.GateId,
+            Direction = e.Direction,
+            SubjectScope = e.SubjectScope,
+            SubjectId = normSubjectId,
+            SubjectLabel = e.SubjectLabel,
+            ContractorOrgId = e.ContractorOrgId,
+            PhotoStorageKey = e.PhotoStorageKey,
+            BadgeVersion = e.BadgeVersion,
+            SignatureValid = e.SignatureValid,
+            Outcome = e.Outcome,
+            IsOfflineSync = e.IsOfflineSync,
+            OfflineOutcome = e.OfflineOutcome,
+            HasDiscrepancy = e.HasDiscrepancy,
+            DiscrepancyReasons = [.. e.DiscrepancyReasons],
+            Deficiencies = e.Deficiencies.Select(DeficiencySubDoc.FromModel).ToList(),
+            Warnings = e.Warnings.Select(WarningSubDoc.FromModel).ToList(),
+            CheckedByActorId = e.ActorId,
+            CheckedByDisplayName = e.ActorDisplayName,
+            CheckedAtUtc = e.OccurredAtUtc,
+            SyncedAtUtc = e.SyncedAtUtc
+        };
+
+        await _gateLogs.ReplaceOneAsync(
+            x => x.TenantId == normTenant && x.ScanId == e.ScanId,
+            logDoc,
+            upsert,
+            ct).ConfigureAwait(false);
+
+        if (e.SubjectScope is not { } scope || string.IsNullOrWhiteSpace(normSubjectId))
+        {
+            return;
+        }
+
+        var shouldEnter = e.Direction == GateDirection.Entry
+            && (e.IsOfflineSync
+                ? e.SignatureValid && string.Equals(e.OfflineOutcome, "GRANTED", StringComparison.Ordinal)
+                : string.Equals(e.Outcome, "GRANTED", StringComparison.Ordinal));
+
+        var shouldExit = e.Direction == GateDirection.Exit
+            && (e.IsOfflineSync
+                ? e.SignatureValid && string.Equals(e.OfflineOutcome, "GRANTED", StringComparison.Ordinal)
+                : e.SignatureValid);
+
+        if (!shouldEnter && !shouldExit)
+        {
+            return;
+        }
+
+        var existingMuster = await _muster
+            .Find(x => x.TenantId == normTenant
+                && x.SiteId == normSite
+                && x.SubjectScope == scope
+                && x.SubjectId == normSubjectId)
+            .FirstOrDefaultAsync(ct)
+            .ConfigureAwait(false);
+
+        if (existingMuster is not null && e.OccurredAtUtc < existingMuster.LastEventAtUtc)
+        {
+            return;
+        }
+
+        var musterDoc = shouldEnter
+            ? new MusterDoc
+            {
+                Id = existingMuster?.Id ?? ObjectId.GenerateNewId(),
+                TenantId = normTenant,
+                SiteId = normSite,
+                SubjectScope = scope,
+                SubjectId = normSubjectId,
+                SubjectLabel = e.SubjectLabel,
+                ContractorOrgId = e.ContractorOrgId,
+                PhotoStorageKey = e.PhotoStorageKey,
+                BadgeVersion = e.BadgeVersion,
+                EntryScanId = e.ScanId,
+                EntryGateId = e.GateId,
+                CheckedInAtUtc = e.OccurredAtUtc,
+                HasDiscrepancy = e.HasDiscrepancy,
+                DiscrepancyReasons = [.. e.DiscrepancyReasons],
+                IsOnSite = true,
+                LastEventAtUtc = e.OccurredAtUtc
+            }
+            : new MusterDoc
+            {
+                Id = existingMuster?.Id ?? ObjectId.GenerateNewId(),
+                TenantId = normTenant,
+                SiteId = normSite,
+                SubjectScope = scope,
+                SubjectId = normSubjectId,
+                SubjectLabel = existingMuster?.SubjectLabel ?? e.SubjectLabel,
+                ContractorOrgId = existingMuster?.ContractorOrgId ?? e.ContractorOrgId,
+                PhotoStorageKey = existingMuster?.PhotoStorageKey ?? e.PhotoStorageKey,
+                BadgeVersion = existingMuster?.BadgeVersion ?? e.BadgeVersion,
+                EntryScanId = existingMuster?.EntryScanId ?? e.ScanId,
+                EntryGateId = existingMuster?.EntryGateId ?? e.GateId,
+                CheckedInAtUtc = existingMuster?.CheckedInAtUtc ?? e.OccurredAtUtc,
+                HasDiscrepancy = existingMuster?.HasDiscrepancy ?? e.HasDiscrepancy,
+                DiscrepancyReasons = existingMuster?.DiscrepancyReasons ?? [.. e.DiscrepancyReasons],
+                IsOnSite = false,
+                LastEventAtUtc = e.OccurredAtUtc
+            };
+
+        await _muster.ReplaceOneAsync(
+            x => x.TenantId == normTenant
+                && x.SiteId == normSite
+                && x.SubjectScope == scope
+                && x.SubjectId == normSubjectId,
+            musterDoc,
+            upsert,
+            ct).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<ComplianceProfileView>> GetProfilesAsync(string tenantId, CancellationToken ct = default)
@@ -574,5 +851,87 @@ public sealed class MongoGatePassReadStore(IMongoDatabase database) : IGatePassR
         var approved = (int)await _credentials.CountDocumentsAsync(x => x.TenantId == normTenant && x.Status == CredentialStatus.Approved, cancellationToken: ct).ConfigureAwait(false);
 
         return new GatePassTenantSummary(normTenant, profiles, orgs, solos, workers, equipment, pending, approved);
+    }
+
+    public async Task<IReadOnlyList<GateLogEntryView>> GetGateLogsAsync(
+        string tenantId,
+        string? siteId = null,
+        GateDirection? direction = null,
+        RuleSubjectScope? subjectScope = null,
+        string? subjectId = null,
+        int limit = 200,
+        CancellationToken ct = default)
+    {
+        var normTenant = tenantId.Trim().ToLowerInvariant();
+        var filter = Builders<GateLogDoc>.Filter.Eq(x => x.TenantId, normTenant);
+        if (!string.IsNullOrWhiteSpace(siteId))
+        {
+            filter &= Builders<GateLogDoc>.Filter.Eq(x => x.SiteId, siteId.Trim().ToLowerInvariant());
+        }
+
+        if (direction is not null)
+        {
+            filter &= Builders<GateLogDoc>.Filter.Eq(x => x.Direction, direction.Value);
+        }
+
+        if (subjectScope is not null)
+        {
+            filter &= Builders<GateLogDoc>.Filter.Eq(x => x.SubjectScope, subjectScope.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(subjectId))
+        {
+            filter &= Builders<GateLogDoc>.Filter.Eq(x => x.SubjectId, subjectId.Trim().ToLowerInvariant());
+        }
+
+        var query = _gateLogs
+            .Find(filter)
+            .Sort(Builders<GateLogDoc>.Sort.Descending(x => x.CheckedAtUtc).Descending(x => x.ChainVersion));
+
+        if (limit > 0 && limit < int.MaxValue)
+        {
+            query = query.Limit(limit);
+        }
+
+        var docs = await query.ToListAsync(ct).ConfigureAwait(false);
+        return docs.Select(d => d.ToView()).ToList();
+    }
+
+    public async Task<GateLogEntryView?> GetGateLogByScanIdAsync(string tenantId, Guid scanId, CancellationToken ct = default)
+    {
+        var normTenant = tenantId.Trim().ToLowerInvariant();
+        var doc = await _gateLogs
+            .Find(x => x.TenantId == normTenant && x.ScanId == scanId)
+            .FirstOrDefaultAsync(ct)
+            .ConfigureAwait(false);
+        return doc?.ToView();
+    }
+
+    public async Task<IReadOnlyList<MusterEntryView>> GetMusterEntriesAsync(
+        string tenantId,
+        string? siteId = null,
+        RuleSubjectScope? subjectScope = null,
+        CancellationToken ct = default)
+    {
+        var normTenant = tenantId.Trim().ToLowerInvariant();
+        var filter = Builders<MusterDoc>.Filter.Eq(x => x.TenantId, normTenant)
+            & Builders<MusterDoc>.Filter.Eq(x => x.IsOnSite, true);
+
+        if (!string.IsNullOrWhiteSpace(siteId))
+        {
+            filter &= Builders<MusterDoc>.Filter.Eq(x => x.SiteId, siteId.Trim().ToLowerInvariant());
+        }
+
+        if (subjectScope is not null)
+        {
+            filter &= Builders<MusterDoc>.Filter.Eq(x => x.SubjectScope, subjectScope.Value);
+        }
+
+        var docs = await _muster
+            .Find(filter)
+            .SortByDescending(x => x.CheckedInAtUtc)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+        return docs.Select(d => d.ToView()).ToList();
     }
 }

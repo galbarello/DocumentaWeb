@@ -436,7 +436,7 @@ internal static class GatePassEndpoints
         return profile.Version;
     }
 
-    private static bool IsHostWideReader(TenantActorContext actor, string tenantId) =>
+    internal static bool IsHostWideReader(TenantActorContext actor, string tenantId) =>
         actor.IsPlatformAdmin
         || (string.Equals(actor.TenantId, tenantId, StringComparison.OrdinalIgnoreCase)
             && (actor.HasRole(GatePassRole.HostAdmin)
@@ -465,7 +465,7 @@ internal static class GatePassEndpoints
         return actor.ContractorOrgId;
     }
 
-    private static void EnsureContractorOwnsResource(TenantActorContext actor, string resourceContractorOrgId)
+    internal static void EnsureContractorOwnsResource(TenantActorContext actor, string resourceContractorOrgId)
     {
         if (string.IsNullOrWhiteSpace(actor.ContractorOrgId)
             || !string.Equals(actor.ContractorOrgId, resourceContractorOrgId, StringComparison.OrdinalIgnoreCase))
@@ -474,7 +474,7 @@ internal static class GatePassEndpoints
         }
     }
 
-    private static async Task<IResult> ExecuteAsync(Func<Task<IResult>> action)
+    internal static async Task<IResult> ExecuteAsync(Func<Task<IResult>> action)
     {
         try
         {
@@ -484,7 +484,7 @@ internal static class GatePassEndpoints
         {
             return Results.Json(new { Code = ex.Name, Error = ex.Message }, statusCode: StatusCodes.Status403Forbidden);
         }
-        catch (DomainError ex) when (ex.Name == "four-eyes-violation")
+        catch (DomainError ex) when (ex.Name is "four-eyes-violation" or "clearance-denied")
         {
             return Results.Json(new { Code = ex.Name, Error = ex.Message }, statusCode: StatusCodes.Status409Conflict);
         }
