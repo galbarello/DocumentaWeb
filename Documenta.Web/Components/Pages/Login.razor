@@ -59,7 +59,7 @@
                             <input type="hidden" name="returnUrl" value="@_returnUrl" />
                             <button type="submit" class="demo-account-btn">
                                 <span class="actor-name">@account.DisplayName</span>
-                                <span class="badge badge-role">@account.Role</span>
+                                <span class="badge badge-role">@(account.GatePassRoles.Count > 0 ? string.Join(" · ", account.GatePassRoles) : account.Role.ToString())</span>
                             </button>
                         </form>
                     }

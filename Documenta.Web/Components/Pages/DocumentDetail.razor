@@ -13,7 +13,7 @@
     <div class="empty-state">
         <h2>Document not found</h2>
         <p class="muted">No event stream exists for aggregate <code>@Id</code>.</p>
-        <a class="btn btn-primary" href="/">← Back to Documents</a>
+        <a class="btn btn-primary" href="/host/policies">← Back to Host Policies</a>
     </div>
 }
 else
@@ -27,7 +27,7 @@ else
     <div class="page-header">
         <div>
             <div style="margin-bottom: 8px;">
-                <a href="/" class="muted">← Back to Documents</a>
+                <a href="/host/policies" class="muted">← Back to Host Policies</a>
             </div>
             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                 <h1>@(_snapshot?.Title ?? _document.Title)</h1>

@@ -19,7 +19,8 @@ public sealed record DocumentView(
     string? SubmittedByDisplayName = null,
     string? LastReviewComment = null,
     int? ReviewCycleDays = null,
-    DateTimeOffset? NextReviewDueUtc = null)
+    DateTimeOffset? NextReviewDueUtc = null,
+    string TenantId = "acme-plant")
 {
     public bool IsReviewOverdue(DateTimeOffset? asOfUtc = null) =>
         Status == DocumentStatus.Published
@@ -36,7 +37,8 @@ public sealed record AuditEventRecord(
     DateTimeOffset OccurredAtUtc,
     string ActorId = "system",
     string ActorDisplayName = "System",
-    string? ChangeReason = null);
+    string? ChangeReason = null,
+    string TenantId = "acme-plant");
 
 public sealed record WorkspaceStats(
     int TotalDocuments,
@@ -88,6 +90,7 @@ public sealed class InMemoryDocumentReadStore : IDocumentReadStore
         public string? LastReviewComment { get; set; }
         public int? ReviewCycleDays { get; set; }
         public DateTimeOffset? NextReviewDueUtc { get; set; }
+        public string TenantId { get; set; } = "acme-plant";
 
         public DocumentView ToView() =>
             new(
@@ -104,7 +107,8 @@ public sealed class InMemoryDocumentReadStore : IDocumentReadStore
                 SubmittedByDisplayName,
                 LastReviewComment,
                 ReviewCycleDays,
-                NextReviewDueUtc);
+                NextReviewDueUtc,
+                TenantId);
     }
 
     public void Reset()
@@ -166,7 +170,8 @@ public sealed class InMemoryDocumentReadStore : IDocumentReadStore
             @event.OccurredAtUtc,
             @event.ActorId,
             @event.ActorDisplayName,
-            @event.ChangeReason));
+            @event.ChangeReason,
+            @event.TenantId));
 
         switch (@event)
         {
@@ -180,7 +185,8 @@ public sealed class InMemoryDocumentReadStore : IDocumentReadStore
                     Version = created.Version,
                     CreatedAtUtc = created.OccurredAtUtc,
                     UpdatedAtUtc = created.OccurredAtUtc,
-                    LastModifiedBy = created.ActorDisplayName
+                    LastModifiedBy = created.ActorDisplayName,
+                    TenantId = created.TenantId
                 };
                 break;
 

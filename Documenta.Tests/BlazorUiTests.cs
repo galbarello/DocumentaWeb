@@ -1,6 +1,8 @@
 using Bunit;
 using Documenta.Domain.Documents;
+using Documenta.Domain.GatePass;
 using Documenta.Domain.ReadModels;
+using Documenta.Domain.Tenancy;
 using Documenta.Infrastructure;
 using Documenta.Infrastructure.Bus;
 using Documenta.Infrastructure.Domain;
@@ -73,6 +75,18 @@ public class BlazorUiTests
         var handlers = new DocumentCommandHandlers(repository, timeTravel);
         handlers.RegisterOn(bus);
 
+        var gatePassStore = new InMemoryGatePassReadStore();
+        var gatePassProjector = new GatePassReadModelProjector(gatePassStore);
+        gatePassProjector.RegisterOn(bus);
+        var gatePassHandlers = new GatePassCommandHandlers(
+            new Repository<ComplianceProfileAggregate>(store),
+            new Repository<ContractorOrgAggregate>(store),
+            new Repository<ContractorWorkerAggregate>(store),
+            new Repository<EquipmentAssetAggregate>(store),
+            new Repository<ComplianceCredentialAggregate>(store));
+        gatePassHandlers.RegisterOn(bus);
+        var clearanceEvaluator = new ClearanceEvaluator(gatePassStore);
+
         var actor = currentActor ?? ActorContext.System;
         ctx.Services.AddSingleton<IBus>(bus);
         ctx.Services.AddSingleton<ISender>(bus);
@@ -80,9 +94,12 @@ public class BlazorUiTests
         ctx.Services.AddSingleton(store);
         ctx.Services.AddSingleton(readStore);
         ctx.Services.AddSingleton<IDocumentReadStore>(readStore);
+        ctx.Services.AddSingleton<IGatePassReadStore>(gatePassStore);
+        ctx.Services.AddSingleton(clearanceEvaluator);
         ctx.Services.AddSingleton(timeTravel);
         ctx.Services.AddSingleton(new DocumentDiffService(timeTravel));
         ctx.Services.AddSingleton(new SampleDataSeeder(bus));
+        ctx.Services.AddSingleton(new GatePassSampleSeeder(bus, gatePassStore));
         ctx.Services.AddSingleton(new StorageRuntimeInfo("InMemory", false));
         ctx.Services.AddSingleton<ICurrentActorService>(new StaticCurrentActorService(actor));
         ctx.Services.AddSingleton(new UserDirectory(new AuthOptions()));
@@ -98,7 +115,7 @@ public class BlazorUiTests
     }
 
     [Test]
-    public async Task HomePage_DisplaysSeededDocumentsAndFiltersByStatus()
+    public async Task HostPoliciesPage_DisplaysSeededDocumentsAndFiltersByStatus()
     {
         var (ctx, bus, _) = CreateContext();
         using var _ = ctx;
@@ -109,7 +126,7 @@ public class BlazorUiTests
         await bus.SendAsync(new CreateDocumentCommand(pubId, "Published Guide", "Ready"));
         await bus.SendAsync(new PublishDocumentCommand(pubId, expectedVersion: 0));
 
-        var cut = ctx.Render<Home>();
+        var cut = ctx.Render<HostPolicies>();
 
         Assert.That(cut.Markup, Does.Contain("Draft Guide"));
         Assert.That(cut.Markup, Does.Contain("Published Guide"));
@@ -351,16 +368,43 @@ public class BlazorUiTests
     }
 
     [Test]
-    public async Task HomePage_ViewerRole_HidesNewDocumentButtonAndShowsSignInLink()
+    public async Task HostPoliciesPage_ViewerRole_HidesNewDocumentButtonAndShowsSignInLink()
     {
         var viewer = new ActorContext("dan", "Dan Patel", DocumentRole.Viewer);
         var (ctx, _, _, _) = CreateDetailedContext(currentActor: viewer);
         using var _ = ctx;
 
-        var cut = ctx.Render<Home>();
+        var cut = ctx.Render<HostPolicies>();
 
         Assert.That(cut.Markup, Does.Not.Contain("+ New Document"));
         Assert.That(cut.Markup, Does.Contain("Switch to Editor"));
         await Task.CompletedTask;
+    }
+
+    [Test]
+    public void GatePassHome_LoadsDemoDataAndRendersLiveClearanceMatrix()
+    {
+        var bob = new ActorContext("bob", "Bob Martinez", DocumentRole.Approver);
+        var (ctx, _, _, _) = CreateDetailedContext(currentActor: bob);
+        using var _ = ctx;
+
+        var cut = ctx.Render<Home>();
+        Assert.That(cut.Markup, Does.Contain("GatePass Compliance Hub"));
+
+        var seedBtn = cut.FindAll("button").First(b => b.TextContent.Trim() == "Load GatePass Demo Data");
+        seedBtn.Click();
+
+        Assert.That(cut.Markup, Does.Contain("Juan Perez"));
+        Assert.That(cut.Markup, Does.Contain("Maria Gomez"));
+        Assert.That(cut.Markup, Does.Contain("Automated Ladder #L-42"));
+        Assert.That(cut.Markup, Does.Contain("Carlos Mendez (Independent)"));
+        Assert.That(cut.Markup, Does.Contain("Compliance Review Queue (1)"));
+
+        // Approve Maria's pending work-at-height insurance -> review queue clears!
+        var approveBtn = cut.FindAll("button").First(b => b.TextContent.Trim() == "Approve Credential");
+        approveBtn.Click();
+
+        Assert.That(cut.Markup, Does.Contain("Approved WORK-AT-HEIGHT-INS"));
+        Assert.That(cut.Markup, Does.Not.Contain("Compliance Review Queue"));
     }
 }

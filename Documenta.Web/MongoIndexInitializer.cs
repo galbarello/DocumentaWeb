@@ -1,3 +1,4 @@
+using Documenta.Domain.GatePass;
 using Documenta.Infrastructure.Storage;
 using Documenta.Web.Auth;
 
@@ -10,12 +11,17 @@ internal sealed class MongoIndexInitializer(
 {
     public async Task StartAsync(CancellationToken cancellationToken)
     {
-        logger.LogInformation("Ensuring MongoDB event store indexes exist...");
+        logger.LogInformation("Ensuring MongoDB event store and read model indexes exist...");
         await store.EnsureIndexesAsync(cancellationToken).ConfigureAwait(false);
 
         if (services.GetService<MongoRefreshTokenStore>() is { } tokenStore)
         {
             await tokenStore.EnsureIndexesAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (services.GetService<MongoGatePassReadStore>() is { } gatePassReadStore)
+        {
+            await gatePassReadStore.EnsureIndexesAsync(cancellationToken).ConfigureAwait(false);
         }
 
         logger.LogInformation("MongoDB indexes are ready.");

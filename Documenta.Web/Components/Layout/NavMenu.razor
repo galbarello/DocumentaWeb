@@ -1,10 +1,17 @@
 @implements IDisposable
 @inject IDocumentReadStore ReadStore
+@inject IGatePassReadStore GatePassStore
 
 <nav class="nav-list" aria-label="Primary navigation">
     <NavLink class="nav-item" href="" Match="NavLinkMatch.All">
+        <span class="nav-icon">&#9737;</span>
+        <span class="nav-label">GatePass Hub</span>
+        <span class="nav-count">@(_gatePassCount)</span>
+    </NavLink>
+
+    <NavLink class="nav-item" href="host/policies">
         <span class="nav-icon">&#9783;</span>
-        <span class="nav-label">Documents</span>
+        <span class="nav-label">Host Policies</span>
         <span class="nav-count">@_stats.TotalDocuments</span>
     </NavLink>
 
@@ -22,11 +29,20 @@
 
 @code {
     private WorkspaceStats _stats = new(0, 0, 0, 0, 0);
+    private int _gatePassCount;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         _stats = ReadStore.GetStats();
+        await RefreshGatePassCountAsync();
         ReadStore.Changed += OnReadStoreChanged;
+        GatePassStore.Changed += OnGatePassChanged;
+    }
+
+    private async Task RefreshGatePassCountAsync()
+    {
+        var summary = await GatePassStore.GetSummaryAsync(GatePassSampleSeeder.DefaultTenantId);
+        _gatePassCount = summary.WorkersCount + summary.EquipmentCount;
     }
 
     private void OnReadStoreChanged()
@@ -35,8 +51,18 @@
         _ = InvokeAsync(StateHasChanged);
     }
 
+    private void OnGatePassChanged()
+    {
+        _ = InvokeAsync(async () =>
+        {
+            await RefreshGatePassCountAsync();
+            StateHasChanged();
+        });
+    }
+
     public void Dispose()
     {
         ReadStore.Changed -= OnReadStoreChanged;
+        GatePassStore.Changed -= OnGatePassChanged;
     }
 }

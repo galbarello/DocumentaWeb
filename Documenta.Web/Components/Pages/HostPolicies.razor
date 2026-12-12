@@ -1,0 +1,391 @@
+@page "/host/policies"
+@implements IDisposable
+@inject IDocumentReadStore ReadStore
+@inject ISender Sender
+@inject SampleDataSeeder Seeder
+@inject ICurrentActorService ActorService
+@inject NavigationManager Nav
+
+<PageTitle>Host Safety Policies — Documenta</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1>Host Safety Policies</h1>
+        <p class="muted">Tenant-scoped controlled SOPs and safety regulations with RBAC, four-eyes review, diff/restore, and SHA-256 audit trails.</p>
+    </div>
+    <div class="header-actions">
+        @if (_stats.TotalDocuments == 0)
+        {
+            <button type="button" class="btn" @onclick="SeedSampleDataAsync" disabled="@_isBusy">
+                Load Sample Data
+            </button>
+        }
+        @if (ActorService.Current.CanEdit)
+        {
+            <button type="button" class="btn btn-primary" @onclick="OpenCreateModal">
+                + New Document
+            </button>
+        }
+        else if (ActorService.IsAuthenticated)
+        {
+            <a class="btn" href="/login">Switch to Editor</a>
+        }
+        else
+        {
+            <a class="btn btn-primary" href="/login">Sign In to Edit</a>
+        }
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(_errorMessage))
+{
+    <div class="alert alert-error" role="alert">
+        <span>@_errorMessage</span>
+        <button type="button" class="btn-icon" @onclick="() => _errorMessage = null">✕</button>
+    </div>
+}
+
+<section class="stats-grid" aria-label="Workspace statistics">
+    <div class="stat-card">
+        <div class="stat-label">Total Documents</div>
+        <div class="stat-value">@_stats.TotalDocuments</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Drafts</div>
+        <div class="stat-value">@_stats.DraftCount</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">In Review</div>
+        <div class="stat-value">@_stats.InReviewCount</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Published</div>
+        <div class="stat-value">@_stats.PublishedCount</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Review Overdue</div>
+        <div class="stat-value" style="color: @(_stats.OverdueReviewCount > 0 ? "var(--danger)" : "inherit")">@_stats.OverdueReviewCount</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Stored Events</div>
+        <div class="stat-value">@_stats.TotalEvents</div>
+    </div>
+</section>
+
+<div class="toolbar">
+    <input class="input search-input"
+           type="search"
+           placeholder="Search titles, content, tags, or authors..."
+           @bind="_searchQuery"
+           @bind:event="oninput" />
+
+    <div class="filter-pills" role="group" aria-label="Filter by status">
+        <button type="button" class="pill @(_statusFilter is null && !_overdueOnly ? "active" : "")" @onclick="ShowAll">
+            All
+        </button>
+        <button type="button" class="pill @(_statusFilter == DocumentStatus.Draft ? "active" : "")" @onclick="() => SetStatusFilter(DocumentStatus.Draft)">
+            Draft
+        </button>
+        <button type="button" class="pill @(_statusFilter == DocumentStatus.InReview ? "active" : "")" @onclick="() => SetStatusFilter(DocumentStatus.InReview)">
+            In Review
+        </button>
+        <button type="button" class="pill @(_statusFilter == DocumentStatus.Published && !_overdueOnly ? "active" : "")" @onclick="() => SetStatusFilter(DocumentStatus.Published)">
+            Published
+        </button>
+        <button type="button" class="pill @(_overdueOnly ? "active" : "")" @onclick="ShowOverdueOnly">
+            Review Overdue
+        </button>
+        <button type="button" class="pill @(_statusFilter == DocumentStatus.Archived ? "active" : "")" @onclick="() => SetStatusFilter(DocumentStatus.Archived)">
+            Archived
+        </button>
+
+        @if (_allTags.Count > 0)
+        {
+            <select class="select" style="width: auto;" @bind="_tagFilter" aria-label="Filter by tag">
+                <option value="">All tags</option>
+                @foreach (var tag in _allTags)
+                {
+                    <option value="@tag">#@tag</option>
+                }
+            </select>
+        }
+    </div>
+</div>
+
+@if (FilteredDocuments.Count == 0)
+{
+    <div class="empty-state">
+        @if (_stats.TotalDocuments == 0)
+        {
+            <h2>Your policy library is empty</h2>
+            <p class="muted">Create your first event-sourced safety policy or load sample data to explore CQRS, approval workflows, and time-travel.</p>
+            <div class="header-actions" style="justify-content: center;">
+                @if (ActorService.Current.CanEdit)
+                {
+                    <button type="button" class="btn btn-primary" @onclick="OpenCreateModal">+ Create First Document</button>
+                }
+                else
+                {
+                    <a class="btn btn-primary" href="/login">Sign In as Editor</a>
+                }
+                <button type="button" class="btn" @onclick="SeedSampleDataAsync" disabled="@_isBusy">Load Sample Data</button>
+            </div>
+        }
+        else
+        {
+            <h3>No matching documents</h3>
+            <p class="muted">Try clearing your search or status filters.</p>
+            <button type="button" class="btn" @onclick="ClearFilters">Clear Filters</button>
+        }
+    </div>
+}
+else
+{
+    <div class="doc-grid">
+        @foreach (var doc in FilteredDocuments)
+        {
+            var isOverdue = doc.IsReviewOverdue();
+            <a class="doc-card" href="/documents/@doc.Id">
+                <div class="doc-card-head">
+                    <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                        <span class="badge @GetStatusBadgeClass(doc.Status)">@FormatStatus(doc.Status)</span>
+                        @if (isOverdue)
+                        {
+                            <span class="badge badge-overdue">Review Overdue</span>
+                        }
+                    </div>
+                    <span class="version-badge">v@(doc.Version)</span>
+                </div>
+                <h2 class="doc-card-title">@doc.Title</h2>
+                <p class="doc-card-excerpt">@GetExcerpt(doc.Content)</p>
+
+                @if (doc.Tags.Count > 0)
+                {
+                    <div class="tag-list">
+                        @foreach (var tag in doc.Tags)
+                        {
+                            <span class="tag">#@tag</span>
+                        }
+                    </div>
+                }
+
+                <div class="doc-card-foot">
+                    <span>by @doc.LastModifiedBy &middot; @doc.UpdatedAtUtc.ToLocalTime().ToString("MMM d, HH:mm")</span>
+                    @if (doc.NextReviewDueUtc is not null && doc.Status == DocumentStatus.Published)
+                    {
+                        <span>Due @doc.NextReviewDueUtc.Value.ToLocalTime().ToString("MMM d, yyyy")</span>
+                    }
+                    else
+                    {
+                        <span>@doc.Id.ToString("N")[..8]</span>
+                    }
+                </div>
+            </a>
+        }
+    </div>
+}
+
+@if (_showCreateModal)
+{
+    <div class="modal-backdrop" @onclick="CloseCreateModal">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="create-doc-title" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <h2 id="create-doc-title">New Document</h2>
+                <button type="button" class="btn-icon" @onclick="CloseCreateModal">✕</button>
+            </div>
+
+            @if (!string.IsNullOrEmpty(_modalError))
+            {
+                <div class="alert alert-error" role="alert">@_modalError</div>
+            }
+
+            <div class="form-group">
+                <label class="form-label" for="new-doc-title">Title</label>
+                <input id="new-doc-title" class="input" @bind="_newTitle" placeholder="e.g., Work-at-Height Site Safety Policy" />
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="new-doc-reason">Change Reason (optional)</label>
+                <input id="new-doc-reason" class="input" @bind="_newReason" placeholder="e.g., Initial Q4 compliance policy draft" />
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="new-doc-content">Initial Content (Markdown supported)</label>
+                <textarea id="new-doc-content" class="textarea" style="min-height: 160px;" @bind="_newContent" placeholder="# Overview&#10;Write your policy content..."></textarea>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn" @onclick="CloseCreateModal">Cancel</button>
+                <button type="button" class="btn btn-primary" @onclick="CreateDocumentAsync" disabled="@_isBusy">
+                    @(_isBusy ? "Creating..." : "Create Document")
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private IReadOnlyList<DocumentView> _documents = [];
+    private IReadOnlyList<string> _allTags = [];
+    private WorkspaceStats _stats = new(0, 0, 0, 0, 0);
+
+    private string _searchQuery = string.Empty;
+    private DocumentStatus? _statusFilter;
+    private bool _overdueOnly;
+    private string _tagFilter = string.Empty;
+
+    private bool _showCreateModal;
+    private string _newTitle = string.Empty;
+    private string _newReason = string.Empty;
+    private string _newContent = string.Empty;
+    private string? _modalError;
+    private string? _errorMessage;
+    private bool _isBusy;
+
+    private IReadOnlyList<DocumentView> FilteredDocuments =>
+        _documents
+            .Where(d => !_overdueOnly || d.IsReviewOverdue())
+            .Where(d => _statusFilter is null || d.Status == _statusFilter)
+            .Where(d => string.IsNullOrWhiteSpace(_tagFilter) || d.Tags.Contains(_tagFilter, StringComparer.OrdinalIgnoreCase))
+            .Where(d => string.IsNullOrWhiteSpace(_searchQuery)
+                || d.Title.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase)
+                || d.Content.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase)
+                || d.LastModifiedBy.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase)
+                || d.Tags.Any(t => t.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ActorService.RefreshAsync();
+        Refresh();
+        ReadStore.Changed += OnReadStoreChanged;
+    }
+
+    private void Refresh()
+    {
+        _documents = ReadStore.GetAllDocuments();
+        _allTags = ReadStore.GetAllTags();
+        _stats = ReadStore.GetStats();
+    }
+
+    private void OnReadStoreChanged()
+    {
+        Refresh();
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void ShowAll()
+    {
+        _statusFilter = null;
+        _overdueOnly = false;
+    }
+
+    private void SetStatusFilter(DocumentStatus status)
+    {
+        _statusFilter = status;
+        _overdueOnly = false;
+    }
+
+    private void ShowOverdueOnly()
+    {
+        _statusFilter = null;
+        _overdueOnly = true;
+    }
+
+    private void OpenCreateModal()
+    {
+        _newTitle = string.Empty;
+        _newReason = string.Empty;
+        _newContent = string.Empty;
+        _modalError = null;
+        _showCreateModal = true;
+    }
+
+    private void CloseCreateModal()
+    {
+        _showCreateModal = false;
+        _modalError = null;
+    }
+
+    private async Task CreateDocumentAsync()
+    {
+        _modalError = null;
+        _isBusy = true;
+        try
+        {
+            var actor = await ActorService.RefreshAsync();
+            var id = Guid.NewGuid();
+            await Sender.SendAsync(new CreateDocumentCommand(id, _newTitle, _newContent, actor, _newReason));
+            _showCreateModal = false;
+            Nav.NavigateTo($"/documents/{id}");
+        }
+        catch (DomainError ex)
+        {
+            _modalError = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            _modalError = $"Failed to create document: {ex.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task SeedSampleDataAsync()
+    {
+        _errorMessage = null;
+        _isBusy = true;
+        try
+        {
+            await Seeder.SeedAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Failed to load sample data: {ex.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private void ClearFilters()
+    {
+        _searchQuery = string.Empty;
+        _statusFilter = null;
+        _overdueOnly = false;
+        _tagFilter = string.Empty;
+    }
+
+    private static string FormatStatus(DocumentStatus status) => status switch
+    {
+        DocumentStatus.InReview => "In Review",
+        _ => status.ToString()
+    };
+
+    private static string GetStatusBadgeClass(DocumentStatus status) => status switch
+    {
+        DocumentStatus.InReview => "badge-inreview",
+        DocumentStatus.Published => "badge-published",
+        DocumentStatus.Archived => "badge-archived",
+        _ => "badge-draft"
+    };
+
+    private static string GetExcerpt(string content)
+    {
+        if (string.IsNullOrWhiteSpace(content))
+        {
+            return "Empty document.";
+        }
+
+        var singleLine = content.Replace("#", string.Empty).Replace("`", string.Empty).Replace("\r", " ").Replace("\n", " ").Trim();
+        return singleLine.Length > 150 ? $"{singleLine[..147]}..." : singleLine;
+    }
+
+    public void Dispose()
+    {
+        ReadStore.Changed -= OnReadStoreChanged;
+    }
+}

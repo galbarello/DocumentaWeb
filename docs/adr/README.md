@@ -15,6 +15,7 @@ This directory captures the architectural and engineering decisions made while m
 | [ADR-0007](0007-cryptographic-event-hash-chaining.md) | Cryptographic Event Hash Chaining & Integrity Verification | Accepted | 2026-12-11 |
 | [ADR-0008](0008-p0-compliance-auth-diff-approval.md) | P0 Compliance Features — Actor Attribution, RBAC, Version Diff/Restore, and Four-Eyes Approval | Accepted | 2026-12-11 |
 | [ADR-0009](0009-multitenant-auth-jwt-and-s3-storage.md) | Multi-Tenant AuthN/AuthZ (PBKDF2 + JWT Bearer + Refresh Rotation) & S3/MinIO Evidence Storage | Accepted | 2026-12-11 |
+| [ADR-0010](0010-gatepass-compliance-domain-and-clearance-engine.md) | GatePass Event-Sourced Compliance Domain, Clearance Engine, and Route Reconciliation | Accepted | 2026-12-12 |
 
 ## Adding a New ADR
 
