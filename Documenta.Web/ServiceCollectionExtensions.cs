@@ -243,6 +243,8 @@ internal static class ServiceCollectionExtensions
         builder.Services.AddSingleton<GatePassReadModelProjector>();
         builder.Services.AddSingleton<GatePassCommandHandlers>();
         builder.Services.AddSingleton<ClearanceEvaluator>();
+        builder.Services.AddSingleton<PaymentClearanceEvaluator>();
+        builder.Services.AddSingleton<LatamCountryPackProvisioner>();
         builder.Services.AddSingleton<GateQrTokenService>();
         builder.Services.AddSingleton<GateCheckCommandHandlers>();
         builder.Services.AddSingleton<GateCheckService>();

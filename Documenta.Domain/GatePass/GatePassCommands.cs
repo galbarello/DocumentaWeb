@@ -30,7 +30,10 @@ public sealed class AddComplianceRuleCommand(
     bool requiresExpiryDate,
     int warningDaysBeforeExpiry,
     bool mandatory,
-    TenantActorContext actor) : Command
+    TenantActorContext actor,
+    RulePeriodicity periodicity = RulePeriodicity.FixedOrAnnual,
+    int dueDayOfMonth = 15,
+    int graceDays = 5) : Command
 {
     public Guid ProfileId { get; } = profileId;
     public string TenantId { get; } = tenantId;
@@ -42,6 +45,9 @@ public sealed class AddComplianceRuleCommand(
     public int WarningDaysBeforeExpiry { get; } = warningDaysBeforeExpiry;
     public bool Mandatory { get; } = mandatory;
     public TenantActorContext Actor { get; } = actor;
+    public RulePeriodicity Periodicity { get; } = periodicity;
+    public int DueDayOfMonth { get; } = dueDayOfMonth;
+    public int GraceDays { get; } = graceDays;
 }
 
 public sealed class RemoveComplianceRuleCommand(
@@ -254,7 +260,8 @@ public sealed class SubmitCredentialCommand(
     string? policyNumber,
     DateTimeOffset issuedAtUtc,
     DateTimeOffset? expiresAtUtc,
-    TenantActorContext actor) : Command
+    TenantActorContext actor,
+    string? billingPeriod = null) : Command
 {
     public Guid CredentialId { get; } = credentialId;
     public string TenantId { get; } = tenantId;
@@ -270,6 +277,7 @@ public sealed class SubmitCredentialCommand(
     public DateTimeOffset IssuedAtUtc { get; } = issuedAtUtc;
     public DateTimeOffset? ExpiresAtUtc { get; } = expiresAtUtc;
     public TenantActorContext Actor { get; } = actor;
+    public string? BillingPeriod { get; } = billingPeriod;
 }
 
 public sealed class ApproveCredentialCommand(

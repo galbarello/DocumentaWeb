@@ -42,7 +42,7 @@ internal static partial class GatePassEndpoints
             await sender.SendAsync(new SubmitCredentialCommand(
                 id, tenantId, req.ContractorOrgId, req.SubjectScope, req.SubjectId, req.RuleCode,
                 req.StorageKey, req.Sha256Hex, req.FileName, req.ContentType, req.PolicyNumber,
-                req.IssuedAtUtc, req.ExpiresAtUtc, actor), ct);
+                req.IssuedAtUtc, req.ExpiresAtUtc, actor, req.BillingPeriod), ct);
             return Results.Created($"/api/v1/tenants/{tenantId}/credentials/{id}", await readStore.GetCredentialByIdAsync(tenantId, id, ct));
         })).DisableAntiforgery();
 

@@ -3,7 +3,8 @@
 > **Snapshot Version:** `v1.0` (Post-PR #18 — Performance Phase 2 & Horizontal Auto-Scaling)  
 > **Snapshot Date:** `2026-12-13`  
 > **Baseline Commit:** `cdec024` (`master`)  
-> **Performance Inputs:** [`perf/BASELINE_REPORT.md`](../../perf/BASELINE_REPORT.md), [`perf/baseline.json`](../../perf/baseline.json), [`ADR-0019`](../adr/0019-performance-baseline-and-throughput-optimization.md)
+> **Performance Inputs:** [`perf/BASELINE_REPORT.md`](../../perf/BASELINE_REPORT.md), [`perf/baseline.json`](../../perf/baseline.json), [`ADR-0019`](../adr/0019-performance-baseline-and-throughput-optimization.md)  
+> **Full Business OpEx & Heavy-AI Solo Plan:** [`solopreneur-heavy-ai-operating-plan.md`](solopreneur-heavy-ai-operating-plan.md) · [`latam-expansion-plan.md`](../strategy/latam-expansion-plan.md)
 
 ---
 

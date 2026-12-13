@@ -40,7 +40,8 @@ public sealed partial class InMemoryGatePassReadStore
                 var updatedRules = p.Rules
                     .Where(r => !string.Equals(r.RuleCode, e.RuleCode, StringComparison.OrdinalIgnoreCase))
                     .Append(new ComplianceRuleDefinition(
-                        e.RuleCode, e.DisplayName, e.AppliesTo, e.RequiresExpiryDate, e.WarningDaysBeforeExpiry, e.Mandatory))
+                        e.RuleCode, e.DisplayName, e.AppliesTo, e.RequiresExpiryDate, e.WarningDaysBeforeExpiry, e.Mandatory,
+                        e.Periodicity, e.DueDayOfMonth, e.GraceDays))
                     .OrderBy(r => r.RuleCode, StringComparer.OrdinalIgnoreCase)
                     .ToList();
                 _profiles[e.ProfileId] = p with { Rules = updatedRules, Version = e.Version, UpdatedAtUtc = e.OccurredAtUtc };
@@ -167,7 +168,7 @@ public sealed partial class InMemoryGatePassReadStore
                     e.CredentialId, e.TenantId, e.ContractorOrgId, e.SubjectScope, e.SubjectId, e.RuleCode,
                     e.StorageKey, e.Sha256Hex, e.FileName, e.ContentType, e.PolicyNumber,
                     e.IssuedAtUtc, e.ExpiresAtUtc, CredentialStatus.Submitted,
-                    e.ActorId, e.ActorDisplayName, null, null, e.Version, e.OccurredAtUtc);
+                    e.ActorId, e.ActorDisplayName, null, null, e.Version, e.OccurredAtUtc, e.BillingPeriod);
                 return true;
 
             case CredentialApprovedEvent e when _credentials.TryGetValue(e.CredentialId, out var c):

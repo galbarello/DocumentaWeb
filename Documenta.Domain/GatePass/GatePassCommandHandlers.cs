@@ -50,7 +50,17 @@ public sealed class GatePassCommandHandlers(
         TenantAuthorizationGuard.EnsureHostAdmin(cmd.Actor, cmd.TenantId);
         var agg = await profileRepo.GetByIdAsync(cmd.ProfileId, ct).ConfigureAwait(false);
         EnsureAggregateTenant(agg.TenantId, cmd.TenantId);
-        agg.AddRule(cmd.RuleCode, cmd.DisplayName, cmd.AppliesTo, cmd.RequiresExpiryDate, cmd.WarningDaysBeforeExpiry, cmd.Mandatory, cmd.Actor);
+        agg.AddRule(
+            cmd.RuleCode,
+            cmd.DisplayName,
+            cmd.AppliesTo,
+            cmd.RequiresExpiryDate,
+            cmd.WarningDaysBeforeExpiry,
+            cmd.Mandatory,
+            cmd.Actor,
+            periodicity: cmd.Periodicity,
+            dueDayOfMonth: cmd.DueDayOfMonth,
+            graceDays: cmd.GraceDays);
         await profileRepo.SaveAsync(agg, cmd.ExpectedVersion, ct).ConfigureAwait(false);
     }
 
@@ -239,7 +249,8 @@ public sealed class GatePassCommandHandlers(
             cmd.PolicyNumber,
             cmd.IssuedAtUtc,
             cmd.ExpiresAtUtc,
-            cmd.Actor);
+            cmd.Actor,
+            billingPeriod: cmd.BillingPeriod);
         await credentialRepo.SaveAsync(agg, expectedVersion: -1, ct).ConfigureAwait(false);
         DocumentaTelemetry.CredentialTransitions.Add(
             1,

@@ -41,3 +41,10 @@ public enum GateDirection
     Entry = 0,
     Exit = 1
 }
+
+public enum RulePeriodicity
+{
+    FixedOrAnnual = 0,
+    OneTime = 1,
+    MonthlyRolling = 2
+}

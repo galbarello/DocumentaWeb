@@ -10,7 +10,10 @@ public sealed record ComplianceRuleDefinition(
     RuleSubjectScope AppliesTo,
     bool RequiresExpiryDate,
     int WarningDaysBeforeExpiry,
-    bool Mandatory);
+    bool Mandatory,
+    RulePeriodicity Periodicity = RulePeriodicity.FixedOrAnnual,
+    int DueDayOfMonth = 15,
+    int GraceDays = 5);
 
 public sealed class ComplianceProfileAggregate : AggregateRoot
 {
@@ -80,7 +83,10 @@ public sealed class ComplianceProfileAggregate : AggregateRoot
         int warningDaysBeforeExpiry,
         bool mandatory,
         TenantActorContext actor,
-        DateTimeOffset? timestampUtc = null)
+        DateTimeOffset? timestampUtc = null,
+        RulePeriodicity periodicity = RulePeriodicity.FixedOrAnnual,
+        int dueDayOfMonth = 15,
+        int graceDays = 5)
     {
         if (string.IsNullOrWhiteSpace(ruleCode))
         {
@@ -95,6 +101,16 @@ public sealed class ComplianceProfileAggregate : AggregateRoot
         if (warningDaysBeforeExpiry < 0)
         {
             throw DomainError.Named("invalid-warning-days", "Warning days before expiry cannot be negative.");
+        }
+
+        if (dueDayOfMonth is < 1 or > 28)
+        {
+            throw DomainError.Named("invalid-due-day", "Due day of month must be between 1 and 28.");
+        }
+
+        if (graceDays is < 0 or > 31)
+        {
+            throw DomainError.Named("invalid-grace-days", "Grace days must be between 0 and 31.");
         }
 
         var normalizedCode = ruleCode.Trim().ToUpperInvariant();
@@ -113,6 +129,9 @@ public sealed class ComplianceProfileAggregate : AggregateRoot
             RequiresExpiryDate = requiresExpiryDate,
             WarningDaysBeforeExpiry = warningDaysBeforeExpiry,
             Mandatory = mandatory,
+            Periodicity = periodicity,
+            DueDayOfMonth = dueDayOfMonth,
+            GraceDays = graceDays,
             OccurredAtUtc = timestampUtc ?? DateTimeOffset.UtcNow,
             ActorId = actor.ActorId,
             ActorDisplayName = actor.DisplayName
@@ -155,7 +174,10 @@ public sealed class ComplianceProfileAggregate : AggregateRoot
             e.AppliesTo,
             e.RequiresExpiryDate,
             e.WarningDaysBeforeExpiry,
-            e.Mandatory);
+            e.Mandatory,
+            e.Periodicity,
+            e.DueDayOfMonth,
+            e.GraceDays);
     }
 
     private void Apply(ComplianceRuleRemovedEvent e)

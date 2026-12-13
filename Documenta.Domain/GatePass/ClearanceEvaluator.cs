@@ -216,6 +216,14 @@ public sealed partial class ClearanceEvaluator(IGatePassReadStore readStore, IDo
                 continue;
             }
 
+            if (rule.Periodicity == RulePeriodicity.MonthlyRolling)
+            {
+                EvaluateMonthlyRollingRule(
+                    rule, contractorOrgId, subjectId, subjectAndOrgCredentials, waivers, now,
+                    deficiencies, warnings, ref validUntil, ref usedWaiver);
+                continue;
+            }
+
             EvaluateCredentialRule(
                 rule, contractorOrgId, subjectId, subjectAndOrgCredentials, waivers, now,
                 deficiencies, warnings, ref validUntil, ref usedWaiver);

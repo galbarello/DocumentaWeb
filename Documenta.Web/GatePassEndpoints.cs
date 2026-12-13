@@ -85,7 +85,8 @@ internal static partial class GatePassEndpoints
                 new AddComplianceRuleCommand(
                     profileId, tenantId, expectedVersion,
                     req.RuleCode, req.DisplayName, req.AppliesTo,
-                    req.RequiresExpiryDate, req.WarningDaysBeforeExpiry, req.Mandatory, actor),
+                    req.RequiresExpiryDate, req.WarningDaysBeforeExpiry, req.Mandatory, actor,
+                    req.Periodicity, req.DueDayOfMonth, req.GraceDays),
                 ct);
             return Results.Ok(await readStore.GetProfileByIdAsync(tenantId, profileId, ct));
         })).DisableAntiforgery();
