@@ -12,7 +12,10 @@ internal static partial class GatePassEndpoints
         bool RequiresExpiryDate = true,
         int WarningDaysBeforeExpiry = 30,
         bool Mandatory = true,
-        int? ExpectedVersion = null);
+        int? ExpectedVersion = null,
+        RulePeriodicity Periodicity = RulePeriodicity.FixedOrAnnual,
+        int DueDayOfMonth = 15,
+        int GraceDays = 5);
     internal sealed record RegisterContractorRequest(
         string ContractorOrgId,
         string Name,
@@ -57,7 +60,8 @@ internal static partial class GatePassEndpoints
         string ContentType,
         string? PolicyNumber,
         DateTimeOffset IssuedAtUtc,
-        DateTimeOffset? ExpiresAtUtc);
+        DateTimeOffset? ExpiresAtUtc,
+        string? BillingPeriod = null);
     internal sealed record ApproveCredentialRequest(DateTimeOffset? VerifiedExpiresAtUtc, string? Notes, int? ExpectedVersion = null);
     internal sealed record RejectOrRevokeCredentialRequest(string Reason, int? ExpectedVersion = null);
 }

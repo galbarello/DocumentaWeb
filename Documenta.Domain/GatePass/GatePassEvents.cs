@@ -30,6 +30,9 @@ public sealed class ComplianceRuleAddedEvent : GatePassEvent
     public bool RequiresExpiryDate { get; init; } = true;
     public int WarningDaysBeforeExpiry { get; init; } = 15;
     public bool Mandatory { get; init; } = true;
+    public RulePeriodicity Periodicity { get; init; } = RulePeriodicity.FixedOrAnnual;
+    public int DueDayOfMonth { get; init; } = 15;
+    public int GraceDays { get; init; } = 5;
 
     public override string ToString() => $"Added rule '{RuleCode}' ({AppliesTo}) to profile";
 }
@@ -167,6 +170,7 @@ public sealed class CredentialSubmittedEvent : GatePassEvent
     public string? PolicyNumber { get; init; }
     public DateTimeOffset IssuedAtUtc { get; init; }
     public DateTimeOffset? ExpiresAtUtc { get; init; }
+    public string? BillingPeriod { get; init; }
 
     public override string ToString() => $"Submitted credential '{RuleCode}' for {SubjectScope}:{SubjectId}";
 }

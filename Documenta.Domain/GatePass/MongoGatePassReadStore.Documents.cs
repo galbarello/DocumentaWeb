@@ -19,10 +19,13 @@ public sealed partial class MongoGatePassReadStore
 
         public ComplianceProfileView ToView() =>
             new(Id, TenantId, Code, Name, Description,
-                Rules.Select(r => new ComplianceRuleDefinition(r.RuleCode, r.DisplayName, r.AppliesTo, r.RequiresExpiryDate, r.WarningDaysBeforeExpiry, r.Mandatory)).ToList(),
+                Rules.Select(r => new ComplianceRuleDefinition(
+                    r.RuleCode, r.DisplayName, r.AppliesTo, r.RequiresExpiryDate, r.WarningDaysBeforeExpiry, r.Mandatory,
+                    r.Periodicity, r.DueDayOfMonth > 0 ? r.DueDayOfMonth : 15, r.GraceDays)).ToList(),
                 Version, UpdatedAtUtc);
     }
 
+    [BsonIgnoreExtraElements]
     private sealed class RuleSubDoc
     {
         public string RuleCode { get; set; } = string.Empty;
@@ -31,6 +34,9 @@ public sealed partial class MongoGatePassReadStore
         public bool RequiresExpiryDate { get; set; }
         public int WarningDaysBeforeExpiry { get; set; }
         public bool Mandatory { get; set; }
+        public RulePeriodicity Periodicity { get; set; } = RulePeriodicity.FixedOrAnnual;
+        public int DueDayOfMonth { get; set; } = 15;
+        public int GraceDays { get; set; } = 5;
     }
 
     private sealed class WaiverSubDoc
@@ -165,6 +171,7 @@ public sealed partial class MongoGatePassReadStore
                 Items.Select(i => i.ToModel()).ToList(), InspectedByActorId, InspectedByDisplayName, InspectedAtUtc);
     }
 
+    [BsonIgnoreExtraElements]
     private sealed class CredentialDoc
     {
         [BsonId, BsonGuidRepresentation(GuidRepresentation.Standard)]
@@ -181,6 +188,7 @@ public sealed partial class MongoGatePassReadStore
         public string? PolicyNumber { get; set; }
         public DateTimeOffset IssuedAtUtc { get; set; }
         public DateTimeOffset? ExpiresAtUtc { get; set; }
+        public string? BillingPeriod { get; set; }
         public CredentialStatus Status { get; set; }
         public string SubmittedByActorId { get; set; } = string.Empty;
         public string SubmittedByDisplayName { get; set; } = string.Empty;
@@ -193,7 +201,7 @@ public sealed partial class MongoGatePassReadStore
             new(Id, TenantId, ContractorOrgId, SubjectScope, SubjectId, RuleCode,
                 StorageKey, Sha256Hex, FileName, ContentType, PolicyNumber,
                 IssuedAtUtc, ExpiresAtUtc, Status, SubmittedByActorId, SubmittedByDisplayName,
-                ReviewedByDisplayName, ReviewNotes, Version, UpdatedAtUtc);
+                ReviewedByDisplayName, ReviewNotes, Version, UpdatedAtUtc, BillingPeriod);
     }
 
     [BsonIgnoreExtraElements]

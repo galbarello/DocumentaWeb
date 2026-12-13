@@ -50,7 +50,8 @@ public sealed partial class MongoGatePassReadStore
                     profile.Rules.Add(new RuleSubDoc
                     {
                         RuleCode = e.RuleCode, DisplayName = e.DisplayName, AppliesTo = e.AppliesTo,
-                        RequiresExpiryDate = e.RequiresExpiryDate, WarningDaysBeforeExpiry = e.WarningDaysBeforeExpiry, Mandatory = e.Mandatory
+                        RequiresExpiryDate = e.RequiresExpiryDate, WarningDaysBeforeExpiry = e.WarningDaysBeforeExpiry, Mandatory = e.Mandatory,
+                        Periodicity = e.Periodicity, DueDayOfMonth = e.DueDayOfMonth, GraceDays = e.GraceDays
                     });
                     profile.Version = e.Version;
                     profile.UpdatedAtUtc = e.OccurredAtUtc;
@@ -258,6 +259,7 @@ public sealed partial class MongoGatePassReadStore
                         SubjectScope = e.SubjectScope, SubjectId = e.SubjectId, RuleCode = e.RuleCode,
                         StorageKey = e.StorageKey, Sha256Hex = e.Sha256Hex, FileName = e.FileName, ContentType = e.ContentType,
                         PolicyNumber = e.PolicyNumber, IssuedAtUtc = e.IssuedAtUtc, ExpiresAtUtc = e.ExpiresAtUtc,
+                        BillingPeriod = e.BillingPeriod,
                         Status = CredentialStatus.Submitted, SubmittedByActorId = e.ActorId, SubmittedByDisplayName = e.ActorDisplayName,
                         Version = e.Version, UpdatedAtUtc = e.OccurredAtUtc
                     }, upsert, cancellationToken).ConfigureAwait(false);

@@ -78,7 +78,8 @@ public sealed record ComplianceCredentialView(
     string? ReviewedByDisplayName,
     string? ReviewNotes,
     int Version,
-    DateTimeOffset UpdatedAtUtc);
+    DateTimeOffset UpdatedAtUtc,
+    string? BillingPeriod = null);
 
 public sealed record GatePassTenantSummary(
     string TenantId,

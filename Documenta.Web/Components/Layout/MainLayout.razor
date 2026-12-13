@@ -25,20 +25,20 @@
                     <span class="badge badge-role">@ActorService.Current.Role</span>
                 </div>
                 <div class="actor-actions">
-                    <a class="btn-icon" href="/login">Switch</a>
+                    <a class="btn-icon" href="/login">@L.T("auth.switch")</a>
                     <form class="u-m-0" method="post" action="/auth/logout">
                         <AntiforgeryToken />
-                        <button type="submit" class="btn-icon">Sign out</button>
+                        <button type="submit" class="btn-icon">@L.T("auth.signout")</button>
                     </form>
                 </div>
             }
             else
             {
                 <div class="actor-info">
-                    <div class="actor-name">Guest Viewer</div>
-                    <span class="badge badge-archived">Read-only</span>
+                    <div class="actor-name">@L.T("auth.guest")</div>
+                    <span class="badge badge-archived">@L.T("auth.readonly")</span>
                 </div>
-                <a class="btn btn-sm btn-primary u-w-full u-mt-sm" href="/login">Sign In</a>
+                <a class="btn btn-sm btn-primary u-w-full u-mt-sm" href="/login">@L.T("auth.signin")</a>
             }
         </div>
 
@@ -48,8 +48,8 @@
                 <span>@StorageInfo.Mode</span>
             </div>
             <div class="u-row">
-                <button type="button" class="btn-icon" @onclick="L.ToggleLanguage" title="Switch language (EN / ES)">
-                    @(L.Language == "es" ? "EN" : "ES")
+                <button type="button" class="btn-icon" @onclick="L.ToggleLanguage" title="Switch language (EN / ES / PT-BR)">
+                    @L.ShortCode
                 </button>
                 <button type="button" class="btn-icon" @onclick="ToggleThemeAsync" title="Toggle light/dark theme">
                     @(_theme == "dark" ? "☀ Light" : "☾ Dark")

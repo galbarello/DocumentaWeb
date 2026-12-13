@@ -1,11 +1,15 @@
+using System.Text.RegularExpressions;
 using Documenta.Infrastructure.Normalization;
 using Documenta.Domain.Tenancy;
 using Documenta.Infrastructure.Domain;
 
 namespace Documenta.Domain.GatePass;
 
-public sealed class ComplianceCredentialAggregate : AggregateRoot
+public sealed partial class ComplianceCredentialAggregate : AggregateRoot
 {
+    [GeneratedRegex(@"^\d{4}-(0[1-9]|1[0-2])$", RegexOptions.CultureInvariant)]
+    private static partial Regex BillingPeriodRegex();
+
     private Guid _id;
 
     public override Guid Id => _id;
@@ -21,6 +25,7 @@ public sealed class ComplianceCredentialAggregate : AggregateRoot
     public string? PolicyNumber { get; private set; }
     public DateTimeOffset IssuedAtUtc { get; private set; }
     public DateTimeOffset? ExpiresAtUtc { get; private set; }
+    public string? BillingPeriod { get; private set; }
     public CredentialStatus Status { get; private set; } = CredentialStatus.Submitted;
     public string SubmittedByActorId { get; private set; } = string.Empty;
     public string? ReviewNotes { get; private set; }
@@ -44,7 +49,8 @@ public sealed class ComplianceCredentialAggregate : AggregateRoot
         DateTimeOffset issuedAtUtc,
         DateTimeOffset? expiresAtUtc,
         TenantActorContext actor,
-        DateTimeOffset? timestampUtc = null)
+        DateTimeOffset? timestampUtc = null,
+        string? billingPeriod = null)
     {
         if (credentialId == Guid.Empty)
         {
@@ -81,6 +87,12 @@ public sealed class ComplianceCredentialAggregate : AggregateRoot
             throw DomainError.Named("invalid-expiry-date", "Expiration date must be after issue date.");
         }
 
+        var normalizedPeriod = string.IsNullOrWhiteSpace(billingPeriod) ? null : billingPeriod.Trim();
+        if (normalizedPeriod is not null && !BillingPeriodRegex().IsMatch(normalizedPeriod))
+        {
+            throw DomainError.Named("invalid-billing-period", "BillingPeriod must follow YYYY-MM format (e.g. 2026-11).");
+        }
+
         var aggregate = new ComplianceCredentialAggregate();
         aggregate.ApplyChange(new CredentialSubmittedEvent
         {
@@ -97,6 +109,7 @@ public sealed class ComplianceCredentialAggregate : AggregateRoot
             PolicyNumber = string.IsNullOrWhiteSpace(policyNumber) ? null : policyNumber.Trim(),
             IssuedAtUtc = issuedAtUtc,
             ExpiresAtUtc = expiresAtUtc,
+            BillingPeriod = normalizedPeriod,
             OccurredAtUtc = timestampUtc ?? DateTimeOffset.UtcNow,
             ActorId = actor.ActorId,
             ActorDisplayName = actor.DisplayName
@@ -210,6 +223,7 @@ public sealed class ComplianceCredentialAggregate : AggregateRoot
         PolicyNumber = e.PolicyNumber;
         IssuedAtUtc = e.IssuedAtUtc;
         ExpiresAtUtc = e.ExpiresAtUtc;
+        BillingPeriod = e.BillingPeriod;
         Status = CredentialStatus.Submitted;
         SubmittedByActorId = e.ActorId;
         ReviewNotes = null;
