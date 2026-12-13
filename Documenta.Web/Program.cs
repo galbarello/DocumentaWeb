@@ -13,6 +13,7 @@ using Documenta.Web.Observability;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MongoDB.Driver;
@@ -45,6 +46,7 @@ var jwtSigningKeyBytes = authOptions.Jwt.ResolveSigningKeyBytes(allowEphemeralFa
 
 builder.Services.AddSingleton(authOptions);
 builder.Services.AddSingleton(authOptions.Jwt);
+builder.Services.AddSingleton<InvitationService>();
 builder.Services.AddSingleton<UserDirectory>();
 
 var mongoConnectionString = builder.Configuration.GetConnectionString("MongoDb");
@@ -78,6 +80,8 @@ if (usesMongo)
     builder.Services.AddSingleton<ITenantSigningKeyStore>(sp => sp.GetRequiredService<MongoTenantSigningKeyStore>());
     builder.Services.AddSingleton(sp => new MongoExpiryAlertStore(sp.GetRequiredService<IMongoDatabase>()));
     builder.Services.AddSingleton<IExpiryAlertStore>(sp => sp.GetRequiredService<MongoExpiryAlertStore>());
+    builder.Services.AddSingleton(sp => new MongoTenantDirectory(sp.GetRequiredService<IMongoDatabase>()));
+    builder.Services.AddSingleton<ITenantDirectory>(sp => sp.GetRequiredService<MongoTenantDirectory>());
     builder.Services.AddHostedService<MongoIndexInitializer>();
 }
 else
@@ -88,6 +92,7 @@ else
     builder.Services.AddSingleton<IGatePassReadStore, InMemoryGatePassReadStore>();
     builder.Services.AddSingleton<ITenantSigningKeyStore, InMemoryTenantSigningKeyStore>();
     builder.Services.AddSingleton<IExpiryAlertStore, InMemoryExpiryAlertStore>();
+    builder.Services.AddSingleton<ITenantDirectory>(_ => new InMemoryTenantDirectory(authOptions));
 }
 
 var blobOptions = builder.Configuration.GetSection(BlobStorageOptions.SectionName).Get<BlobStorageOptions>() ?? new BlobStorageOptions();
@@ -116,7 +121,7 @@ var jwtValidationParams = new JwtTokenService(
 
 const string ApiAuthSchemes = $"{JwtBearerDefaults.AuthenticationScheme},{CookieAuthenticationDefaults.AuthenticationScheme}";
 
-builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+var authBuilder = builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
         options.LoginPath = "/login";
@@ -154,6 +159,23 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     {
         options.TokenValidationParameters = jwtValidationParams;
     });
+
+if (authOptions.Oidc.Enabled && !string.IsNullOrWhiteSpace(authOptions.Oidc.Authority))
+{
+    authBuilder.AddOpenIdConnect("oidc", options =>
+    {
+        options.Authority = authOptions.Oidc.Authority;
+        options.ClientId = authOptions.Oidc.ClientId;
+        options.ClientSecret = authOptions.Oidc.ClientSecret;
+        options.ResponseType = "code";
+        options.SaveTokens = false;
+        options.GetClaimsFromUserInfoEndpoint = true;
+        options.Scope.Add("openid");
+        options.Scope.Add("profile");
+        options.Scope.Add("email");
+        options.SignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+    });
+}
 
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy("ApiAuthenticated", policy =>
@@ -416,6 +438,8 @@ app.MapGatePassJwks();
 // GatePass compliance domain REST API v1
 apiV1.MapGatePassApiV1(ApiAuthSchemes);
 apiV1.MapGatePassPhase3ApiV1(ApiAuthSchemes);
+apiV1.MapIdentityApiV1(ApiAuthSchemes);
+app.MapOidcChallengeEndpoint(authOptions);
 
 // Health & readiness probes
 app.MapGet("/health/live", () => Results.Ok(new

@@ -1,0 +1,114 @@
+@page "/invite/{Token}"
+@inject InvitationService Invitations
+@inject NavigationManager Nav
+
+<PageTitle>Accept Invitation — Documenta GatePass</PageTitle>
+
+<div class="login-wrap">
+    <div class="panel login-card">
+        <div class="panel-header">
+            <h1 style="margin: 0; font-size: 20px;">Accept GatePass Invitation</h1>
+        </div>
+
+        @if (_loading)
+        {
+            <p class="muted">Validating invitation token...</p>
+        }
+        else if (_invite is null)
+        {
+            <div class="alert alert-error" role="alert">This invitation link is invalid or could not be found.</div>
+            <a class="btn" href="/login">Go to Sign In</a>
+        }
+        else if (_redeemed)
+        {
+            <div class="alert alert-success" role="status">
+                Account <strong>@_username</strong> is ready! You can now sign in with your new password.
+            </div>
+            <a class="btn btn-primary" href="/login" style="width: 100%; text-align: center;">Sign In Now</a>
+        }
+        else if (!_invite.IsUsable(DateTimeOffset.UtcNow))
+        {
+            <div class="alert alert-error" role="alert">
+                @(_invite.IsRevoked ? "This invitation has been revoked." : _invite.RedeemedAtUtc is not null ? "This invitation has already been used." : "This invitation has expired.")
+            </div>
+            <a class="btn" href="/login">Go to Sign In</a>
+        }
+        else
+        {
+            <p class="muted" style="margin-top: 0;">
+                You have been invited to tenant <strong>@_invite.TenantId</strong>
+                @if (!string.IsNullOrWhiteSpace(_invite.ContractorOrgId))
+                {
+                    <span> for contractor org <strong>@_invite.ContractorOrgId</strong></span>
+                }
+                with role(s): <strong>@string.Join(", ", _invite.GatePassRoles)</strong>.
+            </p>
+
+            @if (!string.IsNullOrEmpty(_error))
+            {
+                <div class="alert alert-error" role="alert">@_error</div>
+            }
+
+            <div class="form-group">
+                <label class="form-label" for="invite-username">Username</label>
+                <input id="invite-username" class="input" @bind="_username" placeholder="e.g. maria.safety" />
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="invite-display">Full Name</label>
+                <input id="invite-display" class="input" @bind="_displayName" />
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="invite-password">Password (min 8 characters)</label>
+                <input id="invite-password" type="password" class="input" @bind="_password" />
+            </div>
+
+            <button type="button" class="btn btn-primary" style="width: 100%;" @onclick="RedeemAsync" disabled="@_busy">
+                @(_busy ? "Activating..." : "Activate Account")
+            </button>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public string Token { get; set; } = string.Empty;
+
+    private UserInvitation? _invite;
+    private bool _loading = true;
+    private bool _busy;
+    private bool _redeemed;
+    private string _username = string.Empty;
+    private string _displayName = string.Empty;
+    private string _password = string.Empty;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _invite = await Invitations.PreviewAsync(Token);
+        if (_invite is not null)
+        {
+            _displayName = _invite.TargetDisplayName;
+        }
+        _loading = false;
+    }
+
+    private async Task RedeemAsync()
+    {
+        _error = null;
+        _busy = true;
+        try
+        {
+            await Invitations.RedeemAsync(Token, _username, _displayName, _password);
+            _redeemed = true;
+        }
+        catch (DomainError ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}
