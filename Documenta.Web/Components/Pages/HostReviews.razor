@@ -1,0 +1,519 @@
+@page "/host/reviews"
+@using System.Globalization
+@implements IDisposable
+@inject IGatePassReadStore GatePassStore
+@inject ISender Sender
+@inject ICurrentActorService ActorService
+
+<PageTitle>Review Inbox — Documenta GatePass</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1>Compliance Review Inbox</h1>
+        <p class="muted">
+            Tenant <strong>@_tenantId</strong> &middot;
+            Four-eyes compliance verification (<code>Submitter &ne; Approver</code>), evidence inspection, and credential revocation.
+        </p>
+    </div>
+    <div class="header-actions">
+        <a class="btn" href="/">GatePass Hub</a>
+        <a class="btn" href="/host/contractors">Contractors &amp; Waivers</a>
+    </div>
+</div>
+
+@if (!ActorService.IsAuthenticated)
+{
+    <div class="alert alert-error" role="alert">
+        <span>Sign in as a Host Compliance Reviewer (<code>bob</code>) or Host Admin (<code>alice</code> / <code>admin</code>) to view or review credentials.</span>
+        <a class="btn btn-sm btn-primary" href="/login">Sign In</a>
+    </div>
+}
+else if (!CanViewHostData)
+{
+    <div class="alert alert-error" role="alert">
+        <span>Access denied: Host Compliance Reviewer or Host-wide reader permissions are required to view the compliance review inbox.</span>
+    </div>
+}
+else if (!CanReview)
+{
+    <div class="alert alert-error" role="alert">
+        <span>Read-only view: Host Compliance Reviewer or Host Admin role is required to approve, reject, or revoke credentials.</span>
+    </div>
+}
+
+@if (!string.IsNullOrEmpty(_feedbackMessage))
+{
+    <div class="alert alert-success" role="status">
+        <span>@_feedbackMessage</span>
+        <button type="button" class="btn-icon" @onclick="() => _feedbackMessage = null">✕</button>
+    </div>
+}
+
+@if (!string.IsNullOrEmpty(_errorMessage))
+{
+    <div class="alert alert-error" role="alert">
+        <span>@_errorMessage</span>
+        <button type="button" class="btn-icon" @onclick="() => _errorMessage = null">✕</button>
+    </div>
+}
+
+@if (CanViewHostData)
+{
+    <div class="toolbar">
+        <div class="filter-pills" role="group" aria-label="Filter credentials by status">
+            <button type="button"
+                    class="pill @(_statusFilter == CredentialStatus.Submitted ? "active" : "")"
+                    @onclick="() => _statusFilter = CredentialStatus.Submitted">
+                Submitted (@CountByStatus(CredentialStatus.Submitted))
+            </button>
+            <button type="button"
+                    class="pill @(_statusFilter == CredentialStatus.Approved ? "active" : "")"
+                    @onclick="() => _statusFilter = CredentialStatus.Approved">
+                Approved (@CountByStatus(CredentialStatus.Approved))
+            </button>
+            <button type="button"
+                    class="pill @(_statusFilter == CredentialStatus.Rejected ? "active" : "")"
+                    @onclick="() => _statusFilter = CredentialStatus.Rejected">
+                Rejected (@CountByStatus(CredentialStatus.Rejected))
+            </button>
+            <button type="button"
+                    class="pill @(_statusFilter == CredentialStatus.Revoked ? "active" : "")"
+                    @onclick="() => _statusFilter = CredentialStatus.Revoked">
+                Revoked (@CountByStatus(CredentialStatus.Revoked))
+            </button>
+            <button type="button"
+                    class="pill @(_statusFilter is null ? "active" : "")"
+                    @onclick="() => _statusFilter = null">
+                All (@_allCredentials.Count)
+            </button>
+        </div>
+    </div>
+
+    @if (FilteredCredentials.Count == 0)
+    {
+        <div class="empty-state">
+            <h2>No credentials in this queue</h2>
+            <p class="muted">
+                @if (_statusFilter == CredentialStatus.Submitted)
+                {
+                    <span>All submitted compliance evidence has been reviewed.</span>
+                }
+                else
+                {
+                    <span>No credentials match the selected status filter.</span>
+                }
+            </p>
+        </div>
+    }
+    else
+    {
+        <div style="display: grid; gap: 14px;">
+            @foreach (var cred in FilteredCredentials)
+            {
+                var draft = GetOrCreateDraft(cred);
+                var isSelfSubmitted = ActorService.IsAuthenticated
+                    && string.Equals(cred.SubmittedByActorId, ActorService.TenantActor.ActorId, StringComparison.OrdinalIgnoreCase);
+                var subjectName = ResolveSubjectName(cred);
+                var shortHash = cred.Sha256Hex.Length > 16 ? $"{cred.Sha256Hex[..16]}…" : cred.Sha256Hex;
+                var isSeedFile = cred.StorageKey.Contains("/seed/", StringComparison.OrdinalIgnoreCase);
+
+                <div class="panel">
+                    <div class="panel-header" style="flex-wrap: wrap;">
+                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                            <span class="badge @GetCredentialBadgeClass(cred.Status)">@cred.Status</span>
+                            <strong>@cred.RuleCode</strong>
+                            <span class="badge badge-archived">@cred.SubjectScope</span>
+                            <span>@subjectName</span>
+                            <span class="muted">(@cred.ContractorOrgId)</span>
+                            @if (isSelfSubmitted)
+                            {
+                                <span class="badge badge-draft">Self-submitted</span>
+                            }
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <span class="version-badge">v@(cred.Version)</span>
+                            <span class="muted" style="font-size: 12px;">
+                                Submitted by <strong>@cred.SubmittedByDisplayName</strong> &middot;
+                                @cred.UpdatedAtUtc.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture)
+                            </span>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-bottom: 12px; font-size: 13px;">
+                        <span>File: <code>@cred.FileName</code></span>
+                        @if (!string.IsNullOrWhiteSpace(cred.PolicyNumber))
+                        {
+                            <span>Policy: <strong>@cred.PolicyNumber</strong></span>
+                        }
+                        <span>Issued: @cred.IssuedAtUtc.ToUniversalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</span>
+                        <span>
+                            Declared Expiry:
+                            @(cred.ExpiresAtUtc is not null
+                                ? cred.ExpiresAtUtc.Value.ToUniversalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                                : "No expiry")
+                        </span>
+                        <span title="@cred.Sha256Hex">SHA-256: <code class="hash-code">@shortHash</code></span>
+                        <a class="btn btn-sm"
+                           href="/api/v1/tenants/@_tenantId/evidence/@cred.StorageKey"
+                           target="_blank"
+                           rel="noopener noreferrer">
+                            Download / Preview Evidence
+                        </a>
+                        @if (isSeedFile)
+                        {
+                            <span class="muted" style="font-size: 12px;">(seeded demo metadata — not uploaded to blob storage)</span>
+                        }
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(cred.ReviewedByDisplayName) || !string.IsNullOrWhiteSpace(cred.ReviewNotes))
+                    {
+                        <div style="padding: 8px 12px; border-radius: var(--radius-sm); background: var(--bg-subtle); border: 1px solid var(--border); margin-bottom: 12px; font-size: 12px;">
+                            @if (!string.IsNullOrWhiteSpace(cred.ReviewedByDisplayName))
+                            {
+                                <span>Reviewed by <strong>@cred.ReviewedByDisplayName</strong></span>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(cred.ReviewNotes))
+                            {
+                                <span> &mdash; @cred.ReviewNotes</span>
+                            }
+                        </div>
+                    }
+
+                    @if (CanReview && cred.Status == CredentialStatus.Submitted)
+                    {
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; align-items: end; padding-top: 10px; border-top: 1px solid var(--border);">
+                            <div>
+                                <label class="form-label" for="verify-exp-@cred.Id">Verified Expiry Date (blank = none)</label>
+                                <input id="verify-exp-@cred.Id"
+                                       type="date"
+                                       class="input"
+                                       @bind="draft.VerifiedExpiresAt" />
+                            </div>
+                            <div>
+                                <label class="form-label" for="approve-notes-@cred.Id">Approval Notes (optional)</label>
+                                <input id="approve-notes-@cred.Id"
+                                       class="input"
+                                       @bind="draft.Notes"
+                                       placeholder="Verified against policy & issuer..." />
+                            </div>
+                            <div>
+                                <label class="form-label" for="reject-reason-@cred.Id">Rejection Reason (mandatory to reject)</label>
+                                <input id="reject-reason-@cred.Id"
+                                       class="input"
+                                       @bind="draft.Reason"
+                                       placeholder="Reason if rejecting..." />
+                            </div>
+                            <div class="header-actions">
+                                <button type="button"
+                                        class="btn btn-primary"
+                                        @onclick="() => ApproveCredentialAsync(cred)"
+                                        disabled="@_isBusy">
+                                    Approve
+                                </button>
+                                <button type="button"
+                                        class="btn btn-danger"
+                                        @onclick="() => RejectCredentialAsync(cred)"
+                                        disabled="@_isBusy">
+                                    Reject
+                                </button>
+                            </div>
+                        </div>
+                    }
+                    else if (CanReview && cred.Status == CredentialStatus.Approved)
+                    {
+                        <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: end; padding-top: 10px; border-top: 1px solid var(--border);">
+                            <div style="flex: 1; min-width: 240px;">
+                                <label class="form-label" for="revoke-reason-@cred.Id">Revocation Reason (mandatory)</label>
+                                <input id="revoke-reason-@cred.Id"
+                                       class="input"
+                                       @bind="draft.Reason"
+                                       placeholder="Reason for revoking approved credential..." />
+                            </div>
+                            <button type="button"
+                                    class="btn btn-danger"
+                                    @onclick="() => RevokeCredentialAsync(cred)"
+                                    disabled="@_isBusy">
+                                Revoke Credential
+                            </button>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+}
+
+@code {
+    private sealed class ReviewDraft
+    {
+        public DateTime? VerifiedExpiresAt { get; set; }
+        public string Notes { get; set; } = string.Empty;
+        public string Reason { get; set; } = string.Empty;
+    }
+
+    private string _tenantId = GatePassSampleSeeder.DefaultTenantId;
+    private IReadOnlyList<ComplianceCredentialView> _allCredentials = [];
+    private Dictionary<string, string> _workerNames = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, string> _equipmentLabels = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, string> _orgNames = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<Guid, ReviewDraft> _drafts = [];
+
+    private CredentialStatus? _statusFilter = CredentialStatus.Submitted;
+    private bool _isBusy;
+    private bool _disposed;
+    private string? _feedbackMessage;
+    private string? _errorMessage;
+
+    private bool CanViewHostData =>
+        ActorService.IsAuthenticated
+        && (ActorService.TenantActor.CanReviewCompliance(_tenantId)
+            || GatePassEndpoints.IsHostWideReader(ActorService.TenantActor, _tenantId));
+
+    private bool CanReview =>
+        ActorService.IsAuthenticated
+        && ActorService.TenantActor.CanReviewCompliance(_tenantId);
+
+    private IReadOnlyList<ComplianceCredentialView> FilteredCredentials =>
+        _statusFilter is null
+            ? _allCredentials
+            : _allCredentials.Where(c => c.Status == _statusFilter).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ActorService.RefreshAsync();
+        _tenantId = ResolveActiveTenant();
+        await RefreshAsync();
+        GatePassStore.Changed += OnStoreChanged;
+    }
+
+    private string ResolveActiveTenant()
+    {
+        var actor = ActorService.TenantActor;
+        if (!string.IsNullOrWhiteSpace(actor.TenantId))
+        {
+            return actor.TenantId;
+        }
+
+        return actor.AuthorizedTenantIds.FirstOrDefault() ?? GatePassSampleSeeder.DefaultTenantId;
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (!CanViewHostData)
+        {
+            _allCredentials = [];
+            _workerNames.Clear();
+            _equipmentLabels.Clear();
+            _orgNames.Clear();
+            _drafts.Clear();
+            return;
+        }
+
+        _allCredentials = await GatePassStore.GetCredentialsAsync(_tenantId);
+
+        var workers = await GatePassStore.GetWorkersAsync(_tenantId);
+        _workerNames = workers.ToDictionary(w => w.Id.ToString(), w => w.FullName, StringComparer.OrdinalIgnoreCase);
+
+        var equipment = await GatePassStore.GetEquipmentAsync(_tenantId);
+        _equipmentLabels = equipment.ToDictionary(e => e.Id.ToString(), e => e.Label, StringComparer.OrdinalIgnoreCase);
+
+        var orgs = await GatePassStore.GetContractorOrgsAsync(_tenantId);
+        _orgNames = orgs.ToDictionary(o => o.ContractorOrgId, o => o.Name, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var cred in _allCredentials)
+        {
+            _ = GetOrCreateDraft(cred);
+        }
+    }
+
+    private ReviewDraft GetOrCreateDraft(ComplianceCredentialView cred)
+    {
+        if (!_drafts.TryGetValue(cred.Id, out var draft))
+        {
+            draft = new ReviewDraft
+            {
+                VerifiedExpiresAt = cred.ExpiresAtUtc?.UtcDateTime.Date
+            };
+            _drafts[cred.Id] = draft;
+        }
+
+        return draft;
+    }
+
+    private void OnStoreChanged()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _ = InvokeAsync(async () =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            await ActorService.RefreshAsync();
+            await RefreshAsync();
+            StateHasChanged();
+        });
+    }
+
+    private async Task ApproveCredentialAsync(ComplianceCredentialView cred)
+    {
+        _errorMessage = null;
+        _feedbackMessage = null;
+        _isBusy = true;
+        try
+        {
+            await ActorService.RefreshAsync();
+            var draft = GetOrCreateDraft(cred);
+            DateTimeOffset? verifiedExpiresAtUtc = null;
+            if (draft.VerifiedExpiresAt is { } d)
+            {
+                verifiedExpiresAtUtc = cred.ExpiresAtUtc is { } orig && d.Date == orig.UtcDateTime.Date
+                    ? orig
+                    : new DateTimeOffset(DateTime.SpecifyKind(d.Date.AddHours(23).AddMinutes(59).AddSeconds(59), DateTimeKind.Utc));
+            }
+
+            await Sender.SendAsync(new ApproveCredentialCommand(
+                cred.Id,
+                _tenantId,
+                cred.Version,
+                verifiedExpiresAtUtc,
+                string.IsNullOrWhiteSpace(draft.Notes) ? null : draft.Notes,
+                ActorService.TenantActor));
+
+            _drafts.Remove(cred.Id);
+            await RefreshAsync();
+            _feedbackMessage = $"Approved {cred.RuleCode} ({cred.FileName}) for {ResolveSubjectName(cred)}.";
+        }
+        catch (DomainError ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        catch (ConcurrencyException ex)
+        {
+            _errorMessage = ex.Message;
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Failed to approve credential: {ex.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task RejectCredentialAsync(ComplianceCredentialView cred)
+    {
+        _errorMessage = null;
+        _feedbackMessage = null;
+        _isBusy = true;
+        try
+        {
+            await ActorService.RefreshAsync();
+            var draft = GetOrCreateDraft(cred);
+            await Sender.SendAsync(new RejectCredentialCommand(
+                cred.Id,
+                _tenantId,
+                cred.Version,
+                draft.Reason,
+                ActorService.TenantActor));
+
+            _drafts.Remove(cred.Id);
+            await RefreshAsync();
+            _feedbackMessage = $"Rejected {cred.RuleCode} ({cred.FileName}) for {ResolveSubjectName(cred)}.";
+        }
+        catch (DomainError ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        catch (ConcurrencyException ex)
+        {
+            _errorMessage = ex.Message;
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Failed to reject credential: {ex.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task RevokeCredentialAsync(ComplianceCredentialView cred)
+    {
+        _errorMessage = null;
+        _feedbackMessage = null;
+        _isBusy = true;
+        try
+        {
+            await ActorService.RefreshAsync();
+            var draft = GetOrCreateDraft(cred);
+            await Sender.SendAsync(new RevokeCredentialCommand(
+                cred.Id,
+                _tenantId,
+                cred.Version,
+                draft.Reason,
+                ActorService.TenantActor));
+
+            _drafts.Remove(cred.Id);
+            await RefreshAsync();
+            _feedbackMessage = $"Revoked {cred.RuleCode} ({cred.FileName}) for {ResolveSubjectName(cred)}.";
+        }
+        catch (DomainError ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        catch (ConcurrencyException ex)
+        {
+            _errorMessage = ex.Message;
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Failed to revoke credential: {ex.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private int CountByStatus(CredentialStatus status) =>
+        _allCredentials.Count(c => c.Status == status);
+
+    private string ResolveSubjectName(ComplianceCredentialView cred) => cred.SubjectScope switch
+    {
+        RuleSubjectScope.Worker when _workerNames.TryGetValue(cred.SubjectId, out var name) => name,
+        RuleSubjectScope.Equipment when _equipmentLabels.TryGetValue(cred.SubjectId, out var label) => label,
+        RuleSubjectScope.ContractorOrg when _orgNames.TryGetValue(cred.SubjectId, out var orgName) => orgName,
+        _ => cred.SubjectId
+    };
+
+    private static string GetCredentialBadgeClass(CredentialStatus status) => status switch
+    {
+        CredentialStatus.Approved => "badge-published",
+        CredentialStatus.Submitted => "badge-inreview",
+        CredentialStatus.Rejected => "badge-overdue",
+        CredentialStatus.Revoked => "badge-overdue",
+        _ => "badge-draft"
+    };
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        GatePassStore.Changed -= OnStoreChanged;
+    }
+}
