@@ -1,0 +1,359 @@
+{
+  "schemaVersion": "1.0",
+  "label": "phase1-baseline",
+  "generatedAtUtc": "2026-12-13T16:25:41.670364+00:00",
+  "gitSha": "21cfb6b",
+  "environment": {
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "arch": "arm64",
+    "limits": {
+      "web": "1.0 CPU / 512 MB",
+      "mongo": "1.0 CPU / 1024 MB",
+      "minio": "1.0 CPU / 512 MB"
+    },
+    "seeded": {
+      "orgs": 12,
+      "workers": 120,
+      "equipment": 36,
+      "qrTokens": 156,
+      "initialScans": 360
+    }
+  },
+  "headline": {
+    "p0": {
+      "mixedMaxSustainableVus": 10,
+      "mixedMaxSustainableRps": 102.6,
+      "mixedPeakObservedRps": 102.6,
+      "readStressAvgRps": 199.23,
+      "readClearanceP95Ms": 908.16,
+      "readGateLogsP95Ms": 896.14,
+      "gateScanBurstAvgRps": 80.18,
+      "gateScanBurstP95Ms": 3326.32,
+      "gateScan409Conflicts": 0,
+      "authConcurrencyAvgRps": 788.79,
+      "authRefreshP95Ms": 607.23,
+      "blazorAndStaticAvgRps": 40.7
+    },
+    "p1": {
+      "mixedWebCpuMsPerReq": 11.87,
+      "mixedMongoCpuMsPerReq": 3.904,
+      "mixedMongoOpsPerReq": 6.87,
+      "mixedWebPeakMemMb": 462.53,
+      "gateScanWebCpuMsPerReq": 12.228,
+      "gateScanMongoOpsPerReq": 14.78,
+      "soakWebMemPeakMb": 486.12,
+      "soakWebMemSlopeMbPerMin": -7.73,
+      "soakP95Ms": 2521.42
+    }
+  },
+  "scenarios": {
+    "01-read-clearance-stress": {
+      "category": "P0-read-throughput",
+      "metrics": {
+        "totalRequests": 13952,
+        "rpsAvg": 199.23,
+        "maxVus": 150,
+        "errorRatePct": 0,
+        "droppedIterations": 0,
+        "latencyMs": {
+          "avg": 318.22,
+          "p50": 209.23,
+          "p90": 783.02,
+          "p95": 938.3,
+          "p99": 1227.2,
+          "max": 1943.82
+        }
+      },
+      "efficiency": {
+        "webCpuAvgPct": 96.54,
+        "webCpuPeakPct": 103.87,
+        "webCpuMsPerReq": 5.024,
+        "webMemAvgMb": 136.87,
+        "webMemPeakMb": 159.49,
+        "webMemSlopeMbPerMin": 42.8,
+        "mongoCpuAvgPct": 22.53,
+        "mongoCpuMsPerReq": 1.173,
+        "mongoMemPeakMb": 361.23,
+        "mongoTotalOps": 65683,
+        "mongoOpsPerReq": 4.71
+      },
+      "endpointsMs": {
+        "clearance_p95": 908.16,
+        "summary_p95": 1172.76,
+        "muster_p95": 375.25,
+        "revocations_p95": 777.84,
+        "gate_logs_p95": 896.14
+      }
+    },
+    "02-gate-scan-burst": {
+      "category": "P0-write-throughput",
+      "metrics": {
+        "totalRequests": 5614,
+        "rpsAvg": 80.18,
+        "maxVus": 130,
+        "errorRatePct": 0,
+        "droppedIterations": 0,
+        "latencyMs": {
+          "avg": 742.34,
+          "p50": 305.68,
+          "p90": 2604.38,
+          "p95": 3326.32,
+          "p99": 3709.61,
+          "max": 3990.86
+        }
+      },
+      "efficiency": {
+        "webCpuAvgPct": 95.88,
+        "webCpuPeakPct": 101.9,
+        "webCpuMsPerReq": 12.228,
+        "webMemAvgMb": 178.8,
+        "webMemPeakMb": 202.38,
+        "webMemSlopeMbPerMin": 3.34,
+        "mongoCpuAvgPct": 25.42,
+        "mongoCpuMsPerReq": 3.242,
+        "mongoMemPeakMb": 368.26,
+        "mongoTotalOps": 82995,
+        "mongoOpsPerReq": 14.78
+      },
+      "gateScan": {
+        "scansPerSecAvg": 80.18,
+        "p50Ms": 305.68,
+        "p95Ms": 3326.32,
+        "p99Ms": 3709.61,
+        "conflicts409": 0,
+        "grantedRatePct": 100
+      }
+    },
+    "03-mixed-capacity-breakpoint": {
+      "category": "P0-mixed-capacity",
+      "metrics": {
+        "totalRequests": 7481,
+        "rpsAvg": 77.92,
+        "maxVus": 160,
+        "errorRatePct": 0,
+        "droppedIterations": 0,
+        "latencyMs": {
+          "avg": 625.95,
+          "p50": 60.8,
+          "p90": 1826.94,
+          "p95": 4061.68,
+          "p99": 7243.07,
+          "max": 9051.1
+        }
+      },
+      "efficiency": {
+        "webCpuAvgPct": 84.7,
+        "webCpuPeakPct": 106.75,
+        "webCpuMsPerReq": 11.87,
+        "webMemAvgMb": 329.1,
+        "webMemPeakMb": 462.53,
+        "webMemSlopeMbPerMin": 118.52,
+        "mongoCpuAvgPct": 27.86,
+        "mongoCpuMsPerReq": 3.904,
+        "mongoMemPeakMb": 500.8,
+        "mongoTotalOps": 51422,
+        "mongoOpsPerReq": 6.87
+      },
+      "capacity": {
+        "sloP95Ms": 250,
+        "sloMaxErrorRatePct": 1,
+        "maxSustainableVus": 10,
+        "maxSustainableRps": 102.6,
+        "peakObservedRps": 102.6,
+        "ladder": [
+          {
+            "vus": 10,
+            "requests": 1026,
+            "rps": 102.6,
+            "p50Ms": 22.69,
+            "p95Ms": 191.22,
+            "p99Ms": 330.64,
+            "errorRatePct": 0,
+            "withinSlo": true
+          },
+          {
+            "vus": 15,
+            "requests": 1002,
+            "rps": 100.2,
+            "p50Ms": 48.3,
+            "p95Ms": 376.77,
+            "p99Ms": 525.74,
+            "errorRatePct": 0,
+            "withinSlo": false
+          },
+          {
+            "vus": 20,
+            "requests": 830,
+            "rps": 83,
+            "p50Ms": 53.96,
+            "p95Ms": 837.39,
+            "p99Ms": 1263.46,
+            "errorRatePct": 0,
+            "withinSlo": false
+          },
+          {
+            "vus": 30,
+            "requests": 860,
+            "rps": 86,
+            "p50Ms": 54.48,
+            "p95Ms": 1264.68,
+            "p99Ms": 1548.71,
+            "errorRatePct": 0,
+            "withinSlo": false
+          },
+          {
+            "vus": 50,
+            "requests": 964,
+            "rps": 96.4,
+            "p50Ms": 62.43,
+            "p95Ms": 2654.08,
+            "p99Ms": 3270.61,
+            "errorRatePct": 0,
+            "withinSlo": false
+          },
+          {
+            "vus": 80,
+            "requests": 835,
+            "rps": 83.5,
+            "p50Ms": 143.74,
+            "p95Ms": 4547.61,
+            "p99Ms": 5622.08,
+            "errorRatePct": 0,
+            "withinSlo": false
+          },
+          {
+            "vus": 120,
+            "requests": 994,
+            "rps": 99.4,
+            "p50Ms": 145.96,
+            "p95Ms": 6424.3,
+            "p99Ms": 7155.17,
+            "errorRatePct": 0,
+            "withinSlo": false
+          },
+          {
+            "vus": 160,
+            "requests": 970,
+            "rps": 97,
+            "p50Ms": 331.1,
+            "p95Ms": 7534.69,
+            "p99Ms": 8837.34,
+            "errorRatePct": 0,
+            "withinSlo": false
+          }
+        ]
+      }
+    },
+    "04-auth-concurrency": {
+      "category": "P0-auth-concurrency",
+      "metrics": {
+        "totalRequests": 31651,
+        "rpsAvg": 788.79,
+        "maxVus": 96,
+        "errorRatePct": 0,
+        "droppedIterations": 0,
+        "latencyMs": {
+          "avg": 58.38,
+          "p50": 2.72,
+          "p90": 99.05,
+          "p95": 371.9,
+          "p99": 908.48,
+          "max": 2413.19
+        }
+      },
+      "efficiency": {
+        "webCpuAvgPct": 85.62,
+        "webCpuPeakPct": 104.25,
+        "webCpuMsPerReq": 1.234,
+        "webMemAvgMb": 376.5,
+        "webMemPeakMb": 377.49,
+        "webMemSlopeMbPerMin": -0.68,
+        "mongoCpuAvgPct": 4.72,
+        "mongoCpuMsPerReq": 0.068,
+        "mongoMemPeakMb": 329.78,
+        "mongoTotalOps": 2396,
+        "mongoOpsPerReq": 0.08
+      },
+      "auth": {
+        "loginP50Ms": 500.48,
+        "loginP95Ms": 1589.53,
+        "refreshP50Ms": 54.97,
+        "refreshP95Ms": 607.23,
+        "verifyMeP50Ms": 2.59,
+        "verifyMeP95Ms": 272.53
+      }
+    },
+    "05-blazor-ssr-and-static": {
+      "category": "P0-ui-and-assets",
+      "metrics": {
+        "totalRequests": 2350,
+        "rpsAvg": 40.7,
+        "maxVus": 120,
+        "errorRatePct": 0,
+        "droppedIterations": 0,
+        "latencyMs": {
+          "avg": 1646.63,
+          "p50": 5.09,
+          "p90": 8494.57,
+          "p95": 11513.36,
+          "p99": 12697.05,
+          "max": 13432.77
+        }
+      },
+      "efficiency": {
+        "webCpuAvgPct": 80.66,
+        "webCpuPeakPct": 104.72,
+        "webCpuMsPerReq": 20.182,
+        "webMemAvgMb": 386.12,
+        "webMemPeakMb": 414.29,
+        "webMemSlopeMbPerMin": 30.92,
+        "mongoCpuAvgPct": 97.98,
+        "mongoCpuMsPerReq": 24.516,
+        "mongoMemPeakMb": 482.24,
+        "mongoTotalOps": 306070,
+        "mongoOpsPerReq": 130.24
+      },
+      "ui": {
+        "ssrP50Ms": 297.04,
+        "ssrP95Ms": 12492.83,
+        "staticP50Ms": 0.74,
+        "staticP95Ms": 7.92
+      }
+    },
+    "06-soak-stability": {
+      "category": "P1-soak-efficiency",
+      "metrics": {
+        "totalRequests": 4334,
+        "rpsAvg": 35.89,
+        "maxVus": 25,
+        "errorRatePct": 0,
+        "droppedIterations": 0,
+        "latencyMs": {
+          "avg": 592.15,
+          "p50": 114.68,
+          "p90": 1887.56,
+          "p95": 2521.42,
+          "p99": 3934.62,
+          "max": 5885.04
+        }
+      },
+      "efficiency": {
+        "webCpuAvgPct": 98.05,
+        "webCpuPeakPct": 104.6,
+        "webCpuMsPerReq": 27.795,
+        "webMemAvgMb": 416.85,
+        "webMemPeakMb": 486.12,
+        "webMemSlopeMbPerMin": -7.73,
+        "mongoCpuAvgPct": 24.53,
+        "mongoCpuMsPerReq": 6.954,
+        "mongoMemPeakMb": 550.4,
+        "mongoTotalOps": 30104,
+        "mongoOpsPerReq": 6.95
+      },
+      "soak": {
+        "vus": 25,
+        "duration": "120s"
+      }
+    }
+  }
+}
