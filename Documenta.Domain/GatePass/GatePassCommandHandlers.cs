@@ -10,8 +10,10 @@ public sealed class GatePassCommandHandlers(
     IRepository<ContractorOrgAggregate> orgRepo,
     IRepository<ContractorWorkerAggregate> workerRepo,
     IRepository<EquipmentAssetAggregate> equipmentRepo,
-    IRepository<ComplianceCredentialAggregate> credentialRepo)
+    IRepository<ComplianceCredentialAggregate> credentialRepo,
+    INotificationDispatcher? notifications = null)
 {
+    private readonly INotificationDispatcher _notifications = notifications ?? NullNotificationDispatcher.Instance;
     public void RegisterOn(IBus bus)
     {
         ArgumentNullException.ThrowIfNull(bus);
@@ -144,6 +146,11 @@ public sealed class GatePassCommandHandlers(
         EnsureAggregateTenant(agg.TenantId, cmd.TenantId);
         agg.GrantTemporaryWaiver(cmd.RuleCode, cmd.ExpiresAtUtc, cmd.Justification, cmd.Actor);
         await workerRepo.SaveAsync(agg, cmd.ExpectedVersion, ct).ConfigureAwait(false);
+        await _notifications.DispatchAsync(new NotificationPayload(
+            Guid.NewGuid(), cmd.TenantId, NotificationEventType.EmergencyWaiverGranted,
+            $"Emergency Waiver Granted ({cmd.RuleCode})",
+            $"HostAdmin {cmd.Actor.DisplayName} granted a temporary waiver for worker {cmd.WorkerId} until {cmd.ExpiresAtUtc:u}: {cmd.Justification}",
+            cmd.WorkerId.ToString(), agg.ContractorOrgId, null, DateTimeOffset.UtcNow), ct).ConfigureAwait(false);
     }
 
     public async Task HandleAsync(RegisterEquipmentCommand cmd, CancellationToken ct = default)
@@ -215,6 +222,11 @@ public sealed class GatePassCommandHandlers(
             1,
             new KeyValuePair<string, object?>("tenant_id", cmd.TenantId),
             new KeyValuePair<string, object?>("action", "approved"));
+        await _notifications.DispatchAsync(new NotificationPayload(
+            Guid.NewGuid(), cmd.TenantId, NotificationEventType.CredentialApproved,
+            $"Credential Approved ({agg.RuleCode})",
+            $"Credential {cmd.CredentialId} ({agg.RuleCode}) was approved by {cmd.Actor.DisplayName}.",
+            agg.SubjectId, agg.ContractorOrgId, null, DateTimeOffset.UtcNow), ct).ConfigureAwait(false);
     }
 
     public async Task HandleAsync(RejectCredentialCommand cmd, CancellationToken ct = default)
@@ -228,6 +240,11 @@ public sealed class GatePassCommandHandlers(
             1,
             new KeyValuePair<string, object?>("tenant_id", cmd.TenantId),
             new KeyValuePair<string, object?>("action", "rejected"));
+        await _notifications.DispatchAsync(new NotificationPayload(
+            Guid.NewGuid(), cmd.TenantId, NotificationEventType.CredentialRejected,
+            $"Credential Rejected ({agg.RuleCode})",
+            $"Credential {cmd.CredentialId} ({agg.RuleCode}) was rejected by {cmd.Actor.DisplayName}: {cmd.Reason}",
+            agg.SubjectId, agg.ContractorOrgId, null, DateTimeOffset.UtcNow), ct).ConfigureAwait(false);
     }
 
     public async Task HandleAsync(RevokeCredentialCommand cmd, CancellationToken ct = default)
@@ -241,6 +258,11 @@ public sealed class GatePassCommandHandlers(
             1,
             new KeyValuePair<string, object?>("tenant_id", cmd.TenantId),
             new KeyValuePair<string, object?>("action", "revoked"));
+        await _notifications.DispatchAsync(new NotificationPayload(
+            Guid.NewGuid(), cmd.TenantId, NotificationEventType.CredentialRevoked,
+            $"Credential Revoked ({agg.RuleCode})",
+            $"Credential {cmd.CredentialId} ({agg.RuleCode}) was revoked by {cmd.Actor.DisplayName}: {cmd.Reason}",
+            agg.SubjectId, agg.ContractorOrgId, null, DateTimeOffset.UtcNow), ct).ConfigureAwait(false);
     }
 
     private static void EnsureAggregateTenant(string aggregateTenantId, string requestedTenantId)

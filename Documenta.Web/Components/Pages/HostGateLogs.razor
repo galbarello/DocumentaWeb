@@ -16,6 +16,12 @@
         </p>
     </div>
     <div class="header-actions">
+        @if (ActorService.IsAuthenticated && IsAuthorized)
+        {
+            <a class="btn btn-sm" href="/api/v1/tenants/@_tenantId/exports/gate-logs.csv" download>Export Gate Logs CSV</a>
+            <a class="btn btn-sm" href="/api/v1/tenants/@_tenantId/exports/muster.csv" download>Export Muster CSV</a>
+            <a class="btn btn-sm btn-primary" href="/api/v1/tenants/@_tenantId/exports/audit-bundle.zip" download>Audit Bundle (.zip)</a>
+        }
         <a class="btn" href="/">GatePass Hub</a>
         <a class="btn" href="/status">System Health</a>
     </div>

@@ -3,11 +3,12 @@
 @inject IDocumentReadStore ReadStore
 @inject IGatePassReadStore GatePassStore
 @inject ICurrentActorService ActorService
+@inject IUiLocalizer L
 
 <nav class="nav-list" aria-label="Primary navigation">
     <NavLink class="nav-item" href="" Match="NavLinkMatch.All">
         <span class="nav-icon">&#9737;</span>
-        <span class="nav-label">GatePass Hub</span>
+        <span class="nav-label">@L.T("nav.hub")</span>
         <span class="nav-count">@(_gatePassCount)</span>
     </NavLink>
 
@@ -15,7 +16,7 @@
     {
         <NavLink class="nav-item" href="/gate/scan">
             <span class="nav-icon">&#9635;</span>
-            <span class="nav-label">Gate Scanner</span>
+            <span class="nav-label">@L.T("nav.scanner")</span>
         </NavLink>
     }
 
@@ -23,7 +24,7 @@
     {
         <NavLink class="nav-item" href="/contractor/wallet">
             <span class="nav-icon">&#9733;</span>
-            <span class="nav-label">Contractor Wallet</span>
+            <span class="nav-label">@L.T("nav.wallet")</span>
         </NavLink>
     }
 
@@ -31,17 +32,17 @@
     {
         <NavLink class="nav-item" href="/host/profiles">
             <span class="nav-icon">&#9776;</span>
-            <span class="nav-label">Risk Profiles</span>
+            <span class="nav-label">@L.T("nav.profiles")</span>
         </NavLink>
 
         <NavLink class="nav-item" href="/host/contractors">
             <span class="nav-icon">&#9874;</span>
-            <span class="nav-label">Contractors &amp; Waivers</span>
+            <span class="nav-label">@L.T("nav.contractors")</span>
         </NavLink>
 
         <NavLink class="nav-item" href="/host/users">
             <span class="nav-icon">&#9823;</span>
-            <span class="nav-label">Users &amp; Invites</span>
+            <span class="nav-label">@L.T("nav.users")</span>
         </NavLink>
     }
 
@@ -49,7 +50,7 @@
     {
         <NavLink class="nav-item" href="/host/reviews">
             <span class="nav-icon">&#10003;</span>
-            <span class="nav-label">Review Inbox</span>
+            <span class="nav-label">@L.T("nav.reviews")</span>
             <span class="nav-count">@_pendingReviewsCount</span>
         </NavLink>
     }
@@ -58,25 +59,25 @@
     {
         <NavLink class="nav-item" href="/host/gate-logs">
             <span class="nav-icon">&#9782;</span>
-            <span class="nav-label">Gate Logs &amp; Muster</span>
+            <span class="nav-label">@L.T("nav.gatelogs")</span>
         </NavLink>
     }
 
     <NavLink class="nav-item" href="host/policies">
         <span class="nav-icon">&#9783;</span>
-        <span class="nav-label">Host Policies</span>
+        <span class="nav-label">@L.T("nav.policies")</span>
         <span class="nav-count">@_stats.TotalDocuments</span>
     </NavLink>
 
     <NavLink class="nav-item" href="events">
         <span class="nav-icon">&#9889;</span>
-        <span class="nav-label">Event Stream</span>
+        <span class="nav-label">@L.T("nav.events")</span>
         <span class="nav-count">@_stats.TotalEvents</span>
     </NavLink>
 
     <NavLink class="nav-item" href="status">
         <span class="nav-icon">&#9881;</span>
-        <span class="nav-label">System Health</span>
+        <span class="nav-label">@L.T("nav.health")</span>
     </NavLink>
 </nav>
 
@@ -120,6 +121,15 @@
         await RefreshGatePassCountsAsync();
         ReadStore.Changed += OnReadStoreChanged;
         GatePassStore.Changed += OnGatePassChanged;
+        L.Changed += OnLanguageChanged;
+    }
+
+    private void OnLanguageChanged()
+    {
+        if (!_disposed)
+        {
+            _ = InvokeAsync(StateHasChanged);
+        }
     }
 
     private string ResolveActiveTenant()
@@ -186,5 +196,6 @@
         _disposed = true;
         ReadStore.Changed -= OnReadStoreChanged;
         GatePassStore.Changed -= OnGatePassChanged;
+        L.Changed -= OnLanguageChanged;
     }
 }

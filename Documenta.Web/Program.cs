@@ -9,6 +9,9 @@ using Documenta.Infrastructure.Storage.Blobs;
 using Documenta.Web;
 using Documenta.Web.Auth;
 using Documenta.Web.Components;
+using Documenta.Web.Exports;
+using Documenta.Web.Localization;
+using Documenta.Web.Notifications;
 using Documenta.Web.Observability;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -40,6 +43,8 @@ builder.AddDocumentaObservability();
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddOpenApi();
+builder.Services.AddHttpClient("DocumentaWebhooks");
+builder.Services.AddScoped<IUiLocalizer, UiLocalizer>();
 
 var authOptions = builder.Configuration.GetSection(AuthOptions.SectionName).Get<AuthOptions>() ?? new AuthOptions();
 var jwtSigningKeyBytes = authOptions.Jwt.ResolveSigningKeyBytes(allowEphemeralFallback: builder.Environment.IsDevelopment());
@@ -82,6 +87,8 @@ if (usesMongo)
     builder.Services.AddSingleton<IExpiryAlertStore>(sp => sp.GetRequiredService<MongoExpiryAlertStore>());
     builder.Services.AddSingleton(sp => new MongoTenantDirectory(sp.GetRequiredService<IMongoDatabase>()));
     builder.Services.AddSingleton<ITenantDirectory>(sp => sp.GetRequiredService<MongoTenantDirectory>());
+    builder.Services.AddSingleton(sp => new MongoWebhookStore(sp.GetRequiredService<IMongoDatabase>()));
+    builder.Services.AddSingleton<IWebhookStore>(sp => sp.GetRequiredService<MongoWebhookStore>());
     builder.Services.AddHostedService<MongoIndexInitializer>();
 }
 else
@@ -93,6 +100,7 @@ else
     builder.Services.AddSingleton<ITenantSigningKeyStore, InMemoryTenantSigningKeyStore>();
     builder.Services.AddSingleton<IExpiryAlertStore, InMemoryExpiryAlertStore>();
     builder.Services.AddSingleton<ITenantDirectory>(_ => new InMemoryTenantDirectory(authOptions));
+    builder.Services.AddSingleton<IWebhookStore, InMemoryWebhookStore>();
 }
 
 var blobOptions = builder.Configuration.GetSection(BlobStorageOptions.SectionName).Get<BlobStorageOptions>() ?? new BlobStorageOptions();
@@ -204,6 +212,11 @@ builder.Services.AddSingleton<GateQrTokenService>();
 builder.Services.AddSingleton<GateCheckCommandHandlers>();
 builder.Services.AddSingleton<GateCheckService>();
 builder.Services.AddSingleton<GateQrRenderer>();
+var notificationOptions = builder.Configuration.GetSection(NotificationOptions.SectionName).Get<NotificationOptions>() ?? new NotificationOptions();
+builder.Services.AddSingleton(notificationOptions);
+builder.Services.AddSingleton<INotificationDispatcher, CompositeNotificationDispatcher>();
+builder.Services.AddSingleton<AuditExportService>();
+
 var expiryAlertOptions = builder.Configuration.GetSection(ExpiryAlertOptions.SectionName).Get<ExpiryAlertOptions>() ?? new ExpiryAlertOptions();
 builder.Services.AddSingleton(expiryAlertOptions);
 builder.Services.AddSingleton<ExpiryAlertEvaluator>();
@@ -439,6 +452,7 @@ app.MapGatePassJwks();
 apiV1.MapGatePassApiV1(ApiAuthSchemes);
 apiV1.MapGatePassPhase3ApiV1(ApiAuthSchemes);
 apiV1.MapIdentityApiV1(ApiAuthSchemes);
+apiV1.MapCommercialApiV1(ApiAuthSchemes);
 app.MapOidcChallengeEndpoint(authOptions);
 
 // Health & readiness probes

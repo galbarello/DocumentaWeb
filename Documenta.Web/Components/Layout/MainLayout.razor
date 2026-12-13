@@ -1,7 +1,9 @@
 @inherits LayoutComponentBase
+@implements IDisposable
 @inject IJSRuntime JS
 @inject StorageRuntimeInfo StorageInfo
 @inject ICurrentActorService ActorService
+@inject IUiLocalizer L
 
 <div class="app-shell">
     <aside class="sidebar">
@@ -45,9 +47,14 @@
                 <span class="dot @(StorageInfo.UsesMongo ? "dot-green" : "dot-amber")"></span>
                 <span>@StorageInfo.Mode</span>
             </div>
-            <button type="button" class="btn-icon" @onclick="ToggleThemeAsync" title="Toggle light/dark theme">
-                @(_theme == "dark" ? "☀ Light" : "☾ Dark")
-            </button>
+            <div style="display: flex; gap: 4px;">
+                <button type="button" class="btn-icon" @onclick="L.ToggleLanguage" title="Switch language (EN / ES)">
+                    @(L.Language == "es" ? "EN" : "ES")
+                </button>
+                <button type="button" class="btn-icon" @onclick="ToggleThemeAsync" title="Toggle light/dark theme">
+                    @(_theme == "dark" ? "☀ Light" : "☾ Dark")
+                </button>
+            </div>
         </div>
     </aside>
 
@@ -68,6 +75,14 @@
     protected override async Task OnInitializedAsync()
     {
         await ActorService.RefreshAsync();
+        L.Changed += OnLanguageChanged;
+    }
+
+    private void OnLanguageChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        L.Changed -= OnLanguageChanged;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

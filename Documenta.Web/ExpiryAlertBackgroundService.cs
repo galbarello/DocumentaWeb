@@ -14,6 +14,8 @@ public sealed class ExpiryAlertOptions
 
 internal sealed class ExpiryAlertBackgroundService(
     ExpiryAlertEvaluator evaluator,
+    IExpiryAlertStore alertStore,
+    INotificationDispatcher notifications,
     ExpiryAlertOptions options,
     AuthOptions authOptions,
     ILogger<ExpiryAlertBackgroundService> logger) : BackgroundService
@@ -48,6 +50,24 @@ internal sealed class ExpiryAlertBackgroundService(
             try
             {
                 var result = await evaluator.SweepTenantAsync(tenantId, ct: ct).ConfigureAwait(false);
+                if (result.NewAlertsCount > 0)
+                {
+                    var active = await alertStore.GetAlertsAsync(tenantId, includeAcknowledged: false, ct: ct).ConfigureAwait(false);
+                    foreach (var alert in active.Take(20))
+                    {
+                        await notifications.DispatchAsync(new NotificationPayload(
+                            Guid.NewGuid(),
+                            tenantId,
+                            NotificationEventType.ExpiryAlertTriggered,
+                            $"Expiry Alert ({alert.Bucket}): {alert.SubjectLabel} — {alert.RuleCode}",
+                            $"{alert.SubjectLabel} ({alert.ContractorOrgId}) rule {alert.RuleCode} expires on {alert.ExpiresAtUtc:yyyy-MM-dd} ({alert.DaysRemaining}d remaining).",
+                            alert.SubjectId,
+                            alert.ContractorOrgId,
+                            new Dictionary<string, string> { ["bucket"] = alert.Bucket.ToString(), ["ruleCode"] = alert.RuleCode },
+                            DateTimeOffset.UtcNow), ct).ConfigureAwait(false);
+                    }
+                }
+
                 if (result.NewAlertsCount > 0 || result.ResolvedAlertsCount > 0)
                 {
                     logger.LogInformation(
