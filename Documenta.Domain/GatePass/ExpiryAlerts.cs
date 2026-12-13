@@ -1,5 +1,6 @@
 using Documenta.Domain.Tenancy;
 using Documenta.Infrastructure.Domain;
+using Documenta.Infrastructure.Observability;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
 using MongoDB.Driver;
@@ -411,6 +412,9 @@ public sealed class ExpiryAlertEvaluator(IGatePassReadStore readStore, IExpiryAl
         var normTenant = TenantSigningKeyHelpers.NormalizeAndValidateTenantId(tenantId);
         var now = asOfUtc ?? DateTimeOffset.UtcNow;
 
+        using var activity = DocumentaTelemetry.ActivitySource.StartActivity("gatepass.expiry.sweep");
+        activity?.SetTag("tenant.id", normTenant);
+
         var orgs = await readStore.GetContractorOrgsAsync(normTenant, ct).ConfigureAwait(false);
         var workers = await readStore.GetWorkersAsync(normTenant, cancellationToken: ct).ConfigureAwait(false);
         var equipment = await readStore.GetEquipmentAsync(normTenant, cancellationToken: ct).ConfigureAwait(false);
@@ -507,6 +511,12 @@ public sealed class ExpiryAlertEvaluator(IGatePassReadStore readStore, IExpiryAl
         }
 
         var resolvedCount = await alertStore.RemoveInactiveForTenantAsync(normTenant, activeKeys, ct).ConfigureAwait(false);
+        activity?.SetTag("alerts.active", activeKeys.Count);
+        activity?.SetTag("alerts.new", newCount);
+        activity?.SetTag("alerts.resolved", resolvedCount);
+        DocumentaTelemetry.ExpiryAlertsSweepActive.Record(
+            activeKeys.Count,
+            new KeyValuePair<string, object?>("tenant_id", normTenant));
         return new ExpiryAlertSweepResult(normTenant, now, activeKeys.Count, newCount, resolvedCount);
     }
 

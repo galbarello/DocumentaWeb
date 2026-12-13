@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
+using Documenta.Infrastructure.Observability;
 
 namespace Documenta.Infrastructure.Bus;
 
@@ -33,17 +34,33 @@ public class InMemoryBus : IBus
     {
         ArgumentNullException.ThrowIfNull(command);
 
+        var commandName = command.GetType().Name;
+        using var activity = DocumentaTelemetry.ActivitySource.StartActivity("cqrs.command");
+        activity?.SetTag("command.type", commandName);
+
         if (!_routes.TryGetValue(command.GetType(), out var handlers) || handlers.IsEmpty)
         {
-            throw new InvalidOperationException($"No handler registered for command '{command.GetType().Name}'.");
+            var ex = new InvalidOperationException($"No handler registered for command '{commandName}'.");
+            DocumentaTelemetry.RecordException(activity, ex);
+            throw ex;
         }
 
         if (handlers.Length != 1)
         {
-            throw new InvalidOperationException($"Cannot send command '{command.GetType().Name}' to more than one handler.");
+            var ex = new InvalidOperationException($"Cannot send command '{commandName}' to more than one handler.");
+            DocumentaTelemetry.RecordException(activity, ex);
+            throw ex;
         }
 
-        await handlers[0](command, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await handlers[0](command, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            DocumentaTelemetry.RecordException(activity, ex);
+            throw;
+        }
     }
 
     public async Task PublishAsync<T>(T @event, CancellationToken cancellationToken = default) where T : Event

@@ -1,3 +1,5 @@
+using Documenta.Infrastructure.Observability;
+
 namespace Documenta.Domain.GatePass;
 
 public sealed record ClearanceDeficiency(
@@ -106,6 +108,14 @@ public sealed class ClearanceEvaluator(IGatePassReadStore readStore)
         DateTimeOffset now,
         CancellationToken ct)
     {
+        using var activity = DocumentaTelemetry.ActivitySource.StartActivity("gatepass.clearance.evaluate");
+        activity?.SetTag("tenant.id", tenantId);
+        activity?.SetTag("subject.scope", subjectScope.ToString());
+        if (!string.IsNullOrWhiteSpace(siteId))
+        {
+            activity?.SetTag("site.id", siteId);
+        }
+
         var deficiencies = new List<ClearanceDeficiency>();
         var warnings = new List<ClearanceWarning>();
         DateTimeOffset? validUntil = null;
@@ -234,10 +244,26 @@ public sealed class ClearanceEvaluator(IGatePassReadStore readStore)
 
         if (deficiencies.Count > 0)
         {
+            activity?.SetTag("clearance.status", ClearanceStatus.Denied.ToString());
+            activity?.SetTag("clearance.granted", false);
+            activity?.SetTag("clearance.deficiencies", deficiencies.Count);
+            DocumentaTelemetry.ClearanceEvaluations.Add(
+                1,
+                new KeyValuePair<string, object?>("tenant_id", tenantId),
+                new KeyValuePair<string, object?>("subject_scope", subjectScope.ToString()),
+                new KeyValuePair<string, object?>("status", ClearanceStatus.Denied.ToString()));
             return Denied(tenantId, contractorOrgId, subjectScope, subjectId, subjectLabel, badgeVersion, now, deficiencies);
         }
 
         var status = warnings.Count > 0 ? ClearanceStatus.ExpiringSoon : ClearanceStatus.Cleared;
+        activity?.SetTag("clearance.status", status.ToString());
+        activity?.SetTag("clearance.granted", true);
+        activity?.SetTag("waiver.used", usedWaiver);
+        DocumentaTelemetry.ClearanceEvaluations.Add(
+            1,
+            new KeyValuePair<string, object?>("tenant_id", tenantId),
+            new KeyValuePair<string, object?>("subject_scope", subjectScope.ToString()),
+            new KeyValuePair<string, object?>("status", status.ToString()));
         return new ClearanceDecision(
             IsGranted: true,
             Status: status,

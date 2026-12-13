@@ -1,6 +1,7 @@
 using Documenta.Domain.Tenancy;
 using Documenta.Infrastructure.Bus;
 using Documenta.Infrastructure.Domain;
+using Documenta.Infrastructure.Observability;
 
 namespace Documenta.Domain.GatePass;
 
@@ -197,6 +198,10 @@ public sealed class GatePassCommandHandlers(
             cmd.ExpiresAtUtc,
             cmd.Actor);
         await credentialRepo.SaveAsync(agg, expectedVersion: -1, ct).ConfigureAwait(false);
+        DocumentaTelemetry.CredentialTransitions.Add(
+            1,
+            new KeyValuePair<string, object?>("tenant_id", cmd.TenantId),
+            new KeyValuePair<string, object?>("action", "submitted"));
     }
 
     public async Task HandleAsync(ApproveCredentialCommand cmd, CancellationToken ct = default)
@@ -206,6 +211,10 @@ public sealed class GatePassCommandHandlers(
         EnsureAggregateTenant(agg.TenantId, cmd.TenantId);
         agg.Approve(cmd.VerifiedExpiresAtUtc, cmd.Notes, cmd.Actor);
         await credentialRepo.SaveAsync(agg, cmd.ExpectedVersion, ct).ConfigureAwait(false);
+        DocumentaTelemetry.CredentialTransitions.Add(
+            1,
+            new KeyValuePair<string, object?>("tenant_id", cmd.TenantId),
+            new KeyValuePair<string, object?>("action", "approved"));
     }
 
     public async Task HandleAsync(RejectCredentialCommand cmd, CancellationToken ct = default)
@@ -215,6 +224,10 @@ public sealed class GatePassCommandHandlers(
         EnsureAggregateTenant(agg.TenantId, cmd.TenantId);
         agg.Reject(cmd.Reason, cmd.Actor);
         await credentialRepo.SaveAsync(agg, cmd.ExpectedVersion, ct).ConfigureAwait(false);
+        DocumentaTelemetry.CredentialTransitions.Add(
+            1,
+            new KeyValuePair<string, object?>("tenant_id", cmd.TenantId),
+            new KeyValuePair<string, object?>("action", "rejected"));
     }
 
     public async Task HandleAsync(RevokeCredentialCommand cmd, CancellationToken ct = default)
@@ -224,6 +237,10 @@ public sealed class GatePassCommandHandlers(
         EnsureAggregateTenant(agg.TenantId, cmd.TenantId);
         agg.Revoke(cmd.Reason, cmd.Actor);
         await credentialRepo.SaveAsync(agg, cmd.ExpectedVersion, ct).ConfigureAwait(false);
+        DocumentaTelemetry.CredentialTransitions.Add(
+            1,
+            new KeyValuePair<string, object?>("tenant_id", cmd.TenantId),
+            new KeyValuePair<string, object?>("action", "revoked"));
     }
 
     private static void EnsureAggregateTenant(string aggregateTenantId, string requestedTenantId)

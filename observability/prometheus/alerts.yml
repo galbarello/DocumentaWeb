@@ -1,0 +1,47 @@
+groups:
+  - name: documenta-gatepass-alerts
+    rules:
+      - alert: CrossTenantForbiddenSpike
+        expr: increase(documenta_security_denied_total{code="tenant-forbidden"}[5m]) >= 10
+        for: 1m
+        labels:
+          severity: critical
+          service: documenta-web
+        annotations:
+          summary: "Spike in cross-tenant authorization denials ({{ $value }} in 5m)"
+          description: "Potential unauthorized cross-tenant probing or misconfigured client detected."
+
+      - alert: HighGateDenialRate
+        expr: |
+          (
+            sum(rate(documenta_gate_scans_total{outcome="DENIED"}[10m]))
+            /
+            clamp_min(sum(rate(documenta_gate_scans_total[10m])), 0.001)
+          ) > 0.4
+        for: 5m
+        labels:
+          severity: warning
+          service: documenta-web
+        annotations:
+          summary: "Gate denial rate exceeded 40% over 10m"
+          description: "Check recent credential expirations, contractor revocations, or QR key rotation."
+
+      - alert: GateScanLatencyHigh
+        expr: histogram_quantile(0.95, sum(rate(documenta_gate_scan_duration_milliseconds_bucket[5m])) by (le)) > 1000
+        for: 3m
+        labels:
+          severity: warning
+          service: documenta-web
+        annotations:
+          summary: "p95 gate scan latency exceeded 1s"
+          description: "Investigate MongoDB read store latency or event store contention."
+
+      - alert: HighHttp5xxRate
+        expr: sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[5m])) > 0.1
+        for: 2m
+        labels:
+          severity: critical
+          service: documenta-web
+        annotations:
+          summary: "Elevated HTTP 5xx server error rate on DocumentaWeb"
+          description: "Inspect correlated Tempo traces and Loki error logs in Grafana."
