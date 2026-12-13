@@ -1,0 +1,482 @@
+@page "/host/gate-logs"
+@using System.Globalization
+@implements IDisposable
+@inject GateCheckService GateCheckService
+@inject IGatePassReadStore GatePassStore
+@inject ICurrentActorService ActorService
+
+<PageTitle>Gate Logs &amp; Muster — Documenta GatePass</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1>Gate Entry/Exit Audit Logs &amp; Live Muster</h1>
+        <p class="muted">
+            Tenant <strong>@_tenantId</strong> &middot;
+            Tamper-evident SHA-256 hash-chained door audit trail, offline sync discrepancy reconciliation, and live on-site muster roster.
+        </p>
+    </div>
+    <div class="header-actions">
+        <a class="btn" href="/">GatePass Hub</a>
+        <a class="btn" href="/status">System Health</a>
+    </div>
+</div>
+
+@if (!ActorService.IsAuthenticated)
+{
+    <div class="alert alert-error" role="alert">
+        <span>Sign in with a Host Admin, Compliance Reviewer, Gate Controller, or Auditor account to inspect tenant gate logs and on-site muster data.</span>
+        <a class="btn btn-sm btn-primary" href="/login">Sign In</a>
+    </div>
+}
+else if (!IsAuthorized)
+{
+    <div class="alert alert-error" role="alert">
+        <span>Access denied: Host-wide reader permissions (Host Admin, Compliance Reviewer, Gate Controller, Auditor, or Platform Admin) are required to view tenant gate logs.</span>
+    </div>
+}
+else
+{
+    @if (!string.IsNullOrEmpty(_errorMessage))
+    {
+        <div class="alert alert-error" role="alert">
+            <span>@_errorMessage</span>
+            <button type="button" class="btn-icon" @onclick="() => _errorMessage = null">✕</button>
+        </div>
+    }
+
+    @if (_logsResponse is not null)
+    {
+        @if (_logsResponse.ChainIntegrityValid)
+        {
+            <div class="alert alert-success" role="status">
+                <span>
+                    <strong>SHA-256 Gate Chain Verified:</strong>
+                    @_logsResponse.TotalLogsReturned.ToString(CultureInfo.InvariantCulture) log entry/entries inspected with zero compromised events.
+                </span>
+                <a href="/status">Verify Full SHA-256 Audit Chain &rarr;</a>
+            </div>
+        }
+        else
+        {
+            <div class="alert alert-error" role="alert">
+                <span>
+                    <strong>SHA-256 Gate Chain Compromised:</strong>
+                    @_logsResponse.CompromisedGateEvents.Count.ToString(CultureInfo.InvariantCulture) compromised gate event(s) detected!
+                </span>
+                <a href="/status">Verify Full SHA-256 Audit Chain &rarr;</a>
+            </div>
+        }
+    }
+
+    <div class="panel" style="margin-bottom: 20px;">
+        <div class="panel-header">
+            <h2 class="panel-title">Audit Log Filters</h2>
+            <button type="button" class="btn btn-sm btn-primary" @onclick="RefreshAsync" disabled="@_isBusy">
+                @(_isBusy ? "Refreshing..." : "Refresh Logs & Muster")
+            </button>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; align-items: end;">
+            <div>
+                <label class="form-label" for="log-site-filter">Site ID</label>
+                <input id="log-site-filter"
+                       class="input"
+                       list="known-sites-list"
+                       placeholder="All sites (e.g., plant-north)"
+                       @bind="_siteFilter"
+                       @bind:after="RefreshAsync" />
+            </div>
+            <div>
+                <label class="form-label" for="log-dir-filter">Direction</label>
+                <select id="log-dir-filter"
+                        class="select"
+                        @bind="_directionFilter"
+                        @bind:after="RefreshAsync">
+                    <option value="">All Directions</option>
+                    <option value="Entry">Entry</option>
+                    <option value="Exit">Exit</option>
+                </select>
+            </div>
+            <div>
+                <label class="form-label" for="log-scope-filter">Subject Scope</label>
+                <select id="log-scope-filter"
+                        class="select"
+                        @bind="_scopeFilter"
+                        @bind:after="RefreshAsync">
+                    <option value="">All Scopes</option>
+                    <option value="Worker">Worker</option>
+                    <option value="Equipment">Equipment</option>
+                </select>
+            </div>
+            <div>
+                <label class="form-label" for="log-search-filter">Search Subject / Org / Gate</label>
+                <input id="log-search-filter"
+                       type="search"
+                       class="input"
+                       placeholder="Name, ID, org, or gate..."
+                       @bind="_searchQuery"
+                       @bind:event="oninput" />
+            </div>
+        </div>
+    </div>
+
+    <div class="panel" style="margin-bottom: 20px;">
+        <div class="panel-header">
+            <h2 class="panel-title">Live On-Site Muster List</h2>
+            <span class="muted" style="font-size: 12px;">
+                @if (_musterResponse is not null)
+                {
+                    <span>Updated @_musterResponse.GeneratedAtUtc.ToUniversalTime().ToString("yyyy-MM-dd HH:mm:ss 'UTC'", CultureInfo.InvariantCulture)</span>
+                }
+            </span>
+        </div>
+
+        @if (_musterResponse is not null)
+        {
+            <section class="stats-grid" aria-label="On-site muster counts">
+                <div class="stat-card">
+                    <div class="stat-label">Total On-Site</div>
+                    <div class="stat-value">@_musterResponse.TotalOnSite</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Workers On-Site</div>
+                    <div class="stat-value">@_musterResponse.WorkersOnSite</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Equipment On-Site</div>
+                    <div class="stat-value">@_musterResponse.EquipmentOnSite</div>
+                </div>
+            </section>
+
+            @if (FilteredMusterEntries.Count == 0)
+            {
+                <p class="muted" style="margin: 0;">No subjects currently inside the selected perimeter.</p>
+            }
+            else
+            {
+                <div class="audit-table-wrap">
+                    <table class="audit-table">
+                        <thead>
+                            <tr>
+                                <th>Subject</th>
+                                <th>Scope</th>
+                                <th>Contractor Org</th>
+                                <th>Site</th>
+                                <th>Entry Gate</th>
+                                <th>Checked In (UTC)</th>
+                                <th>Badge</th>
+                                <th>Flags</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var entry in FilteredMusterEntries)
+                            {
+                                <tr>
+                                    <td>
+                                        <strong>@entry.SubjectLabel</strong>
+                                        <div class="muted" style="font-size: 11px;"><code>@entry.SubjectId</code></div>
+                                    </td>
+                                    <td><span class="badge badge-archived">@entry.SubjectScope</span></td>
+                                    <td>@entry.ContractorOrgId</td>
+                                    <td><code>@entry.SiteId</code></td>
+                                    <td><code>@entry.EntryGateId</code></td>
+                                    <td>@entry.CheckedInAtUtc.ToUniversalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)</td>
+                                    <td><span class="version-badge">v@(entry.BadgeVersion)</span></td>
+                                    <td>
+                                        @if (entry.HasDiscrepancy)
+                                        {
+                                            <span class="badge badge-overdue">Discrepancy</span>
+                                            @if (entry.DiscrepancyReasons.Count > 0)
+                                            {
+                                                <div class="muted" style="font-size: 11px; margin-top: 4px;">
+                                                    @string.Join("; ", entry.DiscrepancyReasons)
+                                                </div>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <span class="badge badge-published">Verified</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        }
+    </div>
+
+    <div class="panel">
+        <div class="panel-header">
+            <h2 class="panel-title">Gate Entry / Exit Audit Log (@FilteredLogs.Count)</h2>
+            <span class="muted" style="font-size: 12px;">Immutable event-sourced gate checks</span>
+        </div>
+
+        @if (FilteredLogs.Count == 0)
+        {
+            <p class="muted" style="margin: 0;">No gate check records match the current filters.</p>
+        }
+        else
+        {
+            <div class="audit-table-wrap">
+                <table class="audit-table">
+                    <thead>
+                        <tr>
+                            <th>Checked At (UTC)</th>
+                            <th>Site / Gate</th>
+                            <th>Direction</th>
+                            <th>Subject</th>
+                            <th>Contractor Org</th>
+                            <th>Outcome</th>
+                            <th>Sync / Discrepancy</th>
+                            <th>Deficiencies</th>
+                            <th>Checked By</th>
+                            <th>Chain</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var log in FilteredLogs)
+                        {
+                            <tr>
+                                <td>@log.CheckedAtUtc.ToUniversalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)</td>
+                                <td><code>@log.SiteId</code> / <code>@log.GateId</code></td>
+                                <td><span class="badge badge-role">@log.Direction</span></td>
+                                <td>
+                                    <strong>@log.SubjectLabel</strong>
+                                    <div class="muted" style="font-size: 11px;">
+                                        @(log.SubjectScope?.ToString() ?? "Unknown") &middot; <code>@log.SubjectId</code>
+                                    </div>
+                                </td>
+                                <td>@(string.IsNullOrWhiteSpace(log.ContractorOrgId) ? "—" : log.ContractorOrgId)</td>
+                                <td>
+                                    <span class="badge @(string.Equals(log.Outcome, "GRANTED", StringComparison.Ordinal) ? "badge-published" : "badge-overdue")">
+                                        @log.Outcome
+                                    </span>
+                                </td>
+                                <td>
+                                    @if (log.IsOfflineSync)
+                                    {
+                                        <span class="badge badge-draft">Offline (@log.OfflineOutcome)</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge badge-archived">Online</span>
+                                    }
+                                    @if (log.HasDiscrepancy)
+                                    {
+                                        <div style="margin-top: 4px;">
+                                            <span class="badge badge-overdue">Discrepancy</span>
+                                            @foreach (var reason in log.DiscrepancyReasons)
+                                            {
+                                                <div style="font-size: 11px; color: var(--danger); margin-top: 2px;">@reason</div>
+                                            }
+                                        </div>
+                                    }
+                                </td>
+                                <td>
+                                    @if (log.Deficiencies.Count == 0)
+                                    {
+                                        <span class="muted">—</span>
+                                    }
+                                    else
+                                    {
+                                        @foreach (var def in log.Deficiencies)
+                                        {
+                                            <div style="font-size: 11px;">
+                                                <strong>@def.RuleCode:</strong> @def.Reason
+                                            </div>
+                                        }
+                                    }
+                                </td>
+                                <td>@log.CheckedByDisplayName</td>
+                                <td><span class="version-badge">v@(log.ChainVersion)</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+
+    <datalist id="known-sites-list">
+        @foreach (var site in _knownSites)
+        {
+            <option value="@site"></option>
+        }
+    </datalist>
+}
+
+@code {
+    private string _tenantId = GatePassSampleSeeder.DefaultTenantId;
+    private GateLogsResponse? _logsResponse;
+    private MusterListResponse? _musterResponse;
+    private IReadOnlyList<string> _knownSites = [];
+
+    private string _siteFilter = string.Empty;
+    private string _directionFilter = string.Empty;
+    private string _scopeFilter = string.Empty;
+    private string _searchQuery = string.Empty;
+
+    private bool _isBusy;
+    private bool _disposed;
+    private string? _errorMessage;
+
+    private bool IsAuthorized =>
+        ActorService.IsAuthenticated
+        && GatePassEndpoints.IsHostWideReader(ActorService.TenantActor, _tenantId);
+
+    private IReadOnlyList<GateLogEntryView> FilteredLogs =>
+        _logsResponse is null
+            ? []
+            : _logsResponse.Logs
+                .Where(MatchesSearch)
+                .ToList();
+
+    private IReadOnlyList<MusterEntryView> FilteredMusterEntries =>
+        _musterResponse is null
+            ? []
+            : _musterResponse.Entries
+                .Where(MatchesMusterSearch)
+                .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ActorService.RefreshAsync();
+        _tenantId = ResolveActiveTenant();
+        if (IsAuthorized)
+        {
+            await RefreshAsync();
+        }
+        GatePassStore.Changed += OnStoreChanged;
+    }
+
+    private string ResolveActiveTenant()
+    {
+        var actor = ActorService.TenantActor;
+        if (!string.IsNullOrWhiteSpace(actor.TenantId))
+        {
+            return actor.TenantId;
+        }
+
+        return actor.AuthorizedTenantIds.FirstOrDefault() ?? GatePassSampleSeeder.DefaultTenantId;
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (!IsAuthorized)
+        {
+            _logsResponse = null;
+            _musterResponse = null;
+            _knownSites = [];
+            return;
+        }
+
+        _errorMessage = null;
+        _isBusy = true;
+        try
+        {
+            var site = string.IsNullOrWhiteSpace(_siteFilter) ? null : _siteFilter.Trim();
+            GateDirection? dir = Enum.TryParse<GateDirection>(_directionFilter, ignoreCase: true, out var parsedDir)
+                ? parsedDir
+                : null;
+            RuleSubjectScope? scope = Enum.TryParse<RuleSubjectScope>(_scopeFilter, ignoreCase: true, out var parsedScope)
+                ? parsedScope
+                : null;
+
+            _logsResponse = await GateCheckService.GetGateLogsAsync(_tenantId, site, dir, scope, limit: 200);
+            _musterResponse = await GateCheckService.GetMusterAsync(_tenantId, site, scope);
+
+            var orgs = await GatePassStore.GetContractorOrgsAsync(_tenantId);
+            _knownSites = orgs
+                .SelectMany(o => o.AllowedSiteIds)
+                .Concat(_logsResponse.Logs.Select(l => l.SiteId))
+                .Where(s => !string.IsNullOrWhiteSpace(s))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(s => s, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+        catch (DomainError ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Failed to load gate logs: {ex.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private void OnStoreChanged()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _ = InvokeAsync(async () =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            await ActorService.RefreshAsync();
+            if (IsAuthorized)
+            {
+                await RefreshAsync();
+            }
+            else
+            {
+                _logsResponse = null;
+                _musterResponse = null;
+                _knownSites = [];
+            }
+
+            StateHasChanged();
+        });
+    }
+
+    private bool MatchesSearch(GateLogEntryView log)
+    {
+        if (string.IsNullOrWhiteSpace(_searchQuery))
+        {
+            return true;
+        }
+
+        var q = _searchQuery.Trim();
+        return log.SubjectId.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || log.SubjectLabel.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || log.ContractorOrgId.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || log.GateId.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || log.SiteId.Contains(q, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private bool MatchesMusterSearch(MusterEntryView entry)
+    {
+        if (string.IsNullOrWhiteSpace(_searchQuery))
+        {
+            return true;
+        }
+
+        var q = _searchQuery.Trim();
+        return entry.SubjectId.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || entry.SubjectLabel.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || entry.ContractorOrgId.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || entry.EntryGateId.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || entry.SiteId.Contains(q, StringComparison.OrdinalIgnoreCase);
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        GatePassStore.Changed -= OnStoreChanged;
+    }
+}

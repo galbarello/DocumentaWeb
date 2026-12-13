@@ -1,0 +1,460 @@
+@page "/host/profiles"
+@using System.Globalization
+@implements IDisposable
+@inject IGatePassReadStore GatePassStore
+@inject ISender Sender
+@inject ICurrentActorService ActorService
+
+<PageTitle>Risk Profiles — Documenta GatePass</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1>Compliance Risk Profiles</h1>
+        <p class="muted">
+            Tenant <strong>@_tenantId</strong> &middot;
+            Configure risk profiles and mandatory compliance rules for Contractor Organizations, Workers, and Equipment.
+        </p>
+    </div>
+    <div class="header-actions">
+        <a class="btn" href="/">GatePass Hub</a>
+        <a class="btn" href="/host/contractors">Contractors &amp; Waivers</a>
+    </div>
+</div>
+
+@if (!ActorService.IsAuthenticated)
+{
+    <div class="alert alert-error" role="alert">
+        <span>Sign in as a Host Admin (<code>alice</code> or <code>admin</code>) to view or manage compliance risk profiles.</span>
+        <a class="btn btn-sm btn-primary" href="/login">Sign In</a>
+    </div>
+}
+else if (!CanViewHostData)
+{
+    <div class="alert alert-error" role="alert">
+        <span>Access denied: Host-wide reader or Host Admin permissions are required to view compliance risk profiles.</span>
+    </div>
+}
+else if (!CanManageHost)
+{
+    <div class="alert alert-error" role="alert">
+        <span>Read-only view: Host Admin or Platform Admin permissions are required to modify compliance profiles.</span>
+    </div>
+}
+
+@if (!string.IsNullOrEmpty(_feedbackMessage))
+{
+    <div class="alert alert-success" role="status">
+        <span>@_feedbackMessage</span>
+        <button type="button" class="btn-icon" @onclick="() => _feedbackMessage = null">✕</button>
+    </div>
+}
+
+@if (!string.IsNullOrEmpty(_errorMessage))
+{
+    <div class="alert alert-error" role="alert">
+        <span>@_errorMessage</span>
+        <button type="button" class="btn-icon" @onclick="() => _errorMessage = null">✕</button>
+    </div>
+}
+
+@if (CanViewHostData)
+{
+    @if (CanManageHost)
+    {
+        <div class="panel" style="margin-bottom: 20px;">
+            <div class="panel-header">
+                <h2 class="panel-title">Create Risk Profile</h2>
+                <span class="muted" style="font-size: 12px;">Tenant: @_tenantId</span>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: end;">
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label class="form-label" for="new-profile-code">Profile Code</label>
+                    <input id="new-profile-code" class="input" @bind="_newCode" placeholder="e.g., confined-space" />
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label class="form-label" for="new-profile-name">Profile Name</label>
+                    <input id="new-profile-name" class="input" @bind="_newName" placeholder="e.g., Confined Space Entry" />
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label class="form-label" for="new-profile-desc">Description</label>
+                    <input id="new-profile-desc" class="input" @bind="_newDescription" placeholder="Mandatory training & atmospheric permit" />
+                </div>
+                <div>
+                    <button type="button" class="btn btn-primary" @onclick="CreateProfileAsync" disabled="@_isBusy">
+                        @(_isBusy ? "Saving..." : "+ Create Profile")
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
+
+    @if (_profiles.Count == 0)
+    {
+        <div class="empty-state">
+            <h2>No risk profiles configured</h2>
+            <p class="muted">Create a risk profile above or load demo data from the <a href="/">GatePass Hub</a>.</p>
+        </div>
+    }
+    else
+    {
+        <div style="display: grid; gap: 18px;">
+            @foreach (var profile in _profiles)
+            {
+                var draft = GetOrCreateRuleDraft(profile.Id);
+                <div class="panel">
+                    <div class="panel-header">
+                        <div>
+                            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                                <span class="badge badge-role">@profile.Code</span>
+                                <h2 class="panel-title">@profile.Name</h2>
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(profile.Description))
+                            {
+                                <p class="muted" style="margin: 4px 0 0; font-size: 13px;">@profile.Description</p>
+                            }
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <span class="version-badge">v@(profile.Version)</span>
+                            <span class="muted" style="font-size: 12px;">
+                                @profile.Rules.Count.ToString(CultureInfo.InvariantCulture) rules &middot;
+                                @profile.UpdatedAtUtc.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture)
+                            </span>
+                        </div>
+                    </div>
+
+                    @if (profile.Rules.Count == 0)
+                    {
+                        <p class="muted" style="margin: 0 0 14px;">No rules attached to this profile yet.</p>
+                    }
+                    else
+                    {
+                        <div class="audit-table-wrap" style="margin-bottom: 16px;">
+                            <table class="audit-table">
+                                <thead>
+                                    <tr>
+                                        <th>Rule Code</th>
+                                        <th>Display Name</th>
+                                        <th>Applies To</th>
+                                        <th>Expiry</th>
+                                        <th>Warning Window</th>
+                                        <th>Mandatory</th>
+                                        @if (CanManageHost)
+                                        {
+                                            <th>Action</th>
+                                        }
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var rule in profile.Rules)
+                                    {
+                                        <tr>
+                                            <td><code>@rule.RuleCode</code></td>
+                                            <td>@rule.DisplayName</td>
+                                            <td><span class="badge badge-archived">@rule.AppliesTo</span></td>
+                                            <td>@(rule.RequiresExpiryDate ? "Required" : "No expiry")</td>
+                                            <td>@rule.WarningDaysBeforeExpiry.ToString(CultureInfo.InvariantCulture)d</td>
+                                            <td>@(rule.Mandatory ? "Mandatory" : "Optional")</td>
+                                            @if (CanManageHost)
+                                            {
+                                                <td>
+                                                    <button type="button"
+                                                            class="btn btn-sm btn-danger"
+                                                            @onclick="() => RemoveRuleAsync(profile, rule)"
+                                                            disabled="@_isBusy">
+                                                        Remove Rule
+                                                    </button>
+                                                </td>
+                                            }
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+
+                    @if (CanManageHost)
+                    {
+                        <div style="border-top: 1px solid var(--border); padding-top: 14px;">
+                            <h3 style="margin: 0 0 10px; font-size: 13px; font-weight: 600;">Add Rule to @profile.Code</h3>
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; align-items: end;">
+                                <div>
+                                    <label class="form-label" for="rule-code-@profile.Id">Rule Code</label>
+                                    <input id="rule-code-@profile.Id" class="input" @bind="draft.RuleCode" placeholder="e.g., GAS-TEST-CERT" />
+                                </div>
+                                <div>
+                                    <label class="form-label" for="rule-name-@profile.Id">Display Name</label>
+                                    <input id="rule-name-@profile.Id" class="input" @bind="draft.DisplayName" placeholder="e.g., Gas Detector Calibration" />
+                                </div>
+                                <div>
+                                    <label class="form-label" for="rule-scope-@profile.Id">Applies To</label>
+                                    <select id="rule-scope-@profile.Id" class="select" @bind="draft.AppliesTo">
+                                        <option value="@RuleSubjectScope.ContractorOrg">ContractorOrg</option>
+                                        <option value="@RuleSubjectScope.Worker">Worker</option>
+                                        <option value="@RuleSubjectScope.Equipment">Equipment</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="form-label" for="rule-warn-@profile.Id">Warning Days</label>
+                                    <input id="rule-warn-@profile.Id" type="number" class="input" @bind="draft.WarningDaysBeforeExpiry" />
+                                </div>
+                                <div style="display: flex; gap: 12px; align-items: center; padding-bottom: 8px; flex-wrap: wrap;">
+                                    <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px;">
+                                        <input type="checkbox" @bind="draft.RequiresExpiryDate" />
+                                        Requires Expiry
+                                    </label>
+                                    <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px;">
+                                        <input type="checkbox" @bind="draft.Mandatory" />
+                                        Mandatory
+                                    </label>
+                                </div>
+                                <div>
+                                    <button type="button"
+                                            class="btn btn-primary"
+                                            @onclick="() => AddRuleAsync(profile)"
+                                            disabled="@_isBusy">
+                                        + Add Rule
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+}
+
+@code {
+    private sealed class RuleDraft
+    {
+        public string RuleCode { get; set; } = string.Empty;
+        public string DisplayName { get; set; } = string.Empty;
+        public RuleSubjectScope AppliesTo { get; set; } = RuleSubjectScope.Worker;
+        public bool RequiresExpiryDate { get; set; } = true;
+        public int WarningDaysBeforeExpiry { get; set; } = 30;
+        public bool Mandatory { get; set; } = true;
+    }
+
+    private string _tenantId = GatePassSampleSeeder.DefaultTenantId;
+    private IReadOnlyList<ComplianceProfileView> _profiles = [];
+    private readonly Dictionary<Guid, RuleDraft> _ruleDrafts = [];
+
+    private string _newCode = string.Empty;
+    private string _newName = string.Empty;
+    private string _newDescription = string.Empty;
+
+    private bool _isBusy;
+    private bool _disposed;
+    private string? _feedbackMessage;
+    private string? _errorMessage;
+
+    private bool CanViewHostData =>
+        ActorService.IsAuthenticated
+        && GatePassEndpoints.IsHostWideReader(ActorService.TenantActor, _tenantId);
+
+    private bool CanManageHost =>
+        ActorService.IsAuthenticated
+        && ActorService.TenantActor.CanManageHostTenant(_tenantId);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ActorService.RefreshAsync();
+        _tenantId = ResolveActiveTenant();
+        await RefreshAsync();
+        GatePassStore.Changed += OnStoreChanged;
+    }
+
+    private string ResolveActiveTenant()
+    {
+        var actor = ActorService.TenantActor;
+        if (!string.IsNullOrWhiteSpace(actor.TenantId))
+        {
+            return actor.TenantId;
+        }
+
+        return actor.AuthorizedTenantIds.FirstOrDefault() ?? GatePassSampleSeeder.DefaultTenantId;
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (!CanViewHostData)
+        {
+            _profiles = [];
+            _ruleDrafts.Clear();
+            return;
+        }
+
+        _profiles = await GatePassStore.GetProfilesAsync(_tenantId);
+        foreach (var profile in _profiles)
+        {
+            _ = GetOrCreateRuleDraft(profile.Id);
+        }
+    }
+
+    private RuleDraft GetOrCreateRuleDraft(Guid profileId)
+    {
+        if (!_ruleDrafts.TryGetValue(profileId, out var draft))
+        {
+            draft = new RuleDraft();
+            _ruleDrafts[profileId] = draft;
+        }
+
+        return draft;
+    }
+
+    private void OnStoreChanged()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _ = InvokeAsync(async () =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            await ActorService.RefreshAsync();
+            await RefreshAsync();
+            StateHasChanged();
+        });
+    }
+
+    private async Task CreateProfileAsync()
+    {
+        _errorMessage = null;
+        _feedbackMessage = null;
+        _isBusy = true;
+        try
+        {
+            await ActorService.RefreshAsync();
+            var code = _newCode.Trim();
+            var name = _newName.Trim();
+            await Sender.SendAsync(new CreateComplianceProfileCommand(
+                Guid.NewGuid(),
+                _tenantId,
+                code,
+                name,
+                _newDescription,
+                ActorService.TenantActor));
+
+            _newCode = string.Empty;
+            _newName = string.Empty;
+            _newDescription = string.Empty;
+            await RefreshAsync();
+            _feedbackMessage = $"Created compliance profile '{code}' ({name}).";
+        }
+        catch (DomainError ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        catch (ConcurrencyException ex)
+        {
+            _errorMessage = ex.Message;
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Failed to create profile: {ex.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task AddRuleAsync(ComplianceProfileView profile)
+    {
+        _errorMessage = null;
+        _feedbackMessage = null;
+        _isBusy = true;
+        try
+        {
+            await ActorService.RefreshAsync();
+            var draft = GetOrCreateRuleDraft(profile.Id);
+            var ruleCode = draft.RuleCode.Trim();
+            await Sender.SendAsync(new AddComplianceRuleCommand(
+                profile.Id,
+                _tenantId,
+                profile.Version,
+                ruleCode,
+                draft.DisplayName,
+                draft.AppliesTo,
+                draft.RequiresExpiryDate,
+                draft.WarningDaysBeforeExpiry,
+                draft.Mandatory,
+                ActorService.TenantActor));
+
+            _ruleDrafts[profile.Id] = new RuleDraft();
+            await RefreshAsync();
+            _feedbackMessage = $"Added rule '{ruleCode.ToUpperInvariant()}' to profile '{profile.Code}'.";
+        }
+        catch (DomainError ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        catch (ConcurrencyException ex)
+        {
+            _errorMessage = ex.Message;
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Failed to add rule: {ex.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task RemoveRuleAsync(ComplianceProfileView profile, ComplianceRuleDefinition rule)
+    {
+        _errorMessage = null;
+        _feedbackMessage = null;
+        _isBusy = true;
+        try
+        {
+            await ActorService.RefreshAsync();
+            await Sender.SendAsync(new RemoveComplianceRuleCommand(
+                profile.Id,
+                _tenantId,
+                profile.Version,
+                rule.RuleCode,
+                ActorService.TenantActor));
+
+            await RefreshAsync();
+            _feedbackMessage = $"Removed rule '{rule.RuleCode}' from profile '{profile.Code}'.";
+        }
+        catch (DomainError ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        catch (ConcurrencyException ex)
+        {
+            _errorMessage = ex.Message;
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Failed to remove rule: {ex.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        GatePassStore.Changed -= OnStoreChanged;
+    }
+}

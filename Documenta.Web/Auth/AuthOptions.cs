@@ -70,7 +70,7 @@ public sealed class AuthOptions
             DisplayName = "Diego Morales (Gate)",
             Role = DocumentRole.Viewer,
             TenantId = "acme-plant",
-            AssignedSiteId = "site-north",
+            AssignedSiteId = "plant-north",
             GatePassRoles = [GatePassRole.GateController]
         },
         new LocalUserAccount

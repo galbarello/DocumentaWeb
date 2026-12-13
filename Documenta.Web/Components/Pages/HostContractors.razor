@@ -1,0 +1,1392 @@
+@page "/host/contractors"
+@using System.Globalization
+@implements IDisposable
+@inject IGatePassReadStore GatePassStore
+@inject ClearanceEvaluator ClearanceEvaluator
+@inject ISender Sender
+@inject ICurrentActorService ActorService
+
+<PageTitle>Contractors &amp; Waivers — Documenta GatePass</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1>Contractors, Workforce &amp; Emergency Waivers</h1>
+        <p class="muted">
+            Tenant <strong>@_tenantId</strong> &middot;
+            Onboard contractor companies and solo independents, inspect live clearance posture, suspend/reinstate access, and issue time-boxed (&le;72h) waivers.
+        </p>
+    </div>
+    <div class="header-actions">
+        <a class="btn" href="/">GatePass Hub</a>
+        <a class="btn" href="/host/profiles">Risk Profiles</a>
+    </div>
+</div>
+
+@if (!ActorService.IsAuthenticated)
+{
+    <div class="alert alert-error" role="alert">
+        <span>Sign in as a Host Admin (<code>alice</code> or <code>admin</code>) to view contractors, onboard companies, or grant emergency waivers.</span>
+        <a class="btn btn-sm btn-primary" href="/login">Sign In</a>
+    </div>
+}
+else if (!CanViewHostData)
+{
+    <div class="alert alert-error" role="alert">
+        <span>Access denied: Host-wide reader permissions are required to view contractor organizations, workforce rosters, and waivers.</span>
+    </div>
+}
+else if (!CanManageHost && !CanReviewCompliance)
+{
+    <div class="alert alert-error" role="alert">
+        <span>Read-only view: Host Admin permissions are required for onboarding and waivers; Host Compliance Reviewer or Host Admin is required for status changes.</span>
+    </div>
+}
+
+@if (!string.IsNullOrEmpty(_feedbackMessage))
+{
+    <div class="alert alert-success" role="status">
+        <span>@_feedbackMessage</span>
+        <button type="button" class="btn-icon" @onclick="() => _feedbackMessage = null">✕</button>
+    </div>
+}
+
+@if (!string.IsNullOrEmpty(_errorMessage))
+{
+    <div class="alert alert-error" role="alert">
+        <span>@_errorMessage</span>
+        <button type="button" class="btn-icon" @onclick="() => _errorMessage = null">✕</button>
+    </div>
+}
+
+@if (CanViewHostData)
+{
+    @if (CanManageHost)
+{
+    <div class="panel" style="margin-bottom: 20px;">
+        <div class="panel-header" style="flex-wrap: wrap;">
+            <h2 class="panel-title">Onboarding &amp; Registration</h2>
+            <div class="filter-pills" role="tablist" aria-label="Onboarding forms">
+                <button type="button"
+                        role="tab"
+                        aria-selected="@(_activeTab == OnboardingTab.Company)"
+                        class="pill @(_activeTab == OnboardingTab.Company ? "active" : "")"
+                        @onclick="() => _activeTab = OnboardingTab.Company">
+                    Contractor Company
+                </button>
+                <button type="button"
+                        role="tab"
+                        aria-selected="@(_activeTab == OnboardingTab.Solo)"
+                        class="pill @(_activeTab == OnboardingTab.Solo ? "active" : "")"
+                        @onclick="() => _activeTab = OnboardingTab.Solo">
+                    Solo / Independent Contractor
+                </button>
+                <button type="button"
+                        role="tab"
+                        aria-selected="@(_activeTab == OnboardingTab.Worker)"
+                        class="pill @(_activeTab == OnboardingTab.Worker ? "active" : "")"
+                        @onclick="() => _activeTab = OnboardingTab.Worker">
+                    Add Worker
+                </button>
+                <button type="button"
+                        role="tab"
+                        aria-selected="@(_activeTab == OnboardingTab.Equipment)"
+                        class="pill @(_activeTab == OnboardingTab.Equipment ? "active" : "")"
+                        @onclick="() => _activeTab = OnboardingTab.Equipment">
+                    Add Equipment
+                </button>
+            </div>
+        </div>
+
+        @if (_activeTab == OnboardingTab.Company)
+        {
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px;">
+                <div>
+                    <label class="form-label" for="org-slug">Organization Slug ID</label>
+                    <input id="org-slug" class="input" @bind="_orgSlug" placeholder="e.g., titan-rigging" />
+                </div>
+                <div>
+                    <label class="form-label" for="org-name">Company Legal Name</label>
+                    <input id="org-name" class="input" @bind="_orgName" placeholder="e.g., Titan Rigging Corp" />
+                </div>
+                <div>
+                    <label class="form-label" for="org-tax">Tax ID</label>
+                    <input id="org-tax" class="input" @bind="_orgTaxId" placeholder="e.g., TAX-30-99887766-2" />
+                </div>
+                <div>
+                    <label class="form-label" for="org-sites">Allowed Site IDs (comma-separated)</label>
+                    <input id="org-sites" class="input" @bind="_orgSites" placeholder="plant-north, plant-south" />
+                </div>
+                <div>
+                    <label class="form-label" for="org-start">Contract Start (UTC)</label>
+                    <input id="org-start" type="date" class="input" @bind="_orgStartDate" />
+                </div>
+                <div>
+                    <label class="form-label" for="org-end">Contract End (UTC)</label>
+                    <input id="org-end" type="date" class="input" @bind="_orgEndDate" />
+                </div>
+            </div>
+            <div style="margin-top: 14px;">
+                <button type="button" class="btn btn-primary" @onclick="RegisterCompanyAsync" disabled="@_isBusy">
+                    Register Contractor Company
+                </button>
+            </div>
+        }
+        else if (_activeTab == OnboardingTab.Solo)
+        {
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px;">
+                <div>
+                    <label class="form-label" for="solo-slug">Solo Slug ID</label>
+                    <input id="solo-slug" class="input" @bind="_soloSlug" placeholder="e.g., solo-vega" />
+                </div>
+                <div>
+                    <label class="form-label" for="solo-name">Full Name</label>
+                    <input id="solo-name" class="input" @bind="_soloFullName" placeholder="e.g., Laura Vega (Independent)" />
+                </div>
+                <div>
+                    <label class="form-label" for="solo-tax">Tax ID</label>
+                    <input id="solo-tax" class="input" @bind="_soloTaxId" placeholder="e.g., TAX-27-44556677-8" />
+                </div>
+                <div>
+                    <label class="form-label" for="solo-doc">Document Number</label>
+                    <input id="solo-doc" class="input" @bind="_soloDocNumber" placeholder="e.g., ID-44556677" />
+                </div>
+                <div>
+                    <label class="form-label" for="solo-sites">Allowed Site IDs (comma-separated)</label>
+                    <input id="solo-sites" class="input" @bind="_soloSites" placeholder="plant-north" />
+                </div>
+                <div>
+                    <label class="form-label" for="solo-start">Contract Start (UTC)</label>
+                    <input id="solo-start" type="date" class="input" @bind="_soloStartDate" />
+                </div>
+                <div>
+                    <label class="form-label" for="solo-end">Contract End (UTC)</label>
+                    <input id="solo-end" type="date" class="input" @bind="_soloEndDate" />
+                </div>
+            </div>
+
+            @if (_profiles.Count > 0)
+            {
+                <div style="margin-top: 12px;">
+                    <span class="form-label">Assigned Compliance Profiles</span>
+                    <div class="tag-list">
+                        @foreach (var profile in _profiles)
+                        {
+                            var isChecked = _soloSelectedProfiles.Contains(profile.Code);
+                            <label class="pill @(isChecked ? "active" : "")" style="display: inline-flex; align-items: center; gap: 6px;">
+                                <input type="checkbox"
+                                       checked="@isChecked"
+                                       @onchange="e => ToggleProfileSelection(_soloSelectedProfiles, profile.Code, e.Value is bool b && b)" />
+                                <span>@profile.Code (@profile.Name)</span>
+                            </label>
+                        }
+                    </div>
+                </div>
+            }
+
+            <div style="margin-top: 14px;">
+                <button type="button" class="btn btn-primary" @onclick="RegisterSoloAsync" disabled="@_isBusy">
+                    Register Solo Contractor
+                </button>
+            </div>
+        }
+        else if (_activeTab == OnboardingTab.Worker)
+        {
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px;">
+                <div>
+                    <label class="form-label" for="worker-org">Contractor Organization</label>
+                    <select id="worker-org" class="select" @bind="_workerOrgId">
+                        <option value="">Select contractor org...</option>
+                        @foreach (var org in _orgs)
+                        {
+                            <option value="@org.ContractorOrgId">@org.Name (@org.ContractorOrgId)</option>
+                        }
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label" for="worker-name">Full Name</label>
+                    <input id="worker-name" class="input" @bind="_workerFullName" placeholder="e.g., Roberto Silva" />
+                </div>
+                <div>
+                    <label class="form-label" for="worker-doc">Document Number</label>
+                    <input id="worker-doc" class="input" @bind="_workerDocNumber" placeholder="e.g., ID-90112233" />
+                </div>
+            </div>
+
+            @if (_profiles.Count > 0)
+            {
+                <div style="margin-top: 12px;">
+                    <span class="form-label">Assigned Compliance Profiles</span>
+                    <div class="tag-list">
+                        @foreach (var profile in _profiles)
+                        {
+                            var isChecked = _workerSelectedProfiles.Contains(profile.Code);
+                            <label class="pill @(isChecked ? "active" : "")" style="display: inline-flex; align-items: center; gap: 6px;">
+                                <input type="checkbox"
+                                       checked="@isChecked"
+                                       @onchange="e => ToggleProfileSelection(_workerSelectedProfiles, profile.Code, e.Value is bool b && b)" />
+                                <span>@profile.Code (@profile.Name)</span>
+                            </label>
+                        }
+                    </div>
+                </div>
+            }
+
+            <div style="margin-top: 14px;">
+                <button type="button" class="btn btn-primary" @onclick="RegisterWorkerAsync" disabled="@_isBusy">
+                    Register Worker
+                </button>
+            </div>
+        }
+        else if (_activeTab == OnboardingTab.Equipment)
+        {
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px;">
+                <div>
+                    <label class="form-label" for="eq-org">Contractor Organization</label>
+                    <select id="eq-org" class="select" @bind="_eqOrgId">
+                        <option value="">Select contractor org...</option>
+                        @foreach (var org in _orgs)
+                        {
+                            <option value="@org.ContractorOrgId">@org.Name (@org.ContractorOrgId)</option>
+                        }
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label" for="eq-category">Asset Category</label>
+                    <input id="eq-category" class="input" @bind="_eqCategory" placeholder="e.g., Automated Ladder" />
+                </div>
+                <div>
+                    <label class="form-label" for="eq-serial">Serial Number</label>
+                    <input id="eq-serial" class="input" @bind="_eqSerialNumber" placeholder="e.g., SN-LAD-9001" />
+                </div>
+                <div>
+                    <label class="form-label" for="eq-label">Display Label</label>
+                    <input id="eq-label" class="input" @bind="_eqLabel" placeholder="e.g., Automated Ladder #L-90" />
+                </div>
+            </div>
+
+            @if (_profiles.Count > 0)
+            {
+                <div style="margin-top: 12px;">
+                    <span class="form-label">Assigned Compliance Profiles</span>
+                    <div class="tag-list">
+                        @foreach (var profile in _profiles)
+                        {
+                            var isChecked = _eqSelectedProfiles.Contains(profile.Code);
+                            <label class="pill @(isChecked ? "active" : "")" style="display: inline-flex; align-items: center; gap: 6px;">
+                                <input type="checkbox"
+                                       checked="@isChecked"
+                                       @onchange="e => ToggleProfileSelection(_eqSelectedProfiles, profile.Code, e.Value is bool b && b)" />
+                                <span>@profile.Code (@profile.Name)</span>
+                            </label>
+                        }
+                    </div>
+                </div>
+            }
+
+            <div style="margin-top: 14px;">
+                <button type="button" class="btn btn-primary" @onclick="RegisterEquipmentAsync" disabled="@_isBusy">
+                    Register Equipment
+                </button>
+            </div>
+        }
+    </div>
+}
+
+<div class="panel" style="margin-bottom: 20px;">
+    <div class="panel-header">
+        <h2 class="panel-title">Contractor Organizations (@_orgs.Count)</h2>
+        <span class="muted" style="font-size: 12px;">Companies &amp; Independent / Solo Contractors</span>
+    </div>
+
+    @if (_orgs.Count == 0)
+    {
+        <p class="muted" style="margin: 0;">No contractor organizations registered in @_tenantId.</p>
+    }
+    else
+    {
+        <div class="doc-grid">
+            @foreach (var org in _orgs)
+            {
+                var reason = GetOrCreateStatusReason(_orgStatusReasons, org.Id, "Compliance status update");
+                <div class="doc-card" style="cursor: default;">
+                    <div class="doc-card-head">
+                        <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                            <span class="badge @GetSubjectStatusBadge(org.Status)">@org.Status</span>
+                            @if (org.IsIndependent)
+                            {
+                                <span class="badge badge-inreview">Solo</span>
+                            }
+                        </div>
+                        <span class="version-badge">v@(org.Version)</span>
+                    </div>
+
+                    <h3 class="doc-card-title" style="margin-bottom: 2px;">@org.Name</h3>
+                    <div class="muted" style="font-size: 12px;">
+                        Slug: <code>@org.ContractorOrgId</code>
+                        @if (!string.IsNullOrWhiteSpace(org.TaxId))
+                        {
+                            <span> &middot; @org.TaxId</span>
+                        }
+                    </div>
+
+                    <div style="font-size: 12px;" class="muted">
+                        Sites: @(org.AllowedSiteIds.Count > 0 ? string.Join(", ", org.AllowedSiteIds) : "All sites")
+                        @if (org.ContractStartUtc is not null || org.ContractEndUtc is not null)
+                        {
+                            <div>
+                                Window:
+                                @(org.ContractStartUtc?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "—")
+                                to
+                                @(org.ContractEndUtc?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "—")
+                            </div>
+                        }
+                    </div>
+
+                    @if (CanManageHost)
+                    {
+                        <div style="margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border); display: grid; gap: 8px;">
+                            <input class="input"
+                                   aria-label="Status reason for @org.ContractorOrgId"
+                                   placeholder="Reason for status change..."
+                                   value="@reason"
+                                   @onchange="e => _orgStatusReasons[org.Id] = e.Value?.ToString() ?? string.Empty" />
+                            <div class="header-actions">
+                                @if (org.Status == SubjectStatus.Active)
+                                {
+                                    <button type="button"
+                                            class="btn btn-sm btn-danger"
+                                            @onclick="() => ChangeOrgStatusAsync(org, SubjectStatus.Suspended)"
+                                            disabled="@_isBusy">
+                                        Suspend Org
+                                    </button>
+                                }
+                                else
+                                {
+                                    <button type="button"
+                                            class="btn btn-sm btn-primary"
+                                            @onclick="() => ChangeOrgStatusAsync(org, SubjectStatus.Active)"
+                                            disabled="@_isBusy">
+                                        Reinstate Org
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+</div>
+
+<div class="panel" style="margin-bottom: 20px;">
+    <div class="panel-header">
+        <h2 class="panel-title">Workers &amp; Solo Personnel (@_workers.Count)</h2>
+        <span class="muted" style="font-size: 12px;">Live Clearance Posture, Status Controls &amp; Emergency Waivers (&le;72h)</span>
+    </div>
+
+    @if (_workers.Count == 0)
+    {
+        <p class="muted" style="margin: 0;">No workers registered in @_tenantId.</p>
+    }
+    else
+    {
+        <div class="doc-grid">
+            @foreach (var item in _workers)
+            {
+                var w = item.Worker;
+                var decision = item.Decision;
+                var statusReason = GetOrCreateStatusReason(_workerStatusReasons, w.Id, "Gate access status update");
+                var waiverDraft = GetOrCreateWaiverDraft(_workerWaivers, w.Id, w.AssignedProfileCodes);
+                var nowUtc = DateTimeOffset.UtcNow;
+                var activeWaivers = w.Waivers.Where(wv => wv.ExpiresAtUtc > nowUtc).ToList();
+
+                <div class="doc-card" style="cursor: default;">
+                    <div class="doc-card-head">
+                        <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                            <span class="badge @GetClearanceBadgeClass(decision.Status)">@FormatClearance(decision.Status)</span>
+                            <span class="badge @GetSubjectStatusBadge(w.Status)">@w.Status</span>
+                            @if (decision.UsedTemporaryWaiver)
+                            {
+                                <span class="badge badge-draft">Waiver Active</span>
+                            }
+                        </div>
+                        <span class="version-badge">badge v@(w.BadgeVersion)</span>
+                    </div>
+
+                    <h3 class="doc-card-title" style="margin-bottom: 2px;">@w.FullName</h3>
+                    <div class="muted" style="font-size: 12px;">
+                        Org: <strong>@w.ContractorOrgId</strong> &middot; Doc: @w.DocumentNumber
+                    </div>
+
+                    @if (w.AssignedProfileCodes.Count > 0)
+                    {
+                        <div class="tag-list">
+                            @foreach (var profileCode in w.AssignedProfileCodes)
+                            {
+                                <span class="tag">@profileCode</span>
+                            }
+                        </div>
+                    }
+
+                    @if (decision.Deficiencies.Count > 0)
+                    {
+                        <div class="alert alert-error" style="padding: 8px 10px; margin: 0; font-size: 12px;">
+                            <div>
+                                @foreach (var def in decision.Deficiencies)
+                                {
+                                    <div><strong>@def.RuleCode:</strong> @def.Reason</div>
+                                }
+                            </div>
+                        </div>
+                    }
+                    else if (decision.Warnings.Count > 0)
+                    {
+                        <div style="padding: 8px 10px; font-size: 12px; border-radius: var(--radius-sm); background: var(--draft-bg); color: var(--draft-text);">
+                            @foreach (var warn in decision.Warnings)
+                            {
+                                <div><strong>@warn.RuleCode:</strong> @warn.Message</div>
+                            }
+                        </div>
+                    }
+
+                    @if (activeWaivers.Count > 0)
+                    {
+                        <div style="font-size: 12px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--bg-subtle); border: 1px solid var(--border);">
+                            <strong>Active Waivers:</strong>
+                            @foreach (var wv in activeWaivers)
+                            {
+                                <div>
+                                    <code>@wv.RuleCode</code> until @wv.ExpiresAtUtc.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture)
+                                    &mdash; @wv.Justification
+                                </div>
+                            }
+                        </div>
+                    }
+
+                    @if (CanReviewCompliance || CanManageHost)
+                    {
+                        <div style="margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border); display: grid; gap: 8px;">
+                            <input class="input"
+                                   aria-label="Status reason for @w.FullName"
+                                   placeholder="Status change reason..."
+                                   value="@statusReason"
+                                   @onchange="e => _workerStatusReasons[w.Id] = e.Value?.ToString() ?? string.Empty" />
+
+                            <div class="header-actions">
+                                @if (CanReviewCompliance)
+                                {
+                                    @if (w.Status == SubjectStatus.Active)
+                                    {
+                                        <button type="button"
+                                                class="btn btn-sm btn-danger"
+                                                @onclick="() => ChangeWorkerStatusAsync(w, SubjectStatus.Suspended)"
+                                                disabled="@_isBusy">
+                                            Suspend
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <button type="button"
+                                                class="btn btn-sm btn-primary"
+                                                @onclick="() => ChangeWorkerStatusAsync(w, SubjectStatus.Active)"
+                                                disabled="@_isBusy">
+                                            Reinstate
+                                        </button>
+                                    }
+                                }
+
+                                @if (CanManageHost)
+                                {
+                                    <button type="button"
+                                            class="btn btn-sm"
+                                            @onclick="() => ToggleWaiverPanel(w.Id)">
+                                        @(_expandedWaiverIds.Contains(w.Id) ? "Close Waiver" : "Grant Emergency Waiver")
+                                    </button>
+                                }
+                            </div>
+
+                            @if (CanManageHost && _expandedWaiverIds.Contains(w.Id))
+                            {
+                                <div style="padding: 10px; border-radius: var(--radius-sm); background: var(--bg-subtle); border: 1px solid var(--border); display: grid; gap: 8px;">
+                                    <div style="font-size: 12px; font-weight: 600;">Emergency Waiver (&le; 72h) for @w.FullName</div>
+                                    <div>
+                                        <label class="form-label" for="worker-waiver-rule-@w.Id">Rule Code</label>
+                                        <input id="worker-waiver-rule-@w.Id"
+                                               class="input"
+                                               list="all-rule-codes"
+                                               @bind="waiverDraft.RuleCode"
+                                               placeholder="e.g., WORK-AT-HEIGHT-INS" />
+                                    </div>
+                                    <div>
+                                        <label class="form-label" for="worker-waiver-hours-@w.Id">Duration (Hours, max 72)</label>
+                                        <input id="worker-waiver-hours-@w.Id"
+                                               type="number"
+                                               class="input"
+                                               @bind="waiverDraft.DurationHours" />
+                                    </div>
+                                    <div>
+                                        <label class="form-label" for="worker-waiver-just-@w.Id">Justification</label>
+                                        <input id="worker-waiver-just-@w.Id"
+                                               class="input"
+                                               @bind="waiverDraft.Justification"
+                                               placeholder="Written emergency justification..." />
+                                    </div>
+                                    <div>
+                                        <button type="button"
+                                                class="btn btn-sm btn-primary"
+                                                @onclick="() => GrantWorkerWaiverAsync(w)"
+                                                disabled="@_isBusy">
+                                            Submit Worker Waiver
+                                        </button>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+</div>
+
+<div class="panel">
+    <div class="panel-header">
+        <h2 class="panel-title">Equipment Assets (@_equipment.Count)</h2>
+        <span class="muted" style="font-size: 12px;">Live Clearance Posture, Maintenance Hold &amp; Emergency Waivers (&le;72h)</span>
+    </div>
+
+    @if (_equipment.Count == 0)
+    {
+        <p class="muted" style="margin: 0;">No equipment assets registered in @_tenantId.</p>
+    }
+    else
+    {
+        <div class="doc-grid">
+            @foreach (var item in _equipment)
+            {
+                var eq = item.Equipment;
+                var decision = item.Decision;
+                var statusReason = GetOrCreateStatusReason(_eqStatusReasons, eq.Id, "Equipment compliance update");
+                var waiverDraft = GetOrCreateWaiverDraft(_eqWaivers, eq.Id, eq.AssignedProfileCodes);
+                var nowUtc = DateTimeOffset.UtcNow;
+                var activeWaivers = eq.Waivers.Where(wv => wv.ExpiresAtUtc > nowUtc).ToList();
+
+                <div class="doc-card" style="cursor: default;">
+                    <div class="doc-card-head">
+                        <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                            <span class="badge @GetClearanceBadgeClass(decision.Status)">@FormatClearance(decision.Status)</span>
+                            <span class="badge @GetEquipmentStatusBadge(eq.Status)">@eq.Status</span>
+                            @if (decision.UsedTemporaryWaiver)
+                            {
+                                <span class="badge badge-draft">Waiver Active</span>
+                            }
+                        </div>
+                        <span class="version-badge">badge v@(eq.BadgeVersion)</span>
+                    </div>
+
+                    <h3 class="doc-card-title" style="margin-bottom: 2px;">@eq.Label</h3>
+                    <div class="muted" style="font-size: 12px;">
+                        Org: <strong>@eq.ContractorOrgId</strong> &middot; @eq.AssetCategory &middot; SN: <code>@eq.SerialNumber</code>
+                    </div>
+
+                    @if (eq.AssignedProfileCodes.Count > 0)
+                    {
+                        <div class="tag-list">
+                            @foreach (var profileCode in eq.AssignedProfileCodes)
+                            {
+                                <span class="tag">@profileCode</span>
+                            }
+                        </div>
+                    }
+
+                    @if (decision.Deficiencies.Count > 0)
+                    {
+                        <div class="alert alert-error" style="padding: 8px 10px; margin: 0; font-size: 12px;">
+                            <div>
+                                @foreach (var def in decision.Deficiencies)
+                                {
+                                    <div><strong>@def.RuleCode:</strong> @def.Reason</div>
+                                }
+                            </div>
+                        </div>
+                    }
+                    else if (decision.Warnings.Count > 0)
+                    {
+                        <div style="padding: 8px 10px; font-size: 12px; border-radius: var(--radius-sm); background: var(--draft-bg); color: var(--draft-text);">
+                            @foreach (var warn in decision.Warnings)
+                            {
+                                <div><strong>@warn.RuleCode:</strong> @warn.Message</div>
+                            }
+                        </div>
+                    }
+
+                    @if (activeWaivers.Count > 0)
+                    {
+                        <div style="font-size: 12px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--bg-subtle); border: 1px solid var(--border);">
+                            <strong>Active Waivers:</strong>
+                            @foreach (var wv in activeWaivers)
+                            {
+                                <div>
+                                    <code>@wv.RuleCode</code> until @wv.ExpiresAtUtc.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture)
+                                    &mdash; @wv.Justification
+                                </div>
+                            }
+                        </div>
+                    }
+
+                    @if (CanReviewCompliance || CanManageHost)
+                    {
+                        <div style="margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border); display: grid; gap: 8px;">
+                            <input class="input"
+                                   aria-label="Status reason for @eq.Label"
+                                   placeholder="Status change reason..."
+                                   value="@statusReason"
+                                   @onchange="e => _eqStatusReasons[eq.Id] = e.Value?.ToString() ?? string.Empty" />
+
+                            <div class="header-actions">
+                                @if (CanReviewCompliance)
+                                {
+                                    @if (eq.Status == EquipmentStatus.Operational)
+                                    {
+                                        <button type="button"
+                                                class="btn btn-sm btn-danger"
+                                                @onclick="() => ChangeEquipmentStatusAsync(eq, EquipmentStatus.MaintenanceHold)"
+                                                disabled="@_isBusy">
+                                            Suspend (Hold)
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <button type="button"
+                                                class="btn btn-sm btn-primary"
+                                                @onclick="() => ChangeEquipmentStatusAsync(eq, EquipmentStatus.Operational)"
+                                                disabled="@_isBusy">
+                                            Reinstate
+                                        </button>
+                                    }
+                                }
+
+                                @if (CanManageHost)
+                                {
+                                    <button type="button"
+                                            class="btn btn-sm"
+                                            @onclick="() => ToggleWaiverPanel(eq.Id)">
+                                        @(_expandedWaiverIds.Contains(eq.Id) ? "Close Waiver" : "Grant Emergency Waiver")
+                                    </button>
+                                }
+                            </div>
+
+                            @if (CanManageHost && _expandedWaiverIds.Contains(eq.Id))
+                            {
+                                <div style="padding: 10px; border-radius: var(--radius-sm); background: var(--bg-subtle); border: 1px solid var(--border); display: grid; gap: 8px;">
+                                    <div style="font-size: 12px; font-weight: 600;">Emergency Waiver (&le; 72h) for @eq.Label</div>
+                                    <div>
+                                        <label class="form-label" for="eq-waiver-rule-@eq.Id">Rule Code</label>
+                                        <input id="eq-waiver-rule-@eq.Id"
+                                               class="input"
+                                               list="all-rule-codes"
+                                               @bind="waiverDraft.RuleCode"
+                                               placeholder="e.g., LADDER-OPS-CERT" />
+                                    </div>
+                                    <div>
+                                        <label class="form-label" for="eq-waiver-hours-@eq.Id">Duration (Hours, max 72)</label>
+                                        <input id="eq-waiver-hours-@eq.Id"
+                                               type="number"
+                                               class="input"
+                                               @bind="waiverDraft.DurationHours" />
+                                    </div>
+                                    <div>
+                                        <label class="form-label" for="eq-waiver-just-@eq.Id">Justification</label>
+                                        <input id="eq-waiver-just-@eq.Id"
+                                               class="input"
+                                               @bind="waiverDraft.Justification"
+                                               placeholder="Written emergency justification..." />
+                                    </div>
+                                    <div>
+                                        <button type="button"
+                                                class="btn btn-sm btn-primary"
+                                                @onclick="() => GrantEquipmentWaiverAsync(eq)"
+                                                disabled="@_isBusy">
+                                            Submit Equipment Waiver
+                                        </button>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+</div>
+
+<datalist id="all-rule-codes">
+    @foreach (var ruleCode in _allRuleCodes)
+    {
+        <option value="@ruleCode"></option>
+    }
+</datalist>
+}
+
+@code {
+    private enum OnboardingTab
+    {
+        Company,
+        Solo,
+        Worker,
+        Equipment
+    }
+
+    private sealed record WorkerRosterItem(WorkerView Worker, ClearanceDecision Decision);
+    private sealed record EquipmentRosterItem(EquipmentView Equipment, ClearanceDecision Decision);
+
+    private sealed class WaiverDraft
+    {
+        public string RuleCode { get; set; } = string.Empty;
+        public int DurationHours { get; set; } = 24;
+        public string Justification { get; set; } = string.Empty;
+    }
+
+    private string _tenantId = GatePassSampleSeeder.DefaultTenantId;
+    private IReadOnlyList<ComplianceProfileView> _profiles = [];
+    private IReadOnlyList<ContractorOrgView> _orgs = [];
+    private IReadOnlyList<WorkerRosterItem> _workers = [];
+    private IReadOnlyList<EquipmentRosterItem> _equipment = [];
+    private IReadOnlyList<string> _allRuleCodes = [];
+
+    private OnboardingTab _activeTab = OnboardingTab.Company;
+
+    // Company form
+    private string _orgSlug = string.Empty;
+    private string _orgName = string.Empty;
+    private string _orgTaxId = string.Empty;
+    private string _orgSites = "plant-north";
+    private DateTime? _orgStartDate = DateTime.UtcNow.Date;
+    private DateTime? _orgEndDate = DateTime.UtcNow.Date.AddYears(1);
+
+    // Solo form
+    private string _soloSlug = string.Empty;
+    private string _soloFullName = string.Empty;
+    private string _soloTaxId = string.Empty;
+    private string _soloDocNumber = string.Empty;
+    private string _soloSites = "plant-north";
+    private DateTime? _soloStartDate = DateTime.UtcNow.Date;
+    private DateTime? _soloEndDate = DateTime.UtcNow.Date.AddMonths(6);
+    private readonly HashSet<string> _soloSelectedProfiles = new(StringComparer.OrdinalIgnoreCase);
+
+    // Worker form
+    private string _workerOrgId = string.Empty;
+    private string _workerFullName = string.Empty;
+    private string _workerDocNumber = string.Empty;
+    private readonly HashSet<string> _workerSelectedProfiles = new(StringComparer.OrdinalIgnoreCase);
+
+    // Equipment form
+    private string _eqOrgId = string.Empty;
+    private string _eqCategory = string.Empty;
+    private string _eqSerialNumber = string.Empty;
+    private string _eqLabel = string.Empty;
+    private readonly HashSet<string> _eqSelectedProfiles = new(StringComparer.OrdinalIgnoreCase);
+
+    // Per-subject status & waiver state
+    private readonly Dictionary<Guid, string> _orgStatusReasons = [];
+    private readonly Dictionary<Guid, string> _workerStatusReasons = [];
+    private readonly Dictionary<Guid, string> _eqStatusReasons = [];
+    private readonly Dictionary<Guid, WaiverDraft> _workerWaivers = [];
+    private readonly Dictionary<Guid, WaiverDraft> _eqWaivers = [];
+    private readonly HashSet<Guid> _expandedWaiverIds = [];
+
+    private bool _isBusy;
+    private bool _disposed;
+    private string? _feedbackMessage;
+    private string? _errorMessage;
+
+    private bool CanViewHostData =>
+        ActorService.IsAuthenticated
+        && GatePassEndpoints.IsHostWideReader(ActorService.TenantActor, _tenantId);
+
+    private bool CanManageHost =>
+        ActorService.IsAuthenticated
+        && ActorService.TenantActor.CanManageHostTenant(_tenantId);
+
+    private bool CanReviewCompliance =>
+        ActorService.IsAuthenticated
+        && ActorService.TenantActor.CanReviewCompliance(_tenantId);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ActorService.RefreshAsync();
+        _tenantId = ResolveActiveTenant();
+        await RefreshAsync();
+        GatePassStore.Changed += OnStoreChanged;
+    }
+
+    private string ResolveActiveTenant()
+    {
+        var actor = ActorService.TenantActor;
+        if (!string.IsNullOrWhiteSpace(actor.TenantId))
+        {
+            return actor.TenantId;
+        }
+
+        return actor.AuthorizedTenantIds.FirstOrDefault() ?? GatePassSampleSeeder.DefaultTenantId;
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (!CanViewHostData)
+        {
+            _profiles = [];
+            _orgs = [];
+            _workers = [];
+            _equipment = [];
+            _allRuleCodes = [];
+            return;
+        }
+
+        _profiles = await GatePassStore.GetProfilesAsync(_tenantId);
+        _orgs = await GatePassStore.GetContractorOrgsAsync(_tenantId);
+        _allRuleCodes = _profiles
+            .SelectMany(p => p.Rules)
+            .Select(r => r.RuleCode)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (string.IsNullOrWhiteSpace(_workerOrgId) && _orgs.Count > 0)
+        {
+            _workerOrgId = _orgs[0].ContractorOrgId;
+        }
+
+        if (string.IsNullOrWhiteSpace(_eqOrgId) && _orgs.Count > 0)
+        {
+            _eqOrgId = _orgs[0].ContractorOrgId;
+        }
+
+        var workers = await GatePassStore.GetWorkersAsync(_tenantId);
+        var workerItems = new List<WorkerRosterItem>(workers.Count);
+        foreach (var w in workers)
+        {
+            var decision = await ClearanceEvaluator.EvaluateWorkerAsync(_tenantId, w.Id);
+            workerItems.Add(new WorkerRosterItem(w, decision));
+        }
+
+        _workers = workerItems;
+
+        var equipment = await GatePassStore.GetEquipmentAsync(_tenantId);
+        var eqItems = new List<EquipmentRosterItem>(equipment.Count);
+        foreach (var eq in equipment)
+        {
+            var decision = await ClearanceEvaluator.EvaluateEquipmentAsync(_tenantId, eq.Id);
+            eqItems.Add(new EquipmentRosterItem(eq, decision));
+        }
+
+        _equipment = eqItems;
+    }
+
+    private void OnStoreChanged()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _ = InvokeAsync(async () =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            await ActorService.RefreshAsync();
+            await RefreshAsync();
+            StateHasChanged();
+        });
+    }
+
+    private async Task RegisterCompanyAsync()
+    {
+        _errorMessage = null;
+        _feedbackMessage = null;
+        _isBusy = true;
+        try
+        {
+            await ActorService.RefreshAsync();
+            var slug = _orgSlug.Trim();
+            var name = _orgName.Trim();
+            await Sender.SendAsync(new RegisterContractorOrgCommand(
+                Guid.NewGuid(),
+                _tenantId,
+                slug,
+                name,
+                _orgTaxId,
+                isIndependent: false,
+                ParseSites(_orgSites),
+                ToUtcStart(_orgStartDate),
+                ToUtcEnd(_orgEndDate),
+                ActorService.TenantActor));
+
+            _orgSlug = string.Empty;
+            _orgName = string.Empty;
+            _orgTaxId = string.Empty;
+            await RefreshAsync();
+            _feedbackMessage = $"Registered contractor company '{name}' ({slug.ToLowerInvariant()}).";
+        }
+        catch (DomainError ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        catch (ConcurrencyException ex)
+        {
+            _errorMessage = ex.Message;
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Failed to register contractor company: {ex.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task RegisterSoloAsync()
+    {
+        _errorMessage = null;
+        _feedbackMessage = null;
+        _isBusy = true;
+        try
+        {
+            await ActorService.RefreshAsync();
+            var slug = _soloSlug.Trim();
+            var fullName = _soloFullName.Trim();
+            await Sender.SendAsync(new RegisterSoloContractorCommand(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                _tenantId,
+                slug,
+                fullName,
+                _soloTaxId,
+                _soloDocNumber,
+                ParseSites(_soloSites),
+                _soloSelectedProfiles.ToList(),
+                ToUtcStart(_soloStartDate),
+                ToUtcEnd(_soloEndDate),
+                photoStorageKey: null,
+                ActorService.TenantActor));
+
+            _soloSlug = string.Empty;
+            _soloFullName = string.Empty;
+            _soloTaxId = string.Empty;
+            _soloDocNumber = string.Empty;
+            _soloSelectedProfiles.Clear();
+            await RefreshAsync();
+            _feedbackMessage = $"Registered solo contractor '{fullName}' ({slug.ToLowerInvariant()}).";
+        }
+        catch (DomainError ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        catch (ConcurrencyException ex)
+        {
+            _errorMessage = ex.Message;
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Failed to register solo contractor: {ex.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task RegisterWorkerAsync()
+    {
+        _errorMessage = null;
+        _feedbackMessage = null;
+        _isBusy = true;
+        try
+        {
+            await ActorService.RefreshAsync();
+            var fullName = _workerFullName.Trim();
+            await Sender.SendAsync(new RegisterWorkerCommand(
+                Guid.NewGuid(),
+                _tenantId,
+                _workerOrgId,
+                fullName,
+                _workerDocNumber,
+                _workerSelectedProfiles.ToList(),
+                photoStorageKey: null,
+                ActorService.TenantActor));
+
+            _workerFullName = string.Empty;
+            _workerDocNumber = string.Empty;
+            _workerSelectedProfiles.Clear();
+            await RefreshAsync();
+            _feedbackMessage = $"Registered worker '{fullName}' under '{_workerOrgId}'.";
+        }
+        catch (DomainError ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        catch (ConcurrencyException ex)
+        {
+            _errorMessage = ex.Message;
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Failed to register worker: {ex.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task RegisterEquipmentAsync()
+    {
+        _errorMessage = null;
+        _feedbackMessage = null;
+        _isBusy = true;
+        try
+        {
+            await ActorService.RefreshAsync();
+            var label = string.IsNullOrWhiteSpace(_eqLabel) ? $"{_eqCategory.Trim()} ({_eqSerialNumber.Trim()})" : _eqLabel.Trim();
+            await Sender.SendAsync(new RegisterEquipmentCommand(
+                Guid.NewGuid(),
+                _tenantId,
+                _eqOrgId,
+                _eqCategory,
+                _eqSerialNumber,
+                label,
+                _eqSelectedProfiles.ToList(),
+                ActorService.TenantActor));
+
+            _eqCategory = string.Empty;
+            _eqSerialNumber = string.Empty;
+            _eqLabel = string.Empty;
+            _eqSelectedProfiles.Clear();
+            await RefreshAsync();
+            _feedbackMessage = $"Registered equipment '{label}' under '{_eqOrgId}'.";
+        }
+        catch (DomainError ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        catch (ConcurrencyException ex)
+        {
+            _errorMessage = ex.Message;
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Failed to register equipment: {ex.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task ChangeOrgStatusAsync(ContractorOrgView org, SubjectStatus newStatus)
+    {
+        _errorMessage = null;
+        _feedbackMessage = null;
+        _isBusy = true;
+        try
+        {
+            await ActorService.RefreshAsync();
+            var reason = GetOrCreateStatusReason(_orgStatusReasons, org.Id, string.Empty);
+            await Sender.SendAsync(new ChangeContractorOrgStatusCommand(
+                org.Id,
+                _tenantId,
+                org.Version,
+                newStatus,
+                reason,
+                ActorService.TenantActor));
+
+            await RefreshAsync();
+            _feedbackMessage = $"Updated '{org.Name}' status to {newStatus}.";
+        }
+        catch (DomainError ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        catch (ConcurrencyException ex)
+        {
+            _errorMessage = ex.Message;
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Failed to update contractor status: {ex.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task ChangeWorkerStatusAsync(WorkerView worker, SubjectStatus newStatus)
+    {
+        _errorMessage = null;
+        _feedbackMessage = null;
+        _isBusy = true;
+        try
+        {
+            await ActorService.RefreshAsync();
+            var reason = GetOrCreateStatusReason(_workerStatusReasons, worker.Id, string.Empty);
+            await Sender.SendAsync(new ChangeWorkerStatusCommand(
+                worker.Id,
+                _tenantId,
+                worker.Version,
+                newStatus,
+                reason,
+                ActorService.TenantActor));
+
+            await RefreshAsync();
+            _feedbackMessage = $"Updated '{worker.FullName}' status to {newStatus}.";
+        }
+        catch (DomainError ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        catch (ConcurrencyException ex)
+        {
+            _errorMessage = ex.Message;
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Failed to update worker status: {ex.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task ChangeEquipmentStatusAsync(EquipmentView eq, EquipmentStatus newStatus)
+    {
+        _errorMessage = null;
+        _feedbackMessage = null;
+        _isBusy = true;
+        try
+        {
+            await ActorService.RefreshAsync();
+            var reason = GetOrCreateStatusReason(_eqStatusReasons, eq.Id, string.Empty);
+            await Sender.SendAsync(new ChangeEquipmentStatusCommand(
+                eq.Id,
+                _tenantId,
+                eq.Version,
+                newStatus,
+                reason,
+                ActorService.TenantActor));
+
+            await RefreshAsync();
+            _feedbackMessage = $"Updated '{eq.Label}' status to {newStatus}.";
+        }
+        catch (DomainError ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        catch (ConcurrencyException ex)
+        {
+            _errorMessage = ex.Message;
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Failed to update equipment status: {ex.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task GrantWorkerWaiverAsync(WorkerView worker)
+    {
+        _errorMessage = null;
+        _feedbackMessage = null;
+        _isBusy = true;
+        try
+        {
+            await ActorService.RefreshAsync();
+            var draft = GetOrCreateWaiverDraft(_workerWaivers, worker.Id, worker.AssignedProfileCodes);
+            var expiresAtUtc = DateTimeOffset.UtcNow.AddHours(draft.DurationHours);
+            await Sender.SendAsync(new GrantWorkerWaiverCommand(
+                worker.Id,
+                _tenantId,
+                worker.Version,
+                draft.RuleCode,
+                expiresAtUtc,
+                draft.Justification,
+                ActorService.TenantActor));
+
+            _expandedWaiverIds.Remove(worker.Id);
+            await RefreshAsync();
+            _feedbackMessage = $"Granted {draft.DurationHours.ToString(CultureInfo.InvariantCulture)}h emergency waiver on '{draft.RuleCode.Trim().ToUpperInvariant()}' for {worker.FullName}.";
+        }
+        catch (DomainError ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        catch (ConcurrencyException ex)
+        {
+            _errorMessage = ex.Message;
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Failed to grant worker waiver: {ex.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task GrantEquipmentWaiverAsync(EquipmentView eq)
+    {
+        _errorMessage = null;
+        _feedbackMessage = null;
+        _isBusy = true;
+        try
+        {
+            await ActorService.RefreshAsync();
+            var draft = GetOrCreateWaiverDraft(_eqWaivers, eq.Id, eq.AssignedProfileCodes);
+            var expiresAtUtc = DateTimeOffset.UtcNow.AddHours(draft.DurationHours);
+            await Sender.SendAsync(new GrantEquipmentWaiverCommand(
+                eq.Id,
+                _tenantId,
+                eq.Version,
+                draft.RuleCode,
+                expiresAtUtc,
+                draft.Justification,
+                ActorService.TenantActor));
+
+            _expandedWaiverIds.Remove(eq.Id);
+            await RefreshAsync();
+            _feedbackMessage = $"Granted {draft.DurationHours.ToString(CultureInfo.InvariantCulture)}h emergency waiver on '{draft.RuleCode.Trim().ToUpperInvariant()}' for {eq.Label}.";
+        }
+        catch (DomainError ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        catch (ConcurrencyException ex)
+        {
+            _errorMessage = ex.Message;
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Failed to grant equipment waiver: {ex.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private void ToggleWaiverPanel(Guid subjectId)
+    {
+        if (!_expandedWaiverIds.Remove(subjectId))
+        {
+            _expandedWaiverIds.Add(subjectId);
+        }
+    }
+
+    private static void ToggleProfileSelection(HashSet<string> set, string code, bool selected)
+    {
+        if (selected)
+        {
+            set.Add(code);
+        }
+        else
+        {
+            set.Remove(code);
+        }
+    }
+
+    private static string GetOrCreateStatusReason(Dictionary<Guid, string> map, Guid id, string defaultReason)
+    {
+        if (!map.TryGetValue(id, out var value))
+        {
+            value = defaultReason;
+            map[id] = value;
+        }
+
+        return value;
+    }
+
+    private WaiverDraft GetOrCreateWaiverDraft(Dictionary<Guid, WaiverDraft> map, Guid id, IReadOnlyList<string> profileCodes)
+    {
+        if (!map.TryGetValue(id, out var draft))
+        {
+            var suggestedRule = _profiles
+                .Where(p => profileCodes.Contains(p.Code, StringComparer.OrdinalIgnoreCase))
+                .SelectMany(p => p.Rules)
+                .Select(r => r.RuleCode)
+                .FirstOrDefault() ?? string.Empty;
+            draft = new WaiverDraft { RuleCode = suggestedRule, DurationHours = 24 };
+            map[id] = draft;
+        }
+
+        return draft;
+    }
+
+    private static IReadOnlyList<string> ParseSites(string raw) =>
+        raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+    private static DateTimeOffset? ToUtcStart(DateTime? date) =>
+        date is { } d ? new DateTimeOffset(DateTime.SpecifyKind(d.Date, DateTimeKind.Utc)) : null;
+
+    private static DateTimeOffset? ToUtcEnd(DateTime? date) =>
+        date is { } d ? new DateTimeOffset(DateTime.SpecifyKind(d.Date.AddHours(23).AddMinutes(59).AddSeconds(59), DateTimeKind.Utc)) : null;
+
+    private static string FormatClearance(ClearanceStatus status) => status switch
+    {
+        ClearanceStatus.Cleared => "Cleared",
+        ClearanceStatus.ExpiringSoon => "Expiring Soon",
+        _ => "Denied"
+    };
+
+    private static string GetClearanceBadgeClass(ClearanceStatus status) => status switch
+    {
+        ClearanceStatus.Cleared => "badge-published",
+        ClearanceStatus.ExpiringSoon => "badge-draft",
+        _ => "badge-overdue"
+    };
+
+    private static string GetSubjectStatusBadge(SubjectStatus status) => status switch
+    {
+        SubjectStatus.Active => "badge-published",
+        SubjectStatus.Suspended => "badge-draft",
+        _ => "badge-overdue"
+    };
+
+    private static string GetEquipmentStatusBadge(EquipmentStatus status) => status switch
+    {
+        EquipmentStatus.Operational => "badge-published",
+        EquipmentStatus.MaintenanceHold => "badge-draft",
+        _ => "badge-overdue"
+    };
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        GatePassStore.Changed -= OnStoreChanged;
+    }
+}

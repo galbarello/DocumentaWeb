@@ -17,6 +17,7 @@ This directory captures the architectural and engineering decisions made while m
 | [ADR-0009](0009-multitenant-auth-jwt-and-s3-storage.md) | Multi-Tenant AuthN/AuthZ (PBKDF2 + JWT Bearer + Refresh Rotation) & S3/MinIO Evidence Storage | Accepted | 2026-12-11 |
 | [ADR-0010](0010-gatepass-compliance-domain-and-clearance-engine.md) | GatePass Event-Sourced Compliance Domain, Clearance Engine, and Route Reconciliation | Accepted | 2026-12-12 |
 | [ADR-0011](0011-signed-qr-gate-api-and-muster.md) | Signed QR Gate API, Per-Tenant ES256 JWKS, Offline Sync, SHA-256 Gate Logs & On-Site Muster Projection | Accepted | 2026-12-12 |
+| [ADR-0012](0012-mobile-pwa-gatepass-and-offline-verification.md) | Mobile PWA GatePass, Offline ES256 Verification & Role-Aware Blazor UIs | Accepted | 2026-12-12 |
 
 ## Adding a New ADR
 

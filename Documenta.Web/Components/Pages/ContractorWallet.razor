@@ -1,0 +1,1046 @@
+@page "/contractor/wallet"
+@using System.Globalization
+@implements IDisposable
+@inject IGatePassReadStore GatePassStore
+@inject ClearanceEvaluator ClearanceEvaluator
+@inject GateQrTokenService TokenService
+@inject GateQrRenderer QrRenderer
+@inject ISender Sender
+@inject ICurrentActorService ActorService
+@inject IJSRuntime JS
+
+<PageTitle>Contractor Wallet — Documenta GatePass</PageTitle>
+
+<div class="wallet-page"
+     data-gp-offline-controller="contractor-wallet"
+     data-gp-tenant-id="@_tenantId"
+     data-gp-subject-id="@(_selectedWorker?.Id.ToString() ?? string.Empty)">
+    <div class="page-header">
+        <div>
+            <h1>Contractor Digital Wallet</h1>
+            <p class="muted">
+                Tenant <strong>@_tenantId</strong> &middot;
+                Signed ES256 QR access badges, expiry countdowns, mobile evidence upload, and equipment stickers.
+            </p>
+        </div>
+        <div class="header-actions">
+            @if (IsAuthorizedWalletUser && _equipmentCards.Count > 0)
+            {
+                <button type="button" class="btn" @onclick="PrintStickersAsync">
+                    Print Stickers
+                </button>
+            }
+            @if (!ActorService.IsAuthenticated)
+            {
+                <a class="btn btn-primary" href="/login">Sign In</a>
+            }
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_feedbackMessage))
+    {
+        <div class="alert alert-success" role="status">
+            <span>@_feedbackMessage</span>
+            <button type="button" class="btn-icon" @onclick="() => _feedbackMessage = null" aria-label="Dismiss status">✕</button>
+        </div>
+    }
+
+    @if (!string.IsNullOrEmpty(_errorMessage))
+    {
+        <div class="alert alert-error" role="alert">
+            <span>@_errorMessage</span>
+            <button type="button" class="btn-icon" @onclick="() => _errorMessage = null" aria-label="Dismiss error">✕</button>
+        </div>
+    }
+
+    @if (!IsAuthorizedWalletUser)
+    {
+        <div class="alert alert-error" role="alert">
+            <div>
+                <strong>Contractor or Host Admin sign-in required.</strong>
+                Sign in as <code>worker1</code>, <code>solo1</code>, <code>contractor1</code>, or <code>alice</code> to view digital QR badges and upload credentials.
+            </div>
+            <a class="btn btn-sm btn-primary" href="/login">Sign In</a>
+        </div>
+    }
+    else if (_orgs.Count == 0)
+    {
+        <div class="empty-state">
+            <h2>No contractor organizations found</h2>
+            <p class="muted">
+                Load the GatePass demo data on the Hub or register a contractor organization to view digital badges and compliance checklists.
+            </p>
+            <a class="btn btn-primary" href="/">Open GatePass Hub</a>
+        </div>
+    }
+    else
+    {
+        <div class="toolbar">
+            <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+                @if (IsHostViewer && _orgs.Count > 1)
+                {
+                    <div class="inline-form">
+                        <label class="form-label" for="wallet-org-select" style="margin: 0;">Organization:</label>
+                        <select id="wallet-org-select"
+                                class="select"
+                                style="width: auto; min-width: 220px;"
+                                value="@_selectedOrgId"
+                                @onchange="OnOrgChangedAsync">
+                            @foreach (var org in _orgs)
+                            {
+                                <option value="@org.ContractorOrgId">
+                                    @org.Name (@org.ContractorOrgId)@(org.IsIndependent ? " [Solo]" : "")
+                                </option>
+                            }
+                        </select>
+                    </div>
+                }
+                else if (_selectedOrg is not null)
+                {
+                    <span class="badge badge-role">
+                        @_selectedOrg.Name (@_selectedOrg.ContractorOrgId)
+                    </span>
+                    @if (_selectedOrg.IsIndependent)
+                    {
+                        <span class="badge badge-inreview">Solo / Independent</span>
+                    }
+                }
+
+                @if (_orgWorkers.Count > 1)
+                {
+                    <div class="inline-form">
+                        <label class="form-label" for="wallet-worker-select" style="margin: 0;">Worker:</label>
+                        <select id="wallet-worker-select"
+                                class="select"
+                                style="width: auto; min-width: 200px;"
+                                value="@(_selectedWorker?.Id.ToString() ?? string.Empty)"
+                                @onchange="OnWorkerChangedAsync">
+                            @foreach (var w in _orgWorkers)
+                            {
+                                <option value="@w.Id.ToString()">@w.FullName</option>
+                            }
+                        </select>
+                    </div>
+                }
+            </div>
+
+            @if (_selectedOrg is not null)
+            {
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                    <span class="badge @(_selectedOrg.Status == SubjectStatus.Active ? "badge-published" : "badge-overdue")">
+                        Org: @_selectedOrg.Status
+                    </span>
+                    @if (_selectedOrg.AllowedSiteIds.Count > 0)
+                    {
+                        <span class="badge badge-archived">Sites: @string.Join(", ", _selectedOrg.AllowedSiteIds)</span>
+                    }
+                </div>
+            }
+        </div>
+
+        <div class="split-pane">
+            <div class="panel">
+                <div class="panel-header">
+                    <h2 class="panel-title">Digital QR Access Badge</h2>
+                    @if (_selectedWorker is not null)
+                    {
+                        <span class="version-badge">v@(_selectedWorker.BadgeVersion.ToString(CultureInfo.InvariantCulture))</span>
+                    }
+                </div>
+
+                <div id="wallet-badge-container">
+                    @if (_selectedWorker is null)
+                    {
+                        <div class="empty-state" style="padding: 24px 16px;">
+                            <h3>No worker profile in this organization</h3>
+                            <p class="muted" style="margin-bottom: 0;">Register a worker under @_selectedOrg?.Name to issue a personal QR badge.</p>
+                        </div>
+                    }
+                    else if (_workerDecision is not null && _workerDecision.IsGranted && !string.IsNullOrEmpty(_workerQrSvg))
+                    {
+                        <div class="qr-badge-card">
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
+                                <div>
+                                    <h3 style="margin: 0;">@_selectedWorker.FullName</h3>
+                                    <div class="muted" style="font-size: 12px;">
+                                        Doc: <code>@_selectedWorker.DocumentNumber</code> &middot;
+                                        Org: <strong>@_selectedWorker.ContractorOrgId</strong>
+                                    </div>
+                                </div>
+                                <span class="badge @(_workerDecision.Status == ClearanceStatus.ExpiringSoon ? "badge-draft" : "badge-published")">
+                                    @(_workerDecision.Status == ClearanceStatus.ExpiringSoon ? "Expiring Soon" : "Cleared")
+                                </span>
+                            </div>
+
+                            <div style="display: flex; gap: 16px; flex-wrap: wrap; align-items: center; justify-content: center; margin-bottom: 12px;">
+                                <div class="qr-svg-wrap" aria-label="Signed ES256 QR SVG Badge">
+                                    @((MarkupString)_workerQrSvg)
+                                </div>
+                                <img src="/api/v1/tenants/@_tenantId/workers/@_selectedWorker.Id/qr.png"
+                                     alt="Digital QR Access Badge PNG for @_selectedWorker.FullName"
+                                     style="width: 140px; height: 140px; background: #fff; padding: 6px; border-radius: 8px; border: 1px solid var(--border);" />
+                            </div>
+
+                            @if (_workerQrToken is not null)
+                            {
+                                <div class="muted" style="font-size: 12px; margin-bottom: 10px;">
+                                    Key: <code>@_workerQrToken.KeyId</code> &middot;
+                                    Expires: @_workerQrToken.ExpiresAtUtc.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture)
+                                    (@_workerQrToken.ByteLength.ToString(CultureInfo.InvariantCulture) bytes)
+                                </div>
+                            }
+
+                            @if (_workerDecision.Warnings.Count > 0)
+                            {
+                                <div style="padding: 8px 10px; margin-bottom: 10px; font-size: 12px; border-radius: var(--radius-sm); background: var(--draft-bg); color: var(--draft-text);">
+                                    @foreach (var w in _workerDecision.Warnings)
+                                    {
+                                        <div><strong>@w.RuleCode:</strong> @w.Message</div>
+                                    }
+                                </div>
+                            }
+
+                            <div class="header-actions">
+                                <a class="btn btn-sm" href="/api/v1/tenants/@_tenantId/workers/@_selectedWorker.Id/qr.svg" target="_blank">
+                                    Download SVG
+                                </a>
+                                <a class="btn btn-sm" href="/api/v1/tenants/@_tenantId/workers/@_selectedWorker.Id/qr.png" target="_blank">
+                                    Download PNG
+                                </a>
+                            </div>
+                        </div>
+                    }
+                    else if (_workerDecision is not null)
+                    {
+                        <div class="verdict-card verdict-denied">
+                            <div class="verdict-status">BADGE LOCKED</div>
+                            <div class="verdict-meta">
+                                <strong>@_selectedWorker.FullName</strong>
+                                <span class="muted"> (@_selectedWorker.ContractorOrgId)</span>
+                            </div>
+                            <p class="muted" style="margin: 8px 0;">
+                                Gate entry is denied until the following compliance deficiencies are resolved:
+                            </p>
+                            @if (_workerDecision.Deficiencies.Count > 0)
+                            {
+                                <ul style="margin: 0; padding-left: 18px;">
+                                    @foreach (var def in _workerDecision.Deficiencies)
+                                    {
+                                        <li><strong>@def.RuleCode:</strong> @def.Reason</li>
+                                    }
+                                </ul>
+                            }
+                        </div>
+                    }
+
+                    <div id="wallet-offline-badge-host" style="margin-top: 10px;"></div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-header">
+                    <h2 class="panel-title">Upload Renewed Evidence</h2>
+                    <span class="badge badge-inreview">PDF / Image (&le; 10 MB)</span>
+                </div>
+
+                @if (_selectedOrg is not null)
+                {
+                    <div class="form-group">
+                        <label class="form-label" for="wallet-upload-scope">Subject Scope</label>
+                        <select id="wallet-upload-scope"
+                                class="select"
+                                value="@_uploadScope"
+                                @onchange="OnUploadScopeChanged">
+                            @foreach (var scope in AllowedUploadScopes)
+                            {
+                                <option value="@scope">@scope</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="wallet-upload-subject">Subject</label>
+                        @if (_uploadScope == RuleSubjectScope.ContractorOrg)
+                        {
+                            <input id="wallet-upload-subject"
+                                   class="input"
+                                   value="@($"{_selectedOrg.Name} ({_selectedOrg.ContractorOrgId})")"
+                                   disabled />
+                        }
+                        else if (_uploadScope == RuleSubjectScope.Worker)
+                        {
+                            <select id="wallet-upload-subject" class="select" @bind="_uploadWorkerId">
+                                @foreach (var w in _orgWorkers)
+                                {
+                                    <option value="@w.Id.ToString()">@w.FullName</option>
+                                }
+                            </select>
+                        }
+                        else
+                        {
+                            <select id="wallet-upload-subject" class="select" @bind="_uploadEquipmentId">
+                                @foreach (var eq in _orgEquipment)
+                                {
+                                    <option value="@eq.Id.ToString()">@eq.Label (@eq.SerialNumber)</option>
+                                }
+                            </select>
+                        }
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="wallet-rule-code-input">Compliance Rule Code</label>
+                        <input id="wallet-rule-code-input"
+                               list="wallet-rule-codes"
+                               class="input"
+                               @bind="_uploadRuleCode"
+                               placeholder="e.g. WORK-AT-HEIGHT-INS" />
+                        <datalist id="wallet-rule-codes">
+                            @foreach (var rule in AvailableRulesForUploadScope)
+                            {
+                                <option value="@rule.RuleCode">@rule.DisplayName</option>
+                            }
+                        </datalist>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="wallet-policy-input">Policy / Certificate Number</label>
+                        <input id="wallet-policy-input"
+                               class="input"
+                               @bind="_uploadPolicyNumber"
+                               placeholder="e.g. POL-WH-2026-01" />
+                    </div>
+
+                    <div class="stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 14px;">
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label class="form-label" for="wallet-issued-input">Issued Date (UTC)</label>
+                            <input id="wallet-issued-input" type="date" class="input" @bind="_uploadIssuedDate" />
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label class="form-label" for="wallet-expires-input">Expires Date (optional)</label>
+                            <input id="wallet-expires-input" type="date" class="input" @bind="_uploadExpiresDate" />
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="wallet-evidence-file">Certificate File (Camera or Document)</label>
+                        <input id="wallet-evidence-file"
+                               type="file"
+                               class="input"
+                               accept="application/pdf,image/jpeg,image/png,image/webp"
+                               capture="environment" />
+                    </div>
+
+                    <button id="wallet-submit-evidence-btn"
+                            type="button"
+                            class="btn btn-lg btn-primary"
+                            style="width: 100%;"
+                            @onclick="UploadAndSubmitCredentialAsync"
+                            disabled="@_isBusy">
+                        @(_isBusy ? "Uploading & Submitting..." : "Upload & Submit for Review")
+                    </button>
+                }
+            </div>
+        </div>
+
+        @if (_selectedWorker is not null)
+        {
+            <div class="panel" style="margin-top: 20px;">
+                <div class="panel-header">
+                    <h2 class="panel-title">Compliance Checklist &amp; Expiry Countdowns (@_checklist.Count)</h2>
+                    <span class="muted" style="font-size: 12px;">Includes company-level inherited rules for @_selectedWorker.FullName</span>
+                </div>
+
+                @if (_checklist.Count == 0)
+                {
+                    <p class="muted" style="margin: 0;">No mandatory compliance rules assigned to @_selectedWorker.FullName.</p>
+                }
+                else
+                {
+                    <div class="audit-table-wrap">
+                        <table class="audit-table">
+                            <thead>
+                                <tr>
+                                    <th>Rule</th>
+                                    <th>Scope</th>
+                                    <th>Status</th>
+                                    <th>Expiry Countdown</th>
+                                    <th>Evidence / Policy</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in _checklist)
+                                {
+                                    <tr>
+                                        <td>
+                                            <strong>@item.Rule.RuleCode</strong>
+                                            <div class="muted" style="font-size: 12px;">@item.Rule.DisplayName</div>
+                                        </td>
+                                        <td><span class="badge badge-archived">@item.Rule.AppliesTo</span></td>
+                                        <td>
+                                            <span class="badge @GetCredentialStatusBadgeClass(item.StatusText)">@item.StatusText</span>
+                                            @if (item.HasActiveWaiver)
+                                            {
+                                                <span class="badge badge-draft" style="margin-left: 4px;">Waiver Active</span>
+                                            }
+                                        </td>
+                                        <td>@item.CountdownText</td>
+                                        <td>
+                                            @if (item.Credential is { } cred)
+                                            {
+                                                <span>@cred.FileName</span>
+                                                @if (!string.IsNullOrWhiteSpace(cred.PolicyNumber))
+                                                {
+                                                    <span class="muted"> &middot; @cred.PolicyNumber</span>
+                                                }
+                                            }
+                                            else
+                                            {
+                                                <span class="muted">None uploaded</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        }
+
+        <div class="panel" style="margin-top: 20px;">
+            <div class="panel-header">
+                <h2 class="panel-title">Equipment Assets &amp; Printable QR Stickers (@_equipmentCards.Count)</h2>
+                @if (_equipmentCards.Count > 0)
+                {
+                    <button type="button" class="btn btn-sm" @onclick="PrintStickersAsync">
+                        Print Stickers
+                    </button>
+                }
+            </div>
+
+            @if (_equipmentCards.Count == 0)
+            {
+                <p class="muted" style="margin: 0;">No equipment assets registered for @_selectedOrg?.Name.</p>
+            }
+            else
+            {
+                <div class="sticker-grid">
+                    @foreach (var eq in _equipmentCards)
+                    {
+                        <div class="sticker-card">
+                            <div class="doc-card-head" style="margin-bottom: 8px;">
+                                <strong>@eq.Equipment.Label</strong>
+                                <span class="badge @GetClearanceBadgeClass(eq.Decision.Status)">@FormatClearance(eq.Decision.Status)</span>
+                            </div>
+
+                            <div class="muted" style="font-size: 12px; margin-bottom: 8px;">
+                                @eq.Equipment.AssetCategory &middot; SN: <code>@eq.Equipment.SerialNumber</code>
+                            </div>
+
+                            @if (eq.Equipment.AssignedProfileCodes.Count > 0)
+                            {
+                                <div class="tag-list" style="margin-bottom: 10px;">
+                                    @foreach (var profileCode in eq.Equipment.AssignedProfileCodes)
+                                    {
+                                        <span class="tag">@profileCode</span>
+                                    }
+                                </div>
+                            }
+
+                            @if (eq.Decision.IsGranted && !string.IsNullOrEmpty(eq.QrSvg))
+                            {
+                                <div class="qr-svg-wrap" style="margin-bottom: 10px;">
+                                    @((MarkupString)eq.QrSvg)
+                                </div>
+                                <div class="header-actions" style="justify-content: center;">
+                                    <a class="btn btn-sm"
+                                       href="/api/v1/tenants/@_tenantId/equipment/@eq.Equipment.Id/qr.svg"
+                                       target="_blank">
+                                        QR SVG
+                                    </a>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="alert alert-error" style="font-size: 12px; margin-bottom: 0;">
+                                    <div>
+                                        @foreach (var def in eq.Decision.Deficiencies)
+                                        {
+                                            <div><strong>@def.RuleCode:</strong> @def.Reason</div>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private sealed record ChecklistRow(
+        ComplianceRuleDefinition Rule,
+        ComplianceCredentialView? Credential,
+        string StatusText,
+        string CountdownText,
+        bool HasActiveWaiver);
+
+    private sealed record EquipmentStickerCard(
+        EquipmentView Equipment,
+        ClearanceDecision Decision,
+        string? QrSvg);
+
+    private sealed record StoredBlobResultDto(
+        string StorageKey,
+        string Sha256Hex,
+        string ContentType,
+        long SizeBytes,
+        string FileName);
+
+    private string _tenantId = GatePassSampleSeeder.DefaultTenantId;
+    private IReadOnlyList<ComplianceProfileView> _profiles = [];
+    private IReadOnlyList<ContractorOrgView> _orgs = [];
+    private ContractorOrgView? _selectedOrg;
+    private string _selectedOrgId = string.Empty;
+
+    private IReadOnlyList<WorkerView> _orgWorkers = [];
+    private WorkerView? _selectedWorker;
+    private Guid? _selectedWorkerId;
+    private ClearanceDecision? _workerDecision;
+    private GateQrTokenResult? _workerQrToken;
+    private string? _workerQrSvg;
+
+    private IReadOnlyList<EquipmentView> _orgEquipment = [];
+    private IReadOnlyList<ComplianceCredentialView> _orgCredentials = [];
+    private IReadOnlyList<ChecklistRow> _checklist = [];
+    private IReadOnlyList<EquipmentStickerCard> _equipmentCards = [];
+
+    private RuleSubjectScope _uploadScope = RuleSubjectScope.Worker;
+    private string _uploadWorkerId = string.Empty;
+    private string _uploadEquipmentId = string.Empty;
+    private string _uploadRuleCode = string.Empty;
+    private string _uploadPolicyNumber = string.Empty;
+    private DateOnly _uploadIssuedDate = DateOnly.FromDateTime(DateTime.UtcNow);
+    private DateOnly? _uploadExpiresDate;
+
+    private object? _pendingBadgeToCache;
+    private string? _pendingBadgeSubjectId;
+    private bool _offlineControllerInitialized;
+
+    private bool _isBusy;
+    private string? _feedbackMessage;
+    private string? _errorMessage;
+    private bool _disposed;
+
+    private bool IsAuthorizedWalletUser =>
+        ActorService.IsAuthenticated
+        && ActorService.TenantActor.CanAccessTenant(_tenantId)
+        && (ActorService.TenantActor.IsPlatformAdmin
+            || ActorService.TenantActor.HasRole(GatePassRole.HostAdmin)
+            || ActorService.TenantActor.HasRole(GatePassRole.ContractorAdmin)
+            || ActorService.TenantActor.HasRole(GatePassRole.ContractorWorker));
+
+    private bool IsHostViewer =>
+        ActorService.IsAuthenticated
+        && (ActorService.TenantActor.IsPlatformAdmin
+            || ActorService.TenantActor.HasRole(GatePassRole.HostAdmin));
+
+    private bool CanManageOrgCredentials =>
+        ActorService.IsAuthenticated
+        && _selectedOrg is not null
+        && (ActorService.TenantActor.IsPlatformAdmin
+            || ActorService.TenantActor.CanManageHostTenant(_tenantId)
+            || ActorService.TenantActor.CanManageContractorOrg(_tenantId, _selectedOrg.ContractorOrgId));
+
+    private IReadOnlyList<RuleSubjectScope> AllowedUploadScopes =>
+        CanManageOrgCredentials
+            ? [RuleSubjectScope.ContractorOrg, RuleSubjectScope.Worker, RuleSubjectScope.Equipment]
+            : [RuleSubjectScope.Worker];
+
+    private IReadOnlyList<ComplianceRuleDefinition> AvailableRulesForUploadScope =>
+        _profiles
+            .SelectMany(p => p.Rules)
+            .Where(r => r.AppliesTo == _uploadScope)
+            .GroupBy(r => r.RuleCode, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First())
+            .OrderBy(r => r.RuleCode, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ActorService.RefreshAsync();
+        _tenantId = ResolveActiveTenant();
+        await RefreshDataAsync();
+        GatePassStore.Changed += OnStoreChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_disposed || !IsAuthorizedWalletUser)
+        {
+            return;
+        }
+
+        if (!_offlineControllerInitialized)
+        {
+            _offlineControllerInitialized = true;
+            try
+            {
+                await JS.InvokeVoidAsync("documentaGatePass.initOfflineController", _tenantId);
+            }
+            catch (Exception ex) when (ex is JSException or InvalidOperationException)
+            {
+                // Ignore prerender / loose bUnit JSInterop unavailability.
+            }
+        }
+
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (_pendingBadgeToCache is not null && !string.IsNullOrWhiteSpace(_pendingBadgeSubjectId))
+        {
+            var payload = _pendingBadgeToCache;
+            var subjectId = _pendingBadgeSubjectId;
+            _pendingBadgeToCache = null;
+            _pendingBadgeSubjectId = null;
+
+            try
+            {
+                await JS.InvokeVoidAsync("documentaGatePass.cacheContractorBadge", _tenantId, subjectId, payload);
+            }
+            catch (Exception ex) when (ex is JSException or InvalidOperationException)
+            {
+                // Ignore prerender / loose bUnit JSInterop unavailability.
+            }
+        }
+    }
+
+    private string ResolveActiveTenant()
+    {
+        var actor = ActorService.TenantActor;
+        if (!string.IsNullOrWhiteSpace(actor.TenantId))
+        {
+            return actor.TenantId;
+        }
+
+        return actor.AuthorizedTenantIds.FirstOrDefault() ?? GatePassSampleSeeder.DefaultTenantId;
+    }
+
+    private async Task RefreshDataAsync()
+    {
+        if (!IsAuthorizedWalletUser)
+        {
+            _orgs = [];
+            _selectedOrg = null;
+            _selectedWorker = null;
+            _checklist = [];
+            _equipmentCards = [];
+            return;
+        }
+
+        var actor = ActorService.TenantActor;
+        _profiles = await GatePassStore.GetProfilesAsync(_tenantId);
+        var allOrgs = await GatePassStore.GetContractorOrgsAsync(_tenantId);
+
+        _orgs = IsHostViewer
+            ? allOrgs
+            : allOrgs.Where(o => string.Equals(o.ContractorOrgId, actor.ContractorOrgId, StringComparison.OrdinalIgnoreCase)).ToList();
+
+        if (_orgs.Count == 0)
+        {
+            _selectedOrg = null;
+            _selectedOrgId = string.Empty;
+            _orgWorkers = [];
+            _selectedWorker = null;
+            _checklist = [];
+            _equipmentCards = [];
+            return;
+        }
+
+        _selectedOrg = _orgs.FirstOrDefault(o => string.Equals(o.ContractorOrgId, _selectedOrgId, StringComparison.OrdinalIgnoreCase))
+            ?? _orgs[0];
+        _selectedOrgId = _selectedOrg.ContractorOrgId;
+
+        _orgWorkers = await GatePassStore.GetWorkersAsync(_tenantId, _selectedOrg.ContractorOrgId);
+        _orgEquipment = await GatePassStore.GetEquipmentAsync(_tenantId, _selectedOrg.ContractorOrgId);
+        _orgCredentials = await GatePassStore.GetCredentialsAsync(_tenantId, _selectedOrg.ContractorOrgId);
+
+        _selectedWorker = ResolveSelectedWorker(_orgWorkers, actor);
+        _selectedWorkerId = _selectedWorker?.Id;
+
+        if (!AllowedUploadScopes.Contains(_uploadScope))
+        {
+            _uploadScope = AllowedUploadScopes[0];
+        }
+
+        if (string.IsNullOrWhiteSpace(_uploadWorkerId) || !_orgWorkers.Any(w => w.Id.ToString() == _uploadWorkerId))
+        {
+            _uploadWorkerId = _selectedWorker?.Id.ToString() ?? string.Empty;
+        }
+
+        if (string.IsNullOrWhiteSpace(_uploadEquipmentId) || !_orgEquipment.Any(e => e.Id.ToString() == _uploadEquipmentId))
+        {
+            _uploadEquipmentId = _orgEquipment.FirstOrDefault()?.Id.ToString() ?? string.Empty;
+        }
+
+        await EvaluateWorkerBadgeAndChecklistAsync();
+        await EvaluateEquipmentStickersAsync();
+    }
+
+    private WorkerView? ResolveSelectedWorker(IReadOnlyList<WorkerView> workers, TenantActorContext actor)
+    {
+        if (workers.Count == 0)
+        {
+            return null;
+        }
+
+        if (_selectedWorkerId is { } id)
+        {
+            var existing = workers.FirstOrDefault(w => w.Id == id);
+            if (existing is not null)
+            {
+                return existing;
+            }
+        }
+
+        var exact = workers.FirstOrDefault(w =>
+            string.Equals(w.FullName, actor.DisplayName, StringComparison.OrdinalIgnoreCase));
+        if (exact is not null)
+        {
+            return exact;
+        }
+
+        var parenIdx = actor.DisplayName.IndexOf('(', StringComparison.Ordinal);
+        var prefix = (parenIdx > 0 ? actor.DisplayName[..parenIdx] : actor.DisplayName).Trim();
+        if (!string.IsNullOrWhiteSpace(prefix))
+        {
+            var prefixMatch = workers.FirstOrDefault(w =>
+                w.FullName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+            if (prefixMatch is not null)
+            {
+                return prefixMatch;
+            }
+        }
+
+        return workers[0];
+    }
+
+    private async Task EvaluateWorkerBadgeAndChecklistAsync()
+    {
+        if (_selectedWorker is null || _selectedOrg is null)
+        {
+            _workerDecision = null;
+            _workerQrToken = null;
+            _workerQrSvg = null;
+            _pendingBadgeToCache = null;
+            _pendingBadgeSubjectId = null;
+            _checklist = [];
+            return;
+        }
+
+        _workerDecision = await ClearanceEvaluator.EvaluateWorkerAsync(_tenantId, _selectedWorker.Id);
+
+        if (_workerDecision.IsGranted)
+        {
+            try
+            {
+                _workerQrToken = await TokenService.IssueWorkerQrTokenAsync(_tenantId, _selectedWorker.Id);
+                _workerQrSvg = QrRenderer.RenderSvg(_workerQrToken.Token);
+                _pendingBadgeSubjectId = _selectedWorker.Id.ToString();
+                _pendingBadgeToCache = new
+                {
+                    subjectId = _selectedWorker.Id.ToString(),
+                    subjectLabel = _selectedWorker.FullName,
+                    contractorOrgId = _selectedWorker.ContractorOrgId,
+                    badgeVersion = _workerQrToken.BadgeVersion,
+                    token = _workerQrToken.Token,
+                    svgMarkup = _workerQrSvg,
+                    expiresAtUtc = _workerQrToken.ExpiresAtUtc.ToString("O", CultureInfo.InvariantCulture),
+                    cachedAtUtc = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture)
+                };
+            }
+            catch (DomainError)
+            {
+                _workerQrToken = null;
+                _workerQrSvg = null;
+                _pendingBadgeToCache = null;
+                _pendingBadgeSubjectId = null;
+            }
+        }
+        else
+        {
+            _workerQrToken = null;
+            _workerQrSvg = null;
+            _pendingBadgeToCache = null;
+            _pendingBadgeSubjectId = null;
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var assignedSet = new HashSet<string>(_selectedWorker.AssignedProfileCodes, StringComparer.OrdinalIgnoreCase);
+        var rules = _profiles
+            .Where(p => assignedSet.Contains(p.Code))
+            .SelectMany(p => p.Rules)
+            .Where(r => r.Mandatory && (r.AppliesTo == RuleSubjectScope.ContractorOrg || r.AppliesTo == RuleSubjectScope.Worker))
+            .GroupBy(r => (r.AppliesTo, r.RuleCode.ToUpperInvariant()))
+            .Select(g => g.First())
+            .OrderBy(r => r.AppliesTo)
+            .ThenBy(r => r.RuleCode, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var rows = new List<ChecklistRow>(rules.Count);
+        foreach (var rule in rules)
+        {
+            var expectedSubjectId = rule.AppliesTo == RuleSubjectScope.ContractorOrg
+                ? _selectedOrg.ContractorOrgId
+                : _selectedWorker.Id.ToString();
+
+            var latest = _orgCredentials
+                .Where(c => c.SubjectScope == rule.AppliesTo
+                    && string.Equals(c.SubjectId, expectedSubjectId, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(c.RuleCode, rule.RuleCode, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(c => c.UpdatedAtUtc)
+                .FirstOrDefault();
+
+            var hasWaiver = _selectedWorker.Waivers.Any(w =>
+                string.Equals(w.RuleCode, rule.RuleCode, StringComparison.OrdinalIgnoreCase)
+                && w.ExpiresAtUtc > now);
+
+            var statusText = latest?.Status.ToString() ?? "Missing";
+            var countdownText = FormatExpiryCountdown(latest, rule, now);
+            rows.Add(new ChecklistRow(rule, latest, statusText, countdownText, hasWaiver));
+        }
+
+        _checklist = rows;
+    }
+
+    private async Task EvaluateEquipmentStickersAsync()
+    {
+        var cards = new List<EquipmentStickerCard>(_orgEquipment.Count);
+        foreach (var eq in _orgEquipment)
+        {
+            var decision = await ClearanceEvaluator.EvaluateEquipmentAsync(_tenantId, eq.Id);
+            string? svg = null;
+            if (decision.IsGranted)
+            {
+                try
+                {
+                    var token = await TokenService.IssueEquipmentQrTokenAsync(_tenantId, eq.Id);
+                    svg = QrRenderer.RenderSvg(token.Token, pixelsPerModule: 4);
+                }
+                catch (DomainError)
+                {
+                    svg = null;
+                }
+            }
+
+            cards.Add(new EquipmentStickerCard(eq, decision, svg));
+        }
+
+        _equipmentCards = cards;
+    }
+
+    private async Task OnOrgChangedAsync(ChangeEventArgs e)
+    {
+        _selectedOrgId = e.Value?.ToString() ?? string.Empty;
+        _selectedWorkerId = null;
+        _uploadWorkerId = string.Empty;
+        _uploadEquipmentId = string.Empty;
+        await RefreshDataAsync();
+    }
+
+    private async Task OnWorkerChangedAsync(ChangeEventArgs e)
+    {
+        if (Guid.TryParse(e.Value?.ToString(), out var id))
+        {
+            _selectedWorkerId = id;
+            _uploadWorkerId = id.ToString();
+            await RefreshDataAsync();
+        }
+    }
+
+    private void OnUploadScopeChanged(ChangeEventArgs e)
+    {
+        if (Enum.TryParse<RuleSubjectScope>(e.Value?.ToString(), out var parsed)
+            && AllowedUploadScopes.Contains(parsed))
+        {
+            _uploadScope = parsed;
+        }
+    }
+
+    private async Task UploadAndSubmitCredentialAsync()
+    {
+        _errorMessage = null;
+        _feedbackMessage = null;
+
+        if (_selectedOrg is null)
+        {
+            _errorMessage = "No contractor organization is selected.";
+            return;
+        }
+
+        if (!AllowedUploadScopes.Contains(_uploadScope))
+        {
+            _errorMessage = "You are not authorized to submit credentials for that subject scope.";
+            return;
+        }
+
+        var subjectId = _uploadScope switch
+        {
+            RuleSubjectScope.ContractorOrg => _selectedOrg.ContractorOrgId,
+            RuleSubjectScope.Worker => _uploadWorkerId,
+            RuleSubjectScope.Equipment => _uploadEquipmentId,
+            _ => string.Empty
+        };
+
+        if (string.IsNullOrWhiteSpace(subjectId))
+        {
+            _errorMessage = "Select a target subject before uploading evidence.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_uploadRuleCode))
+        {
+            _errorMessage = "Enter a compliance rule code (e.g. WORK-AT-HEIGHT-INS).";
+            return;
+        }
+
+        _isBusy = true;
+        try
+        {
+            var stored = await JS.InvokeAsync<StoredBlobResultDto?>("documentaGatePass.uploadEvidence", _tenantId, "wallet-evidence-file");
+            if (stored is null || string.IsNullOrWhiteSpace(stored.StorageKey))
+            {
+                _errorMessage = "Select a valid PDF, JPEG, PNG, or WEBP certificate file before submitting.";
+                return;
+            }
+
+            await ActorService.RefreshAsync();
+            var issuedAtUtc = new DateTimeOffset(_uploadIssuedDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
+            DateTimeOffset? expiresAtUtc = _uploadExpiresDate.HasValue
+                ? new DateTimeOffset(_uploadExpiresDate.Value.ToDateTime(new TimeOnly(23, 59, 59), DateTimeKind.Utc))
+                : null;
+
+            await Sender.SendAsync(new SubmitCredentialCommand(
+                Guid.NewGuid(),
+                _tenantId,
+                _selectedOrg.ContractorOrgId,
+                _uploadScope,
+                subjectId,
+                _uploadRuleCode.Trim().ToUpperInvariant(),
+                stored.StorageKey,
+                stored.Sha256Hex,
+                stored.FileName,
+                stored.ContentType,
+                string.IsNullOrWhiteSpace(_uploadPolicyNumber) ? null : _uploadPolicyNumber.Trim(),
+                issuedAtUtc,
+                expiresAtUtc,
+                ActorService.TenantActor));
+
+            await RefreshDataAsync();
+            _feedbackMessage = $"Uploaded '{stored.FileName}' and submitted {_uploadRuleCode.Trim().ToUpperInvariant()} for compliance review.";
+        }
+        catch (DomainError ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException)
+        {
+            _errorMessage = $"Evidence upload failed: {ex.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task PrintStickersAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("documentaGatePass.printPage");
+        }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException)
+        {
+            // Ignore in headless / test environments.
+        }
+    }
+
+    private static string FormatExpiryCountdown(
+        ComplianceCredentialView? credential,
+        ComplianceRuleDefinition rule,
+        DateTimeOffset now)
+    {
+        if (credential is null)
+        {
+            return "Not submitted";
+        }
+
+        if (credential.ExpiresAtUtc is not { } expires)
+        {
+            return rule.RequiresExpiryDate ? "Expiry date missing" : "Valid (no expiry)";
+        }
+
+        if (expires <= now)
+        {
+            var expiredDays = Math.Max(0, (int)Math.Round((now - expires).TotalDays, MidpointRounding.AwayFromZero));
+            return string.Create(CultureInfo.InvariantCulture, $"Expired {expiredDays}d ago");
+        }
+
+        var daysRemaining = Math.Max(0, (int)Math.Round((expires - now).TotalDays, MidpointRounding.AwayFromZero));
+        return string.Create(CultureInfo.InvariantCulture, $"Expires in {daysRemaining}d");
+    }
+
+    private static string GetCredentialStatusBadgeClass(string statusText) => statusText switch
+    {
+        "Approved" => "badge-published",
+        "Submitted" => "badge-inreview",
+        "Rejected" or "Revoked" or "Missing" => "badge-overdue",
+        _ => "badge-archived"
+    };
+
+    private static string FormatClearance(ClearanceStatus status) => status switch
+    {
+        ClearanceStatus.Cleared => "Cleared",
+        ClearanceStatus.ExpiringSoon => "Expiring Soon",
+        _ => "Denied"
+    };
+
+    private static string GetClearanceBadgeClass(ClearanceStatus status) => status switch
+    {
+        ClearanceStatus.Cleared => "badge-published",
+        ClearanceStatus.ExpiringSoon => "badge-draft",
+        _ => "badge-overdue"
+    };
+
+    private void OnStoreChanged()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _ = InvokeAsync(async () =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            await RefreshDataAsync();
+            if (!_disposed)
+            {
+                StateHasChanged();
+            }
+        });
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        GatePassStore.Changed -= OnStoreChanged;
+    }
+}

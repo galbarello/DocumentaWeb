@@ -1019,3 +1019,271 @@ span.hash-code.hash-code-danger {
         grid-template-columns: 1fr;
     }
 }
+
+/* Phase 4: Mobile PWA GatePass, Scanner, Verdict Cards & Printable Stickers */
+.btn-lg {
+    padding: 12px 18px;
+    font-size: 15px;
+    min-height: 46px;
+}
+
+.connectivity-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    background: var(--bg-subtle);
+    color: var(--text-secondary);
+}
+
+.connectivity-pill.online {
+    background: var(--published-bg);
+    border-color: var(--success-border);
+    color: var(--published-text);
+}
+
+.connectivity-pill.offline {
+    background: var(--draft-bg);
+    border-color: var(--border-strong);
+    color: var(--draft-text);
+}
+
+.direction-toggle {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.direction-toggle .btn {
+    min-height: 48px;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.direction-toggle .btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+}
+
+.scanner-frame {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    max-height: 420px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-strong);
+    background: #0b0f17;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+}
+
+.scanner-frame video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.scanner-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    display: grid;
+    place-items: center;
+    padding: 18px;
+}
+
+.scanner-overlay::before {
+    content: "";
+    width: min(68%, 240px);
+    aspect-ratio: 1 / 1;
+    border: 2px solid rgba(255, 255, 255, 0.85);
+    border-radius: var(--radius-md);
+    box-shadow: 0 0 0 9999px rgba(13, 17, 23, 0.35);
+}
+
+.verdict-card {
+    border-radius: var(--radius-lg);
+    padding: 20px 22px;
+    border: 2px solid var(--border);
+    background: var(--bg-surface);
+    box-shadow: var(--shadow-md);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.verdict-granted {
+    background: var(--published-bg);
+    border-color: var(--success-text);
+    color: var(--published-text);
+}
+
+.verdict-denied {
+    background: var(--danger-soft);
+    border-color: var(--danger);
+    color: var(--danger);
+}
+
+.verdict-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.verdict-status {
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    line-height: 1.1;
+}
+
+.verdict-subject {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.verdict-meta {
+    font-size: 13px;
+    color: var(--text-secondary);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.verdict-deficiencies,
+.verdict-warnings {
+    margin: 4px 0 0;
+    padding-left: 18px;
+    font-size: 13px;
+}
+
+.qr-badge-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 18px;
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+/* Mandatory white quiet-zone so QR scanners read reliably in dark mode */
+.qr-svg-wrap {
+    background: #ffffff;
+    color: #111827;
+    padding: 14px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: fit-content;
+    max-width: 100%;
+    margin: 0 auto;
+}
+
+.qr-svg-wrap svg,
+.qr-svg-wrap img {
+    display: block;
+    max-width: 240px;
+    height: auto;
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px;
+}
+
+.tab-bar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+
+.sticker-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 14px;
+}
+
+.sticker-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 8px;
+    break-inside: avoid;
+}
+
+/* Suppress Blazor InteractiveServer reconnect/error overlays while operating offline */
+html.gp-offline #components-reconnect-modal,
+html.gp-offline #blazor-error-ui {
+    display: none !important;
+}
+
+@media (max-width: 768px) {
+    .btn,
+    .btn-lg,
+    .pill,
+    .input,
+    .select {
+        min-height: 44px;
+    }
+
+    .scanner-frame {
+        max-height: 60vh;
+    }
+
+    .sticker-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media print {
+    .sidebar,
+    .header-actions,
+    .toolbar,
+    .no-print {
+        display: none !important;
+    }
+
+    .app-shell {
+        display: block;
+    }
+
+    .main-content {
+        padding: 0;
+        max-width: none;
+    }
+
+    .sticker-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .sticker-card {
+        border: 1px solid #000;
+        box-shadow: none;
+        background: #fff;
+        color: #000;
+        page-break-inside: avoid;
+        break-inside: avoid;
+    }
+}
