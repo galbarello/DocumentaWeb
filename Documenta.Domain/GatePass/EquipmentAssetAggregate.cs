@@ -167,6 +167,55 @@ public sealed class EquipmentAssetAggregate : AggregateRoot
         });
     }
 
+    public void RecordPreUseCheck(
+        Guid checkId,
+        IReadOnlyList<ChecklistItemAnswer> items,
+        TenantActorContext actor,
+        DateTimeOffset? timestampUtc = null)
+    {
+        if (Status == EquipmentStatus.Revoked)
+        {
+            throw DomainError.Named("equipment-revoked", "Cannot record a pre-use checklist on revoked equipment.");
+        }
+
+        if (items is null || items.Count == 0)
+        {
+            throw DomainError.Named("empty-checklist", "At least one pre-use checklist item is required.");
+        }
+
+        var normalized = items
+            .Select(i => new ChecklistItemAnswer(
+                string.IsNullOrWhiteSpace(i.Code) ? "ITEM" : i.Code.Trim().ToUpperInvariant(),
+                string.IsNullOrWhiteSpace(i.Label) ? i.Code : i.Label.Trim(),
+                i.Passed,
+                i.IsCritical,
+                string.IsNullOrWhiteSpace(i.Notes) ? null : i.Notes.Trim()))
+            .ToList();
+
+        var criticalFailure = normalized.Any(i => i.IsCritical && !i.Passed);
+        var allPassed = normalized.All(i => i.Passed);
+        var resultingStatus = criticalFailure ? EquipmentStatus.MaintenanceHold : Status;
+        var nextBadgeVersion = criticalFailure && Status == EquipmentStatus.Operational
+            ? BadgeVersion + 1
+            : BadgeVersion;
+
+        ApplyChange(new EquipmentPreUseCheckRecordedEvent
+        {
+            CheckId = checkId == Guid.Empty ? Guid.NewGuid() : checkId,
+            EquipmentId = _id,
+            TenantId = TenantId,
+            ContractorOrgId = ContractorOrgId,
+            AllPassed = allPassed,
+            CriticalFailureDetected = criticalFailure,
+            ResultingStatus = resultingStatus,
+            BadgeVersion = nextBadgeVersion,
+            Items = normalized,
+            OccurredAtUtc = timestampUtc ?? DateTimeOffset.UtcNow,
+            ActorId = actor.ActorId,
+            ActorDisplayName = actor.DisplayName
+        });
+    }
+
     private static List<string> NormalizeProfiles(IEnumerable<string> codes) =>
         codes
             .Where(c => !string.IsNullOrWhiteSpace(c))
@@ -216,5 +265,11 @@ public sealed class EquipmentAssetAggregate : AggregateRoot
             e.ActorId,
             e.ActorDisplayName,
             e.OccurredAtUtc);
+    }
+
+    private void Apply(EquipmentPreUseCheckRecordedEvent e)
+    {
+        Status = e.ResultingStatus;
+        BadgeVersion = e.BadgeVersion;
     }
 }

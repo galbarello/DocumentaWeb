@@ -1,3 +1,5 @@
+using Documenta.Domain.Documents;
+using Documenta.Domain.ReadModels;
 using Documenta.Infrastructure.Observability;
 
 namespace Documenta.Domain.GatePass;
@@ -29,8 +31,10 @@ public sealed record ClearanceDecision(
     IReadOnlyList<ClearanceWarning> Warnings,
     DateTimeOffset EvaluatedAtUtc);
 
-public sealed class ClearanceEvaluator(IGatePassReadStore readStore)
+public sealed class ClearanceEvaluator(IGatePassReadStore readStore, IDocumentReadStore? documentReadStore = null)
 {
+    public const string PolicyAcknowledgementRulePrefix = "POLICY-ACK:";
+
     public async Task<ClearanceDecision> EvaluateWorkerAsync(
         string tenantId,
         Guid workerId,
@@ -57,6 +61,7 @@ public sealed class ClearanceEvaluator(IGatePassReadStore readStore)
             inactiveReason: $"Worker status is {worker.Status}.",
             worker.AssignedProfileCodes,
             worker.Waivers,
+            worker.PolicyAcknowledgements ?? [],
             siteId,
             now,
             ct).ConfigureAwait(false);
@@ -88,6 +93,7 @@ public sealed class ClearanceEvaluator(IGatePassReadStore readStore)
             inactiveReason: $"Equipment status is {equipment.Status}.",
             equipment.AssignedProfileCodes,
             equipment.Waivers,
+            [],
             siteId,
             now,
             ct).ConfigureAwait(false);
@@ -104,6 +110,7 @@ public sealed class ClearanceEvaluator(IGatePassReadStore readStore)
         string inactiveReason,
         IReadOnlyList<string> assignedProfileCodes,
         IReadOnlyList<TemporaryWaiver> waivers,
+        IReadOnlyList<PolicyAcknowledgement> policyAcknowledgements,
         string? siteId,
         DateTimeOffset now,
         CancellationToken ct)
@@ -190,6 +197,52 @@ public sealed class ClearanceEvaluator(IGatePassReadStore readStore)
 
         foreach (var rule in applicableRules)
         {
+            if (subjectScope == RuleSubjectScope.Worker
+                && rule.RuleCode.StartsWith(PolicyAcknowledgementRulePrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                var docIdPart = rule.RuleCode[PolicyAcknowledgementRulePrefix.Length..].Trim();
+                if (Guid.TryParse(docIdPart, out var policyDocId))
+                {
+                    var policyDoc = documentReadStore?.GetDocument(policyDocId);
+                    var ack = policyAcknowledgements.FirstOrDefault(a => a.PolicyDocumentId == policyDocId);
+                    var requiredVersion = policyDoc is not null && policyDoc.Status == DocumentStatus.Published
+                        ? policyDoc.Version
+                        : (int?)null;
+
+                    var isSatisfied = ack is not null
+                        && (requiredVersion is null || ack.PolicyVersion >= requiredVersion.Value);
+
+                    if (isSatisfied)
+                    {
+                        continue;
+                    }
+
+                    var policyWaiver = waivers.FirstOrDefault(w =>
+                        string.Equals(w.RuleCode, rule.RuleCode, StringComparison.OrdinalIgnoreCase)
+                        && w.ExpiresAtUtc > now);
+                    if (policyWaiver is not null)
+                    {
+                        usedWaiver = true;
+                        validUntil = MinDate(validUntil, policyWaiver.ExpiresAtUtc);
+                        warnings.Add(new ClearanceWarning(
+                            rule.RuleCode,
+                            rule.DisplayName,
+                            $"Temporary waiver granted by {policyWaiver.GrantedByDisplayName} until {policyWaiver.ExpiresAtUtc:yyyy-MM-dd HH:mm} UTC: {policyWaiver.Justification}",
+                            policyWaiver.ExpiresAtUtc));
+                        continue;
+                    }
+
+                    var policyReason = policyDoc is not null && ack is not null && requiredVersion is not null
+                        ? $"Host policy '{policyDoc.Title}' was updated to v{requiredVersion.Value}; worker acknowledged v{ack.PolicyVersion} and must re-acknowledge."
+                        : policyDoc is not null
+                            ? $"Worker has not acknowledged required Host policy '{policyDoc.Title}' (v{policyDoc.Version})."
+                            : $"Worker has not acknowledged required Host policy ({rule.DisplayName}).";
+
+                    deficiencies.Add(new ClearanceDeficiency(rule.RuleCode, rule.DisplayName, rule.AppliesTo, policyReason));
+                    continue;
+                }
+            }
+
             var expectedSubjectId = rule.AppliesTo == RuleSubjectScope.ContractorOrg ? contractorOrgId : subjectId;
             var matching = allCredentials
                 .Where(c => c.SubjectScope == rule.AppliesTo

@@ -1,9 +1,12 @@
 @page "/host/reviews"
 @using System.Globalization
+@using Documenta.Web.Ai
 @implements IDisposable
 @inject IGatePassReadStore GatePassStore
 @inject ISender Sender
 @inject ICurrentActorService ActorService
+@inject CredentialPreVerificationCoordinator PreVerifyCoordinator
+@inject IDocumentPreVerificationStore PreVerifyStore
 
 <PageTitle>Review Inbox — Documenta GatePass</PageTitle>
 
@@ -159,11 +162,58 @@ else if (!CanReview)
                            rel="noopener noreferrer">
                             Download / Preview Evidence
                         </a>
+                        @if (CanReview)
+                        {
+                            <button type="button"
+                                    class="btn btn-sm"
+                                    @onclick="() => RunAiPreVerifyAsync(cred)"
+                                    disabled="@_isBusy">
+                                AI Pre-Verify
+                            </button>
+                        }
                         @if (isSeedFile)
                         {
                             <span class="muted" style="font-size: 12px;">(seeded demo metadata — not uploaded to blob storage)</span>
                         }
                     </div>
+
+                    @if (_preVerifications.TryGetValue(cred.Id, out var ai))
+                    {
+                        <div style="padding: 10px 12px; border-radius: var(--radius-sm); background: var(--bg-subtle); border: 1px solid var(--border); margin-bottom: 12px; font-size: 12px;">
+                            <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 6px;">
+                                <strong>AI Pre-Verification Assistant</strong>
+                                <span class="badge badge-inreview">@ai.Provider</span>
+                                <span class="badge badge-archived">Confidence: @((int)Math.Round(ai.ConfidenceScore * 100))%</span>
+                                @if (!string.IsNullOrWhiteSpace(ai.ExtractedPolicyNumber))
+                                {
+                                    <span>Extracted Policy: <code>@ai.ExtractedPolicyNumber</code></span>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(ai.ExtractedTaxId))
+                                {
+                                    <span>Tax ID: <code>@ai.ExtractedTaxId</code></span>
+                                }
+                                @if (ai.ExtractedExpiresAtUtc is not null)
+                                {
+                                    <span>Extracted Expiry: <strong>@ai.ExtractedExpiresAtUtc.Value.ToUniversalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</strong></span>
+                                }
+                            </div>
+                            <div class="muted">@ai.Summary</div>
+                            @if (ai.Mismatches.Count > 0)
+                            {
+                                <div class="alert alert-error" style="margin-top: 8px; margin-bottom: 0; padding: 8px 10px;">
+                                    <div>
+                                        <strong>Discrepancies Flagged (@ai.Mismatches.Count):</strong>
+                                        <ul style="margin: 4px 0 0 18px; padding: 0;">
+                                            @foreach (var mismatch in ai.Mismatches)
+                                            {
+                                                <li>@mismatch</li>
+                                            }
+                                        </ul>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
 
                     @if (!string.IsNullOrWhiteSpace(cred.ReviewedByDisplayName) || !string.IsNullOrWhiteSpace(cred.ReviewNotes))
                     {
@@ -256,6 +306,7 @@ else if (!CanReview)
     private Dictionary<string, string> _workerNames = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, string> _equipmentLabels = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, string> _orgNames = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<Guid, DocumentPreVerificationResult> _preVerifications = [];
     private readonly Dictionary<Guid, ReviewDraft> _drafts = [];
 
     private CredentialStatus? _statusFilter = CredentialStatus.Submitted;
@@ -320,6 +371,9 @@ else if (!CanReview)
         var orgs = await GatePassStore.GetContractorOrgsAsync(_tenantId);
         _orgNames = orgs.ToDictionary(o => o.ContractorOrgId, o => o.Name, StringComparer.OrdinalIgnoreCase);
 
+        var aiResults = await PreVerifyStore.GetAllForTenantAsync(_tenantId);
+        _preVerifications = aiResults.ToDictionary(r => r.CredentialId, r => r);
+
         foreach (var cred in _allCredentials)
         {
             _ = GetOrCreateDraft(cred);
@@ -358,6 +412,33 @@ else if (!CanReview)
             await RefreshAsync();
             StateHasChanged();
         });
+    }
+
+    private async Task RunAiPreVerifyAsync(ComplianceCredentialView cred)
+    {
+        _errorMessage = null;
+        _feedbackMessage = null;
+        _isBusy = true;
+        try
+        {
+            var result = await PreVerifyCoordinator.PreVerifyCredentialAsync(_tenantId, cred.Id);
+            _preVerifications[cred.Id] = result;
+            _feedbackMessage = result.Mismatches.Count > 0
+                ? $"AI Pre-Verify flagged {result.Mismatches.Count} discrepancy(ies) on {cred.FileName}. Review carefully before approving."
+                : $"AI Pre-Verify completed for {cred.FileName} ({(int)Math.Round(result.ConfidenceScore * 100)}% confidence). Human approval is still required.";
+        }
+        catch (DomainError ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"AI Pre-Verify failed: {ex.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
     }
 
     private async Task ApproveCredentialAsync(ComplianceCredentialView cred)

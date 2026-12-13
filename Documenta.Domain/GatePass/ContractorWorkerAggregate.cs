@@ -18,6 +18,7 @@ public sealed class ContractorWorkerAggregate : AggregateRoot
     private Guid _id;
     private readonly HashSet<string> _profileCodes = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, TemporaryWaiver> _waivers = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<Guid, PolicyAcknowledgement> _policyAcknowledgements = [];
 
     public override Guid Id => _id;
     public string TenantId { get; private set; } = string.Empty;
@@ -29,6 +30,7 @@ public sealed class ContractorWorkerAggregate : AggregateRoot
     public int BadgeVersion { get; private set; } = 1;
     public IReadOnlyCollection<string> AssignedProfileCodes => _profileCodes;
     public IReadOnlyCollection<TemporaryWaiver> Waivers => _waivers.Values;
+    public IReadOnlyCollection<PolicyAcknowledgement> PolicyAcknowledgements => _policyAcknowledgements.Values;
 
     public ContractorWorkerAggregate()
     {
@@ -178,6 +180,46 @@ public sealed class ContractorWorkerAggregate : AggregateRoot
         });
     }
 
+    public void AcknowledgePolicy(
+        Guid policyDocumentId,
+        int policyVersion,
+        string policyTitle,
+        TenantActorContext actor,
+        DateTimeOffset? timestampUtc = null)
+    {
+        if (Status == SubjectStatus.Revoked)
+        {
+            throw DomainError.Named("worker-revoked", "Revoked workers cannot acknowledge safety policies.");
+        }
+
+        if (policyDocumentId == Guid.Empty)
+        {
+            throw DomainError.Named("empty-policy-id", "Policy document ID cannot be empty.");
+        }
+
+        if (policyVersion < 0)
+        {
+            throw DomainError.Named("invalid-policy-version", "Policy version must be non-negative.");
+        }
+
+        if (string.IsNullOrWhiteSpace(policyTitle))
+        {
+            throw DomainError.Named("empty-policy-title", "Policy title is required.");
+        }
+
+        ApplyChange(new WorkerPolicyAcknowledgedEvent
+        {
+            WorkerId = _id,
+            TenantId = TenantId,
+            PolicyDocumentId = policyDocumentId,
+            PolicyVersion = policyVersion,
+            PolicyTitle = policyTitle.Trim(),
+            OccurredAtUtc = timestampUtc ?? DateTimeOffset.UtcNow,
+            ActorId = actor.ActorId,
+            ActorDisplayName = actor.DisplayName
+        });
+    }
+
     private static List<string> NormalizeProfiles(IEnumerable<string> codes) =>
         codes
             .Where(c => !string.IsNullOrWhiteSpace(c))
@@ -224,6 +266,17 @@ public sealed class ContractorWorkerAggregate : AggregateRoot
             e.RuleCode,
             e.ExpiresAtUtc,
             e.Justification,
+            e.ActorId,
+            e.ActorDisplayName,
+            e.OccurredAtUtc);
+    }
+
+    private void Apply(WorkerPolicyAcknowledgedEvent e)
+    {
+        _policyAcknowledgements[e.PolicyDocumentId] = new PolicyAcknowledgement(
+            e.PolicyDocumentId,
+            e.PolicyVersion,
+            e.PolicyTitle,
             e.ActorId,
             e.ActorDisplayName,
             e.OccurredAtUtc);

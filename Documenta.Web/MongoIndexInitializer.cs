@@ -46,6 +46,11 @@ internal sealed class MongoIndexInitializer(
             await webhookStore.EnsureIndexesAsync(cancellationToken).ConfigureAwait(false);
         }
 
+        if (services.GetService<MongoDocumentPreVerificationStore>() is { } preVerificationStore)
+        {
+            await preVerificationStore.EnsureIndexesAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         logger.LogInformation("MongoDB indexes are ready.");
     }
 

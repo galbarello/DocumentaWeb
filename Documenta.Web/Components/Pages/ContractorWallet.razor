@@ -1,7 +1,10 @@
 @page "/contractor/wallet"
 @using System.Globalization
+@using Documenta.Domain.Documents
+@using Documenta.Domain.ReadModels
 @implements IDisposable
 @inject IGatePassReadStore GatePassStore
+@inject IDocumentReadStore DocumentReadStore
 @inject ClearanceEvaluator ClearanceEvaluator
 @inject GateQrTokenService TokenService
 @inject GateQrRenderer QrRenderer
@@ -407,6 +410,59 @@
             </div>
         }
 
+        @if (_selectedWorker is not null && _publishedPolicies.Count > 0)
+        {
+            <div class="panel" style="margin-top: 20px;">
+                <div class="panel-header">
+                    <h2 class="panel-title">Host Safety Policies &amp; Inductions (@_publishedPolicies.Count)</h2>
+                    <span class="muted" style="font-size: 12px;">Read &amp; acknowledge required site policies for @_selectedWorker.FullName</span>
+                </div>
+                <div style="display: grid; gap: 10px;">
+                    @foreach (var policy in _publishedPolicies)
+                    {
+                        var ack = (_selectedWorker.PolicyAcknowledgements ?? [])
+                            .FirstOrDefault(a => a.PolicyDocumentId == policy.Id);
+                        var isUpToDate = ack is not null && ack.PolicyVersion >= policy.Version;
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-subtle);">
+                            <div>
+                                <strong>@policy.Title</strong>
+                                <span class="version-badge" style="margin-left: 6px;">v@(policy.Version)</span>
+                                <div class="muted" style="font-size: 12px;">
+                                    @if (isUpToDate && ack is not null)
+                                    {
+                                        <span>Acknowledged v@(ack.PolicyVersion) on @ack.AcknowledgedAtUtc.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture)</span>
+                                    }
+                                    else if (ack is not null)
+                                    {
+                                        <span>Previously acknowledged v@(ack.PolicyVersion) — re-acknowledgement required for v@(policy.Version)</span>
+                                    }
+                                    else
+                                    {
+                                        <span>Not yet acknowledged</span>
+                                    }
+                                </div>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                @if (isUpToDate)
+                                {
+                                    <span class="badge badge-published">Acknowledged</span>
+                                }
+                                else
+                                {
+                                    <button type="button"
+                                            class="btn btn-sm btn-primary"
+                                            @onclick="() => AcknowledgePolicyAsync(policy)"
+                                            disabled="@_isBusy">
+                                        Acknowledge v@(policy.Version)
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+
         <div class="panel" style="margin-top: 20px;">
             <div class="panel-header">
                 <h2 class="panel-title">Equipment Assets &amp; Printable QR Stickers (@_equipmentCards.Count)</h2>
@@ -471,6 +527,40 @@
                                     </div>
                                 </div>
                             }
+
+                            @{
+                                var checkDraft = GetOrCreateChecklistDraft(eq.Equipment.Id);
+                            }
+                            <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); text-align: left; font-size: 12px;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                                    <strong>Daily Pre-Use Safety Check</strong>
+                                    @if (eq.Equipment.LastPreUseCheckUtc is not null)
+                                    {
+                                        <span class="badge @(eq.Equipment.LastPreUseCheckPassed == true ? "badge-published" : "badge-overdue")">
+                                            @(eq.Equipment.LastPreUseCheckPassed == true ? "Last: Pass" : "Last: Fail")
+                                        </span>
+                                    }
+                                </div>
+                                <label style="display: flex; align-items: center; gap: 6px; margin-bottom: 4px;">
+                                    <input type="checkbox" @bind="checkDraft.HydraulicsOk" />
+                                    <span>Hydraulics &amp; Structure OK (Critical)</span>
+                                </label>
+                                <label style="display: flex; align-items: center; gap: 6px; margin-bottom: 4px;">
+                                    <input type="checkbox" @bind="checkDraft.BrakesOk" />
+                                    <span>Brakes &amp; Stabilizers OK (Critical)</span>
+                                </label>
+                                <label style="display: flex; align-items: center; gap: 6px; margin-bottom: 8px;">
+                                    <input type="checkbox" @bind="checkDraft.EmergencyStopOk" />
+                                    <span>Emergency Stop &amp; Guards OK (Critical)</span>
+                                </label>
+                                <button type="button"
+                                        class="btn btn-sm"
+                                        style="width: 100%;"
+                                        @onclick="() => SubmitEquipmentPreUseCheckAsync(eq.Equipment)"
+                                        disabled="@(_isBusy || eq.Equipment.Status == EquipmentStatus.Revoked)">
+                                    Submit Pre-Use Check
+                                </button>
+                            </div>
                         </div>
                     }
                 </div>
@@ -491,6 +581,13 @@
         EquipmentView Equipment,
         ClearanceDecision Decision,
         string? QrSvg);
+
+    private sealed class EquipmentChecklistDraft
+    {
+        public bool HydraulicsOk { get; set; } = true;
+        public bool BrakesOk { get; set; } = true;
+        public bool EmergencyStopOk { get; set; } = true;
+    }
 
     private sealed record StoredBlobResultDto(
         string StorageKey,
@@ -516,6 +613,8 @@
     private IReadOnlyList<ComplianceCredentialView> _orgCredentials = [];
     private IReadOnlyList<ChecklistRow> _checklist = [];
     private IReadOnlyList<EquipmentStickerCard> _equipmentCards = [];
+    private IReadOnlyList<DocumentView> _publishedPolicies = [];
+    private readonly Dictionary<Guid, EquipmentChecklistDraft> _equipmentCheckDrafts = [];
 
     private RuleSubjectScope _uploadScope = RuleSubjectScope.Worker;
     private string _uploadWorkerId = string.Empty;
@@ -689,6 +788,11 @@
 
         await EvaluateWorkerBadgeAndChecklistAsync();
         await EvaluateEquipmentStickersAsync();
+        _publishedPolicies = DocumentReadStore.GetAllDocuments()
+            .Where(d => d.Status == DocumentStatus.Published
+                && string.Equals(d.TenantId, _tenantId, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(d => d.Title, StringComparer.OrdinalIgnoreCase)
+            .ToList();
     }
 
     private WorkerView? ResolveSelectedWorker(IReadOnlyList<WorkerView> workers, TenantActorContext actor)
@@ -950,6 +1054,101 @@
         catch (Exception ex) when (ex is JSException or InvalidOperationException)
         {
             _errorMessage = $"Evidence upload failed: {ex.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private EquipmentChecklistDraft GetOrCreateChecklistDraft(Guid equipmentId)
+    {
+        if (!_equipmentCheckDrafts.TryGetValue(equipmentId, out var draft))
+        {
+            draft = new EquipmentChecklistDraft();
+            _equipmentCheckDrafts[equipmentId] = draft;
+        }
+        return draft;
+    }
+
+    private async Task AcknowledgePolicyAsync(DocumentView policy)
+    {
+        if (_selectedWorker is null)
+        {
+            return;
+        }
+
+        _errorMessage = null;
+        _feedbackMessage = null;
+        _isBusy = true;
+        try
+        {
+            await ActorService.RefreshAsync();
+            await Sender.SendAsync(new AcknowledgeWorkerPolicyCommand(
+                _selectedWorker.Id,
+                _tenantId,
+                _selectedWorker.Version,
+                policy.Id,
+                policy.Version,
+                policy.Title,
+                ActorService.TenantActor));
+
+            await RefreshDataAsync();
+            _feedbackMessage = $"Acknowledged Host policy '{policy.Title}' (v{policy.Version}) for {_selectedWorker.FullName}.";
+        }
+        catch (DomainError ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        catch (ConcurrencyException ex)
+        {
+            _errorMessage = ex.Message;
+            await RefreshDataAsync();
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task SubmitEquipmentPreUseCheckAsync(EquipmentView eq)
+    {
+        _errorMessage = null;
+        _feedbackMessage = null;
+        _isBusy = true;
+        try
+        {
+            await ActorService.RefreshAsync();
+            var draft = GetOrCreateChecklistDraft(eq.Id);
+            IReadOnlyList<ChecklistItemAnswer> items =
+            [
+                new("HYDRAULICS", "Hydraulics & Structure", draft.HydraulicsOk, IsCritical: true),
+                new("BRAKES", "Brakes & Stabilizers", draft.BrakesOk, IsCritical: true),
+                new("ESTOP", "Emergency Stop & Guards", draft.EmergencyStopOk, IsCritical: true)
+            ];
+
+            await Sender.SendAsync(new RecordEquipmentPreUseCheckCommand(
+                Guid.NewGuid(),
+                eq.Id,
+                _tenantId,
+                eq.Version,
+                items,
+                ActorService.TenantActor));
+
+            await RefreshDataAsync();
+            var criticalFailed = items.Any(i => i.IsCritical && !i.Passed);
+            _feedbackMessage = criticalFailed
+                ? $"Critical safety failure recorded on {eq.Label}. Asset automatically placed on MaintenanceHold and QR sticker invalidated."
+                : $"Daily pre-use safety checklist PASSED for {eq.Label}.";
+        }
+        catch (DomainError ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        catch (ConcurrencyException ex)
+        {
+            _errorMessage = ex.Message;
+            await RefreshDataAsync();
         }
         finally
         {

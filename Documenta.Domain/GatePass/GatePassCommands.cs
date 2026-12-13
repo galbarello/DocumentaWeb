@@ -368,3 +368,38 @@ public sealed class RecordGateCheckCommand(
     public DateTimeOffset? SyncedAtUtc { get; } = syncedAtUtc;
     public TenantActorContext Actor { get; } = actor;
 }
+
+// --- Policy Read-Acknowledgement & Equipment Pre-Use Safety Checklists (Phase 7) ---
+public sealed class AcknowledgeWorkerPolicyCommand(
+    Guid workerId,
+    string tenantId,
+    int expectedVersion,
+    Guid policyDocumentId,
+    int policyVersion,
+    string policyTitle,
+    TenantActorContext actor) : Command
+{
+    public Guid WorkerId { get; } = workerId;
+    public string TenantId { get; } = tenantId;
+    public int ExpectedVersion { get; } = expectedVersion;
+    public Guid PolicyDocumentId { get; } = policyDocumentId;
+    public int PolicyVersion { get; } = policyVersion;
+    public string PolicyTitle { get; } = policyTitle;
+    public TenantActorContext Actor { get; } = actor;
+}
+
+public sealed class RecordEquipmentPreUseCheckCommand(
+    Guid checkId,
+    Guid equipmentId,
+    string tenantId,
+    int expectedVersion,
+    IReadOnlyList<ChecklistItemAnswer> items,
+    TenantActorContext actor) : Command
+{
+    public Guid CheckId { get; } = checkId;
+    public Guid EquipmentId { get; } = equipmentId;
+    public string TenantId { get; } = tenantId;
+    public int ExpectedVersion { get; } = expectedVersion;
+    public IReadOnlyList<ChecklistItemAnswer> Items { get; } = items;
+    public TenantActorContext Actor { get; } = actor;
+}
