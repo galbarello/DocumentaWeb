@@ -1,5 +1,6 @@
 using Documenta.Infrastructure.Normalization;
 using System.Buffers.Text;
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -51,6 +52,7 @@ public sealed class GateQrTokenService(
     ClearanceEvaluator clearanceEvaluator)
 {
     private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
+    private readonly ConcurrentDictionary<string, ECParameters> _verifyKeyParamsCache = new(StringComparer.Ordinal);
 
     private sealed record JwsHeader(
         [property: JsonPropertyName("alg")] string Alg,
@@ -69,7 +71,7 @@ public sealed class GateQrTokenService(
 
         var now = nowUtc ?? DateTimeOffset.UtcNow;
         var decision = await clearanceEvaluator
-            .EvaluateWorkerAsync(normalizedTenant, workerId, siteId, now, ct)
+            .EvaluateWorkerAsync(worker, siteId, now, ct)
             .ConfigureAwait(false);
 
         return await IssueTokenCoreAsync(
@@ -99,7 +101,7 @@ public sealed class GateQrTokenService(
 
         var now = nowUtc ?? DateTimeOffset.UtcNow;
         var decision = await clearanceEvaluator
-            .EvaluateEquipmentAsync(normalizedTenant, equipmentId, siteId, now, ct)
+            .EvaluateEquipmentAsync(equipment, siteId, now, ct)
             .ConfigureAwait(false);
 
         return await IssueTokenCoreAsync(
@@ -204,7 +206,7 @@ public sealed class GateQrTokenService(
         }
     }
 
-    private static GateQrVerificationResult? ValidateSignature(string[] parts, TenantSigningKeyRecord key, string keyId)
+    private GateQrVerificationResult? ValidateSignature(string[] parts, TenantSigningKeyRecord key, string keyId)
     {
         byte[] signatureBytes;
         try
@@ -421,15 +423,20 @@ public sealed class GateQrTokenService(
             ByteLength: Encoding.UTF8.GetByteCount(token));
     }
 
-    private static bool VerifyEs256Signature(TenantSigningKeyRecord key, byte[] signingInput, byte[] signatureBytes)
+    private bool VerifyEs256Signature(TenantSigningKeyRecord key, byte[] signingInput, byte[] signatureBytes)
     {
-        var xBytes = Base64Url.DecodeFromChars(key.X);
-        var yBytes = Base64Url.DecodeFromChars(key.Y);
-        var parameters = new ECParameters
-        {
-            Curve = ECCurve.NamedCurves.nistP256,
-            Q = new ECPoint { X = xBytes, Y = yBytes }
-        };
+        var cacheKey = $"{key.TenantId}:{key.KeyId}";
+        var parameters = _verifyKeyParamsCache.GetOrAdd(
+            cacheKey,
+            _ => new ECParameters
+            {
+                Curve = ECCurve.NamedCurves.nistP256,
+                Q = new ECPoint
+                {
+                    X = Base64Url.DecodeFromChars(key.X),
+                    Y = Base64Url.DecodeFromChars(key.Y)
+                }
+            });
 
         using var ecdsa = ECDsa.Create(parameters);
         return ecdsa.VerifyData(

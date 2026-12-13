@@ -133,7 +133,7 @@ public sealed partial class GateCheckService
         CancellationToken ct)
     {
         var normSite = SlugNormalizer.Normalize(item.SiteId);
-        var gateAggregateId = GateCheckAggregate.GetSiteStreamId(normTenant, normSite);
+        var gateAggregateId = GateCheckAggregate.GetGateStreamId(normTenant, normSite, item.GateId);
         var verification = await tokenService
             .VerifyTokenAsync(normTenant, item.Token, item.ScannedAtUtc, validateExpiry: false, ct)
             .ConfigureAwait(false);
@@ -244,13 +244,17 @@ public sealed partial class GateCheckService
     {
         if (verifiedScope == RuleSubjectScope.Worker)
         {
-            var decision = await clearanceEvaluator.EvaluateWorkerAsync(normTenant, verifiedGuid, normSite, now, ct).ConfigureAwait(false);
             var worker = await readStore.GetWorkerByIdAsync(normTenant, verifiedGuid, ct).ConfigureAwait(false);
+            var decision = worker is not null
+                ? await clearanceEvaluator.EvaluateWorkerAsync(worker, normSite, now, ct).ConfigureAwait(false)
+                : await clearanceEvaluator.EvaluateWorkerAsync(normTenant, verifiedGuid, normSite, now, ct).ConfigureAwait(false);
             return (decision, worker?.PhotoStorageKey, worker?.FullName ?? FallbackLabel(claims.Lbl), worker?.ContractorOrgId ?? claims.Org);
         }
 
-        var eqDecision = await clearanceEvaluator.EvaluateEquipmentAsync(normTenant, verifiedGuid, normSite, now, ct).ConfigureAwait(false);
         var eq = await readStore.GetEquipmentByIdAsync(normTenant, verifiedGuid, ct).ConfigureAwait(false);
+        var eqDecision = eq is not null
+            ? await clearanceEvaluator.EvaluateEquipmentAsync(eq, normSite, now, ct).ConfigureAwait(false)
+            : await clearanceEvaluator.EvaluateEquipmentAsync(normTenant, verifiedGuid, normSite, now, ct).ConfigureAwait(false);
         return (eqDecision, null, eq?.Label ?? FallbackLabel(claims.Lbl), eq?.ContractorOrgId ?? claims.Org);
     }
 

@@ -1,7 +1,7 @@
-# DocumentaWeb Performance & Capacity Report (phase1-baseline)
+# DocumentaWeb Performance & Capacity Report (phase2-optimized)
 
-- **Generated:** `2026-12-13T16:25:41.670364+00:00`
-- **Commit:** `21cfb6b`
+- **Generated:** `2026-12-13T19:04:03.068997+00:00`
+- **Commit:** `2342eb4`
 - **Container Limits:** `web` 1.0 CPU / 512 MB | `mongo` 1.0 CPU / 1024 MB | `minio` 1.0 CPU / 512 MB
 - **Seeded Dataset:** `{"orgs": 12, "workers": 120, "equipment": 36, "qrTokens": 156, "initialScans": 360}`
 
@@ -9,53 +9,53 @@
 
 | Metric | Measured Value |
 |---|---:|
-| Mixed Max Sustainable Concurrent Users (within P95 ≤ 250ms & Err ≤ 1%) | **10 VUs** |
-| Mixed Max Sustainable Throughput (within SLO) | **102.6 req/s** |
-| Mixed Peak Observed Throughput (saturation ceiling) | **102.6 req/s** |
-| Read/Clearance Stress Avg Throughput | **199.23 req/s** |
-| Read Clearance P95 Latency | **908.16 ms** |
-| Read Gate Logs P95 Latency | **896.14 ms** |
-| Gate Scan Write Burst Avg Throughput | **80.18 scans/s** |
-| Gate Scan Write Burst P95 Latency | **3326.32 ms** |
+| Mixed Max Sustainable Concurrent Users (within P95 ≤ 250ms & Err ≤ 1%) | **160 VUs** |
+| Mixed Max Sustainable Throughput (within SLO) | **1071.9 req/s** |
+| Mixed Peak Observed Throughput (saturation ceiling) | **1071.9 req/s** |
+| Read/Clearance Stress Avg Throughput | **606.37 req/s** |
+| Read Clearance P95 Latency | **300.77 ms** |
+| Read Gate Logs P95 Latency | **319.74 ms** |
+| Gate Scan Write Burst Avg Throughput | **449.64 scans/s** |
+| Gate Scan Write Burst P95 Latency | **487.64 ms** |
 | Gate Scan `409 Concurrency` Conflicts | **0** |
-| Auth Concurrency Avg Throughput | **788.79 req/s** |
-| Auth Refresh P95 Latency | **607.23 ms** |
-| Blazor SSR & Static Assets Avg Throughput | **40.7 req/s** |
+| Auth Concurrency Avg Throughput | **781.59 req/s** |
+| Auth Refresh P95 Latency | **585.5 ms** |
+| Blazor SSR & Static Assets Avg Throughput | **1096.08 req/s** |
 
 ## Headline P1 Metrics — Resource Efficiency
 
 | Metric | Measured Value |
 |---|---:|
-| Mixed Web CPU per Request | **11.87 CPU-ms/req** |
-| Mixed MongoDB CPU per Request | **3.904 CPU-ms/req** |
-| Mixed MongoDB Ops per Request | **6.87 ops/req** |
-| Mixed Web Peak Memory RSS | **462.53 MB** |
-| Gate Scan Web CPU per Scan | **12.228 CPU-ms/scan** |
-| Gate Scan MongoDB Ops per Scan | **14.78 ops/scan** |
-| Soak Web Peak Memory RSS | **486.12 MB** |
-| Soak Memory Slope | **-7.73 MB/min** |
-| Soak P95 Latency | **2521.42 ms** |
+| Mixed Web CPU per Request | **1.171 CPU-ms/req** |
+| Mixed MongoDB CPU per Request | **0.645 CPU-ms/req** |
+| Mixed MongoDB Ops per Request | **3.12 ops/req** |
+| Mixed Web Peak Memory RSS | **170.71 MB** |
+| Gate Scan Web CPU per Scan | **2.206 CPU-ms/scan** |
+| Gate Scan MongoDB Ops per Scan | **7.01 ops/scan** |
+| Soak Web Peak Memory RSS | **180.15 MB** |
+| Soak Memory Slope | **2.71 MB/min** |
+| Soak P95 Latency | **9.68 ms** |
 
 ## Mixed Concurrency Capacity Ladder (`03-mixed-capacity-breakpoint`)
 
 | Concurrent VUs | Requests | RPS | P50 (ms) | P95 (ms) | P99 (ms) | Error % | Within SLO |
 |---:|---:|---:|---:|---:|---:|---:|:---:|
-| 10 | 1026 | 102.6 | 22.69 | 191.22 | 330.64 | 0% | PASS |
-| 15 | 1002 | 100.2 | 48.3 | 376.77 | 525.74 | 0% | BREACH |
-| 20 | 830 | 83 | 53.96 | 837.39 | 1263.46 | 0% | BREACH |
-| 30 | 860 | 86 | 54.48 | 1264.68 | 1548.71 | 0% | BREACH |
-| 50 | 964 | 96.4 | 62.43 | 2654.08 | 3270.61 | 0% | BREACH |
-| 80 | 835 | 83.5 | 143.74 | 4547.61 | 5622.08 | 0% | BREACH |
-| 120 | 994 | 99.4 | 145.96 | 6424.3 | 7155.17 | 0% | BREACH |
-| 160 | 970 | 97 | 331.1 | 7534.69 | 8837.34 | 0% | BREACH |
+| 10 | 1787 | 178.7 | 1.95 | 10.19 | 23.86 | 0% | PASS |
+| 15 | 2652 | 265.2 | 2.18 | 9.62 | 28.28 | 0% | PASS |
+| 20 | 3622 | 362.2 | 1.97 | 7.6 | 12.65 | 0% | PASS |
+| 30 | 5139 | 513.9 | 1.82 | 8.65 | 48.31 | 0% | PASS |
+| 50 | 7336 | 733.6 | 5.83 | 45.55 | 129.89 | 0% | PASS |
+| 80 | 9996 | 999.6 | 18.16 | 60.16 | 141.92 | 0% | PASS |
+| 120 | 10550 | 1055 | 44.76 | 146.43 | 246.79 | 0% | PASS |
+| 160 | 10719 | 1071.9 | 68.5 | 241.32 | 387.08 | 0% | PASS |
 
 ## Scenario Overview
 
 | Scenario | Total Reqs | Avg RPS | P50 (ms) | P95 (ms) | P99 (ms) | Err % | Web CPU Avg/Peak | Web Mem Peak | Mongo Ops/Req |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `01-read-clearance-stress` | 13952 | 199.23 | 209.23 | 938.3 | 1227.2 | 0% | 96.54% / 103.87% | 159.49 MB | 4.71 |
-| `02-gate-scan-burst` | 5614 | 80.18 | 305.68 | 3326.32 | 3709.61 | 0% | 95.88% / 101.9% | 202.38 MB | 14.78 |
-| `03-mixed-capacity-breakpoint` | 7481 | 77.92 | 60.8 | 4061.68 | 7243.07 | 0% | 84.7% / 106.75% | 462.53 MB | 6.87 |
-| `04-auth-concurrency` | 31651 | 788.79 | 2.72 | 371.9 | 908.48 | 0% | 85.62% / 104.25% | 377.49 MB | 0.08 |
-| `05-blazor-ssr-and-static` | 2350 | 40.7 | 5.09 | 11513.36 | 12697.05 | 0% | 80.66% / 104.72% | 414.29 MB | 130.24 |
-| `06-soak-stability` | 4334 | 35.89 | 114.68 | 2521.42 | 3934.62 | 0% | 98.05% / 104.6% | 486.12 MB | 6.95 |
+| `01-read-clearance-stress` | 42447 | 606.37 | 80.27 | 283.27 | 406.89 | 0% | 98.02% / 103.07% | 140.82 MB | 1.7 |
+| `02-gate-scan-burst` | 31476 | 449.64 | 82.11 | 487.64 | 708.34 | 0% | 95.15% / 102.54% | 168.19 MB | 7.01 |
+| `03-mixed-capacity-breakpoint` | 51801 | 549.48 | 21.52 | 142.01 | 270.91 | 0% | 62.48% / 104.82% | 170.71 MB | 3.12 |
+| `04-auth-concurrency` | 31367 | 781.59 | 2.79 | 343.23 | 797.56 | 0% | 88.77% / 106.89% | 174.9 MB | 0.09 |
+| `05-blazor-ssr-and-static` | 60287 | 1096.08 | 41.6 | 163.89 | 251.3 | 0% | 94.44% / 101.8% | 209.61 MB | 1.64 |
+| `06-soak-stability` | 27898 | 232.38 | 3.03 | 9.68 | 15.49 | 0% | 34.94% / 43.99% | 180.15 MB | 3.27 |

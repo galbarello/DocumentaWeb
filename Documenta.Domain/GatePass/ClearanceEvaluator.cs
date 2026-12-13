@@ -31,7 +31,7 @@ public sealed record ClearanceDecision(
     IReadOnlyList<ClearanceWarning> Warnings,
     DateTimeOffset EvaluatedAtUtc);
 
-public sealed class ClearanceEvaluator(IGatePassReadStore readStore, IDocumentReadStore? documentReadStore = null)
+public sealed partial class ClearanceEvaluator(IGatePassReadStore readStore, IDocumentReadStore? documentReadStore = null)
 {
     public const string PolicyAcknowledgementRulePrefix = "POLICY-ACK:";
 
@@ -50,8 +50,19 @@ public sealed class ClearanceEvaluator(IGatePassReadStore readStore, IDocumentRe
                 [new ClearanceDeficiency("WORKER-NOT-FOUND", "Worker Registration", RuleSubjectScope.Worker, "Worker is not registered in this tenant.")]);
         }
 
-        return await EvaluateSubjectAsync(
-            tenantId,
+        return await EvaluateWorkerAsync(worker, siteId, now, ct).ConfigureAwait(false);
+    }
+
+    public Task<ClearanceDecision> EvaluateWorkerAsync(
+        WorkerView worker,
+        string? siteId = null,
+        DateTimeOffset? asOfUtc = null,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(worker);
+        var now = asOfUtc ?? DateTimeOffset.UtcNow;
+        return EvaluateSubjectAsync(
+            worker.TenantId,
             worker.ContractorOrgId,
             RuleSubjectScope.Worker,
             worker.Id.ToString(),
@@ -64,7 +75,7 @@ public sealed class ClearanceEvaluator(IGatePassReadStore readStore, IDocumentRe
             worker.PolicyAcknowledgements ?? [],
             siteId,
             now,
-            ct).ConfigureAwait(false);
+            ct);
     }
 
     public async Task<ClearanceDecision> EvaluateEquipmentAsync(
@@ -82,8 +93,19 @@ public sealed class ClearanceEvaluator(IGatePassReadStore readStore, IDocumentRe
                 [new ClearanceDeficiency("EQUIP-NOT-FOUND", "Equipment Registration", RuleSubjectScope.Equipment, "Equipment is not registered in this tenant.")]);
         }
 
-        return await EvaluateSubjectAsync(
-            tenantId,
+        return await EvaluateEquipmentAsync(equipment, siteId, now, ct).ConfigureAwait(false);
+    }
+
+    public Task<ClearanceDecision> EvaluateEquipmentAsync(
+        EquipmentView equipment,
+        string? siteId = null,
+        DateTimeOffset? asOfUtc = null,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(equipment);
+        var now = asOfUtc ?? DateTimeOffset.UtcNow;
+        return EvaluateSubjectAsync(
+            equipment.TenantId,
             equipment.ContractorOrgId,
             RuleSubjectScope.Equipment,
             equipment.Id.ToString(),
@@ -96,7 +118,7 @@ public sealed class ClearanceEvaluator(IGatePassReadStore readStore, IDocumentRe
             [],
             siteId,
             now,
-            ct).ConfigureAwait(false);
+            ct);
     }
 
     private async Task<ClearanceDecision> EvaluateSubjectAsync(
@@ -123,25 +145,64 @@ public sealed class ClearanceEvaluator(IGatePassReadStore readStore, IDocumentRe
             activity?.SetTag("site.id", siteId);
         }
 
+        // Parallelize independent read lookups (org & profiles are cached; credentials use subject+org index).
+        var orgTask = readStore.GetContractorOrgAsync(tenantId, contractorOrgId, ct);
+        var profilesTask = readStore.GetProfilesAsync(tenantId, ct);
+        var credentialsTask = readStore.GetCredentialsForSubjectAsync(tenantId, contractorOrgId, subjectScope, subjectId, ct);
+        await Task.WhenAll(orgTask, profilesTask, credentialsTask).ConfigureAwait(false);
+
+        return EvaluateWithPreloadedData(
+            tenantId,
+            contractorOrgId,
+            subjectScope,
+            subjectId,
+            subjectLabel,
+            badgeVersion,
+            isSubjectActive,
+            inactiveReason,
+            assignedProfileCodes,
+            waivers,
+            policyAcknowledgements,
+            siteId,
+            now,
+            await orgTask.ConfigureAwait(false),
+            await profilesTask.ConfigureAwait(false),
+            await credentialsTask.ConfigureAwait(false),
+            activity);
+    }
+
+    private ClearanceDecision EvaluateWithPreloadedData(
+        string tenantId,
+        string contractorOrgId,
+        RuleSubjectScope subjectScope,
+        string subjectId,
+        string subjectLabel,
+        int badgeVersion,
+        bool isSubjectActive,
+        string inactiveReason,
+        IReadOnlyList<string> assignedProfileCodes,
+        IReadOnlyList<TemporaryWaiver> waivers,
+        IReadOnlyList<PolicyAcknowledgement> policyAcknowledgements,
+        string? siteId,
+        DateTimeOffset now,
+        ContractorOrgView? org,
+        IReadOnlyList<ComplianceProfileView> allProfiles,
+        IReadOnlyList<ComplianceCredentialView> subjectAndOrgCredentials,
+        System.Diagnostics.Activity? activity)
+    {
         var deficiencies = new List<ClearanceDeficiency>();
         var warnings = new List<ClearanceWarning>();
         DateTimeOffset? validUntil = null;
         var usedWaiver = false;
 
-        // 1. Validate parent Contractor Organization & Contract Window & Site scope
-        var org = await readStore.GetContractorOrgAsync(tenantId, contractorOrgId, ct).ConfigureAwait(false);
         ValidateOrganizationAccess(org, tenantId, contractorOrgId, siteId, now, deficiencies, ref validUntil);
 
-        // 2. Validate Subject Status
         if (!isSubjectActive)
         {
             deficiencies.Add(new ClearanceDeficiency("SUBJECT-INACTIVE", "Subject Status", subjectScope, inactiveReason));
         }
 
-        // 3. Gather mandatory rules from assigned profiles (including company-level inherited rules)
-        var allProfiles = await readStore.GetProfilesAsync(tenantId, ct).ConfigureAwait(false);
         var applicableRules = ResolveApplicableRules(allProfiles, assignedProfileCodes, subjectScope);
-        var allCredentials = await readStore.GetCredentialsAsync(tenantId, contractorOrgId, cancellationToken: ct).ConfigureAwait(false);
 
         foreach (var rule in applicableRules)
         {
@@ -156,7 +217,7 @@ public sealed class ClearanceEvaluator(IGatePassReadStore readStore, IDocumentRe
             }
 
             EvaluateCredentialRule(
-                rule, contractorOrgId, subjectId, allCredentials, waivers, now,
+                rule, contractorOrgId, subjectId, subjectAndOrgCredentials, waivers, now,
                 deficiencies, warnings, ref validUntil, ref usedWaiver);
         }
 

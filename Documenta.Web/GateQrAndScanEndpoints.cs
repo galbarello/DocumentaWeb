@@ -12,10 +12,12 @@ internal static class GateQrAndScanEndpoints
     {
         endpoints.MapGet("/.well-known/gate-jwks/{tenantId}", (
             string tenantId,
+            HttpContext http,
             GateQrTokenService tokenService,
             CancellationToken ct) => GatePassEndpoints.ExecuteAsync(async () =>
         {
             var jwks = await tokenService.GetJwksAsync(tenantId, createIfMissing: false, ct).ConfigureAwait(false);
+            http.Response.Headers.CacheControl = "public, max-age=30";
             return Results.Ok(jwks);
         })).AllowAnonymous();
     }
@@ -36,6 +38,24 @@ internal static class GateQrAndScanEndpoints
             var actor = http.User.ToTenantActorContext();
             EnsureHostWideReader(actor, tenantId);
             var revocations = await gateCheckService.GetRevocationsAsync(tenantId, ct).ConfigureAwait(false);
+
+            long maxTicks = 0;
+            foreach (var s in revocations.AllSubjects)
+            {
+                if (s.UpdatedAtUtc.Ticks > maxTicks)
+                {
+                    maxTicks = s.UpdatedAtUtc.Ticks;
+                }
+            }
+
+            var etag = $"W/\"{revocations.AllSubjects.Count}-{revocations.RevokedOrInactive.Count}-{maxTicks}\"";
+            http.Response.Headers.ETag = etag;
+            http.Response.Headers.CacheControl = "private, max-age=5";
+            if (string.Equals(http.Request.Headers.IfNoneMatch.ToString(), etag, StringComparison.Ordinal))
+            {
+                return Results.StatusCode(StatusCodes.Status304NotModified);
+            }
+
             return Results.Ok(revocations);
         }));
 

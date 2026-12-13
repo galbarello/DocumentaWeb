@@ -172,6 +172,33 @@ public class InMemoryEventStore(
         return Task.FromResult(result);
     }
 
+    public Task<IntegrityVerificationResult> VerifyAggregatesIntegrityAsync(
+        IReadOnlyCollection<Guid> aggregateIds,
+        bool allowLegacyUnhashed = false,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(aggregateIds);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (aggregateIds.Count == 0)
+        {
+            return Task.FromResult(new IntegrityVerificationResult(true, 0, 0, 0, 0, [], DateTimeOffset.UtcNow));
+        }
+
+        List<StoredEventDocument> snapshot = [];
+        lock (_lock)
+        {
+            foreach (var id in aggregateIds.Distinct())
+            {
+                if (_documentsByAggregate.TryGetValue(id, out var aggDocs))
+                {
+                    snapshot.AddRange(aggDocs);
+                }
+            }
+        }
+
+        return Task.FromResult(EventChainVerifier.Verify(snapshot, allowLegacyUnhashed));
+    }
+
     internal IReadOnlyList<StoredEventDocument> GetStoredDocumentsSnapshot()
     {
         lock (_lock)

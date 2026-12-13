@@ -57,25 +57,37 @@ public partial class Home
             || actor.HasRole(GatePassRole.Auditor);
         var orgFilter = isHostWide ? null : actor.ContractorOrgId;
 
-        _summary = await GatePassStore.GetSummaryAsync(_activeTenantId);
-        _profiles = await GatePassStore.GetProfilesAsync(_activeTenantId);
-        _pendingCredentials = await GatePassStore.GetCredentialsAsync(_activeTenantId, orgFilter, CredentialStatus.Submitted);
-        _expiryAlerts = await ExpiryAlertStore.GetAlertsAsync(_activeTenantId, orgFilter, includeAcknowledged: false);
+        var summaryTask = GatePassStore.GetSummaryAsync(_activeTenantId);
+        var profilesTask = GatePassStore.GetProfilesAsync(_activeTenantId);
+        var pendingTask = GatePassStore.GetCredentialsAsync(_activeTenantId, orgFilter, CredentialStatus.Submitted);
+        var alertsTask = ExpiryAlertStore.GetAlertsAsync(_activeTenantId, orgFilter, includeAcknowledged: false);
+        var workersTask = GatePassStore.GetWorkersAsync(_activeTenantId, orgFilter);
+        var equipmentTask = GatePassStore.GetEquipmentAsync(_activeTenantId, orgFilter);
 
-        var workers = await GatePassStore.GetWorkersAsync(_activeTenantId, orgFilter);
-        var equipment = await GatePassStore.GetEquipmentAsync(_activeTenantId, orgFilter);
+        await Task.WhenAll(summaryTask, profilesTask, pendingTask, alertsTask, workersTask, equipmentTask);
+
+        _summary = await summaryTask;
+        _profiles = await profilesTask;
+        _pendingCredentials = await pendingTask;
+        _expiryAlerts = await alertsTask;
+
+        var workers = await workersTask;
+        var equipment = await equipmentTask;
+
+        var (workerDecisions, equipmentDecisions) = await ClearanceEvaluator.EvaluateBatchAsync(
+            _activeTenantId, workers, equipment, orgFilter);
 
         var cards = new List<ClearanceCardItem>(workers.Count + equipment.Count);
-        foreach (var worker in workers)
+        for (var i = 0; i < workers.Count; i++)
         {
-            var decision = await ClearanceEvaluator.EvaluateWorkerAsync(_activeTenantId, worker.Id);
-            cards.Add(new ClearanceCardItem(decision, worker.AssignedProfileCodes, $"Doc: {worker.DocumentNumber}"));
+            var worker = workers[i];
+            cards.Add(new ClearanceCardItem(workerDecisions[i], worker.AssignedProfileCodes, $"Doc: {worker.DocumentNumber}"));
         }
 
-        foreach (var eq in equipment)
+        for (var i = 0; i < equipment.Count; i++)
         {
-            var decision = await ClearanceEvaluator.EvaluateEquipmentAsync(_activeTenantId, eq.Id);
-            cards.Add(new ClearanceCardItem(decision, eq.AssignedProfileCodes, $"{eq.AssetCategory} · {eq.SerialNumber}"));
+            var eq = equipment[i];
+            cards.Add(new ClearanceCardItem(equipmentDecisions[i], eq.AssignedProfileCodes, $"{eq.AssetCategory} · {eq.SerialNumber}"));
         }
 
         _clearanceItems = cards;

@@ -44,9 +44,10 @@ internal static class WebAuthAndEvidenceEndpoints
             UserDirectory directory,
             [FromForm] string username,
             [FromForm] string password,
-            [FromForm] string? returnUrl) =>
+            [FromForm] string? returnUrl,
+            CancellationToken ct) =>
         {
-            var user = directory.AuthenticateFull(username, password);
+            var user = await directory.AuthenticateFullAsync(username, password, ct).ConfigureAwait(false);
             if (user is null)
             {
                 return Results.Redirect($"/login?error=invalid&returnUrl={Uri.EscapeDataString(SanitizeReturnUrl(returnUrl))}");
@@ -95,7 +96,7 @@ internal static class WebAuthAndEvidenceEndpoints
             JwtTokenService tokenService,
             CancellationToken ct) =>
         {
-            var user = directory.AuthenticateFull(request.Username, request.Password);
+            var user = await directory.AuthenticateFullAsync(request.Username, request.Password, ct).ConfigureAwait(false);
             if (user is null)
             {
                 return Results.Unauthorized();

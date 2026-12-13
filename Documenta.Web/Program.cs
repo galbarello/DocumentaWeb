@@ -36,6 +36,7 @@ if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
 }
 
+app.UseResponseCompression();
 app.UseBaselineSecurityHeaders();
 app.UseDocumentaRequestCorrelation();
 app.UseAuthentication();

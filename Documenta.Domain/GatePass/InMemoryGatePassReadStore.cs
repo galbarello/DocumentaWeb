@@ -150,6 +150,39 @@ public sealed partial class InMemoryGatePassReadStore : IGatePassReadStore
         }
     }
 
+    public Task<IReadOnlyList<ComplianceCredentialView>> GetCredentialsForSubjectAsync(
+        string tenantId,
+        string contractorOrgId,
+        RuleSubjectScope subjectScope,
+        string subjectId,
+        CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            var result = new List<ComplianceCredentialView>();
+            foreach (var c in _credentials.Values)
+            {
+                if (!string.Equals(c.TenantId, tenantId, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var isOrgCred = c.SubjectScope == RuleSubjectScope.ContractorOrg
+                    && string.Equals(c.SubjectId, contractorOrgId, StringComparison.OrdinalIgnoreCase);
+                var isSubjectCred = c.SubjectScope == subjectScope
+                    && string.Equals(c.SubjectId, subjectId, StringComparison.OrdinalIgnoreCase);
+
+                if (isOrgCred || isSubjectCred)
+                {
+                    result.Add(c);
+                }
+            }
+
+            result.Sort((a, b) => b.UpdatedAtUtc.CompareTo(a.UpdatedAtUtc));
+            return Task.FromResult<IReadOnlyList<ComplianceCredentialView>>(result);
+        }
+    }
+
     public Task<ComplianceCredentialView?> GetCredentialByIdAsync(string tenantId, Guid credentialId, CancellationToken cancellationToken = default)
     {
         lock (_lock)

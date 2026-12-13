@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using Documenta.Infrastructure.Bus;
 using Documenta.Infrastructure.Observability;
@@ -6,12 +7,21 @@ using MongoDB.Driver;
 
 namespace Documenta.Infrastructure.Storage;
 
-public class MongoStore : IEventStore
+public partial class MongoStore : IEventStore
 {
+    private sealed record VerifiedStreamWatermark(int Version, string EventHash, DateTimeOffset FullVerifiedAtUtc);
+    private sealed record StreamHeadProjection(int Version, string? EventHash);
+
+    private static readonly ConcurrentDictionary<string, Type> EventTypeCache = new(StringComparer.Ordinal);
+    private static readonly TimeSpan IntegrityWatermarkTtl = TimeSpan.FromSeconds(60);
+    private const int VerifyCursorBatchSize = 500;
+
     private readonly IMongoDatabase _database;
     private readonly IMongoCollection<StoredEventDocument> _collection;
     private readonly IPublisher? _publisher;
     private readonly JsonSerializerOptions _serializerOptions;
+    private readonly ConcurrentDictionary<Guid, VerifiedStreamWatermark> _verifiedWatermarks = new();
+    private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _verifyLocks = new();
 
     public MongoStore(
         IMongoDatabase database,
@@ -77,6 +87,7 @@ public class MongoStore : IEventStore
             .Find(d => d.AggregateId == aggregateId)
             .SortByDescending(d => d.Version)
             .Limit(1)
+            .Project(d => new StreamHeadProjection(d.Version, d.EventHash))
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
 
@@ -87,9 +98,10 @@ public class MongoStore : IEventStore
         }
 
         var version = expectedVersion == -1 ? currentVersion : expectedVersion;
-        var previousHash = string.IsNullOrEmpty(latest?.EventHash)
+        var initialPreviousHash = string.IsNullOrEmpty(latest?.EventHash)
             ? EventHashCalculator.GenesisHash
             : latest.EventHash;
+        var previousHash = initialPreviousHash;
         var documents = new List<StoredEventDocument>(eventList.Count);
         var now = EventHashCalculator.NormalizeTimestampUtc(DateTimeOffset.UtcNow);
 
@@ -120,8 +132,16 @@ public class MongoStore : IEventStore
 
         try
         {
-            await _collection.InsertManyAsync(documents, cancellationToken: cancellationToken)
-                .ConfigureAwait(false);
+            if (documents.Count == 1)
+            {
+                await _collection.InsertOneAsync(documents[0], cancellationToken: cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            else
+            {
+                await _collection.InsertManyAsync(documents, cancellationToken: cancellationToken)
+                    .ConfigureAwait(false);
+            }
         }
         catch (MongoBulkWriteException<StoredEventDocument> ex) when (ex.WriteErrors.Any(e => e.Category == ServerErrorCategory.DuplicateKey))
         {
@@ -134,6 +154,19 @@ public class MongoStore : IEventStore
             throw new ConcurrencyException(
                 $"Concurrency conflict while saving events for aggregate '{aggregateId}'.",
                 ex);
+        }
+
+        // Advance existing verified watermark in O(1) for the newly appended valid hash chain tip.
+        var lastInserted = documents[^1];
+        if (_verifiedWatermarks.TryGetValue(aggregateId, out var existingWm)
+            && existingWm.Version == currentVersion
+            && string.Equals(existingWm.EventHash, initialPreviousHash, StringComparison.Ordinal))
+        {
+            _verifiedWatermarks[aggregateId] = existingWm with
+            {
+                Version = lastInserted.Version,
+                EventHash = lastInserted.EventHash
+            };
         }
 
         foreach (var @event in eventList)
@@ -185,34 +218,12 @@ public class MongoStore : IEventStore
             .ToList();
     }
 
-    public Task<IntegrityVerificationResult> VerifyIntegrityAsync(
-        CancellationToken cancellationToken = default) =>
-        VerifyIntegrityAsync(allowLegacyUnhashed: false, cancellationToken);
-
-    public async Task<IntegrityVerificationResult> VerifyIntegrityAsync(
-        bool allowLegacyUnhashed,
-        CancellationToken cancellationToken = default)
-    {
-        using var activity = DocumentaTelemetry.ActivitySource.StartActivity("eventstore.verify_chain");
-        activity?.SetTag("storage.mode", "mongodb");
-
-        var documents = await _collection
-            .Find(FilterDefinition<StoredEventDocument>.Empty)
-            .SortBy(d => d.AggregateId)
-            .ThenBy(d => d.Version)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
-
-        var result = EventChainVerifier.Verify(documents, allowLegacyUnhashed);
-        activity?.SetTag("integrity.valid", result.IsValid);
-        activity?.SetTag("integrity.verified_events", result.VerifiedEvents);
-        return result;
-    }
-
     private Event DeserializeEvent(StoredEventDocument doc)
     {
-        var eventType = Type.GetType(doc.EventType)
-            ?? throw new InvalidOperationException($"Unable to resolve event type '{doc.EventType}'.");
+        var eventType = EventTypeCache.GetOrAdd(
+            doc.EventType,
+            static name => Type.GetType(name)
+                ?? throw new InvalidOperationException($"Unable to resolve event type '{name}'."));
 
         var deserialized = JsonSerializer.Deserialize(doc.Payload, eventType, _serializerOptions) as Event
             ?? throw new InvalidOperationException($"Failed to deserialize payload for event type '{doc.EventType}'.");

@@ -136,7 +136,9 @@ internal static partial class GatePassEndpoints
             {
                 EnsureContractorOwnsResource(actor, worker.ContractorOrgId);
             }
-            var decision = await evaluator.EvaluateWorkerAsync(tenantId, workerId, siteId, ct: ct);
+            var decision = worker is not null
+                ? await evaluator.EvaluateWorkerAsync(worker, siteId, ct: ct)
+                : await evaluator.EvaluateWorkerAsync(tenantId, workerId, siteId, ct: ct);
             return Results.Ok(decision);
         }));
 
@@ -224,7 +226,9 @@ internal static partial class GatePassEndpoints
             {
                 EnsureContractorOwnsResource(actor, equipment.ContractorOrgId);
             }
-            var decision = await evaluator.EvaluateEquipmentAsync(tenantId, equipmentId, siteId, ct: ct);
+            var decision = equipment is not null
+                ? await evaluator.EvaluateEquipmentAsync(equipment, siteId, ct: ct)
+                : await evaluator.EvaluateEquipmentAsync(tenantId, equipmentId, siteId, ct: ct);
             return Results.Ok(decision);
         }));
 

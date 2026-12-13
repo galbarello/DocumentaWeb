@@ -197,8 +197,15 @@ public sealed class InMemoryTenantSigningKeyStore : ITenantSigningKeyStore
 
 public sealed class MongoTenantSigningKeyStore(IMongoDatabase database) : ITenantSigningKeyStore
 {
+    private readonly record struct CachedEntry<T>(T Value, long ExpiresAtTicks);
+
+    private static readonly TimeSpan KeyCacheTtl = TimeSpan.FromSeconds(15);
+
     private readonly IMongoCollection<TenantSigningKeyDoc> _keys = database.GetCollection<TenantSigningKeyDoc>("gp_signing_keys");
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _tenantLocks = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, CachedEntry<TenantSigningKeyRecord>> _activeKeyCache = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, CachedEntry<TenantSigningKeyRecord?>> _keyByIdCache = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, CachedEntry<IReadOnlyList<TenantSigningKeyRecord>>> _keysListCache = new(StringComparer.Ordinal);
 
     [BsonIgnoreExtraElements]
     private sealed class TenantSigningKeyDoc
@@ -254,6 +261,11 @@ public sealed class MongoTenantSigningKeyStore(IMongoDatabase database) : ITenan
     public async Task<TenantSigningKeyRecord> GetOrCreateActiveKeyAsync(string tenantId, CancellationToken ct = default)
     {
         var normalized = TenantSigningKeyHelpers.NormalizeAndValidateTenantId(tenantId);
+        var nowTicks = DateTimeOffset.UtcNow.Ticks;
+        if (_activeKeyCache.TryGetValue(normalized, out var cached) && cached.ExpiresAtTicks > nowTicks)
+        {
+            return cached.Value;
+        }
 
         var existing = await _keys
             .Find(x => x.TenantId == normalized && x.IsActive)
@@ -262,7 +274,9 @@ public sealed class MongoTenantSigningKeyStore(IMongoDatabase database) : ITenan
             .ConfigureAwait(false);
         if (existing is not null)
         {
-            return existing.ToRecord();
+            var record = existing.ToRecord();
+            _activeKeyCache[normalized] = new CachedEntry<TenantSigningKeyRecord>(record, nowTicks + KeyCacheTtl.Ticks);
+            return record;
         }
 
         var tenantLock = _tenantLocks.GetOrAdd(normalized, static _ => new SemaphoreSlim(1, 1));
@@ -310,13 +324,21 @@ public sealed class MongoTenantSigningKeyStore(IMongoDatabase database) : ITenan
     public async Task<IReadOnlyList<TenantSigningKeyRecord>> GetKeysAsync(string tenantId, CancellationToken ct = default)
     {
         var normalized = TenantSigningKeyHelpers.NormalizeAndValidateTenantId(tenantId);
+        var nowTicks = DateTimeOffset.UtcNow.Ticks;
+        if (_keysListCache.TryGetValue(normalized, out var cached) && cached.ExpiresAtTicks > nowTicks)
+        {
+            return cached.Value;
+        }
+
         var docs = await _keys
             .Find(x => x.TenantId == normalized)
             .SortByDescending(x => x.IsActive)
             .ThenByDescending(x => x.CreatedAtUtc)
             .ToListAsync(ct)
             .ConfigureAwait(false);
-        return docs.Select(d => d.ToRecord()).ToList();
+        IReadOnlyList<TenantSigningKeyRecord> list = docs.Select(d => d.ToRecord()).ToList();
+        _keysListCache[normalized] = new CachedEntry<IReadOnlyList<TenantSigningKeyRecord>>(list, nowTicks + KeyCacheTtl.Ticks);
+        return list;
     }
 
     public async Task<TenantSigningKeyRecord?> GetKeyByIdAsync(string tenantId, string keyId, CancellationToken ct = default)
@@ -328,11 +350,20 @@ public sealed class MongoTenantSigningKeyStore(IMongoDatabase database) : ITenan
         }
 
         var normalizedKid = keyId.Trim();
+        var cacheKey = $"{normalized}:{normalizedKid}";
+        var nowTicks = DateTimeOffset.UtcNow.Ticks;
+        if (_keyByIdCache.TryGetValue(cacheKey, out var cached) && cached.ExpiresAtTicks > nowTicks)
+        {
+            return cached.Value;
+        }
+
         var doc = await _keys
             .Find(x => x.TenantId == normalized && x.KeyId == normalizedKid)
             .FirstOrDefaultAsync(ct)
             .ConfigureAwait(false);
-        return doc?.ToRecord();
+        var record = doc?.ToRecord();
+        _keyByIdCache[cacheKey] = new CachedEntry<TenantSigningKeyRecord?>(record, nowTicks + KeyCacheTtl.Ticks);
+        return record;
     }
 
     public async Task<TenantSigningKeyRecord> RotateKeyAsync(string tenantId, CancellationToken ct = default)
@@ -353,11 +384,26 @@ public sealed class MongoTenantSigningKeyStore(IMongoDatabase database) : ITenan
             var next = TenantSigningKeyHelpers.CreateEs256Key(normalized, now);
             await _keys.InsertOneAsync(TenantSigningKeyDoc.FromRecord(next), cancellationToken: ct)
                 .ConfigureAwait(false);
+            InvalidateTenantKeyCaches(normalized);
             return next;
         }
         finally
         {
             tenantLock.Release();
+        }
+    }
+
+    private void InvalidateTenantKeyCaches(string normalizedTenant)
+    {
+        _activeKeyCache.TryRemove(normalizedTenant, out _);
+        _keysListCache.TryRemove(normalizedTenant, out _);
+        var prefix = $"{normalizedTenant}:";
+        foreach (var k in _keyByIdCache.Keys)
+        {
+            if (k.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                _keyByIdCache.TryRemove(k, out _);
+            }
         }
     }
 }

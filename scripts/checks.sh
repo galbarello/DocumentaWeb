@@ -33,12 +33,13 @@ python3 scripts/code-health-gate.py \
   --min-rest-cov 75
 
 if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
-  echo "==> 5/5 Validating Docker Compose dev, prod, observability, BYOAI & perf configurations"
+  echo "==> 5/5 Validating Docker Compose dev, prod, observability, BYOAI, perf & scale configurations"
   docker compose -f compose.yaml -f compose.override.yaml config --quiet
   docker compose --env-file .env.example -f compose.yaml -f compose.prod.yaml config --quiet
   docker compose -f compose.yaml -f compose.observability.yaml config --quiet
   docker compose -f compose.yaml -f compose.ai.yaml config --quiet
   docker compose -f compose.yaml -f compose.perf.yaml config --quiet
+  docker compose -f compose.yaml -f compose.scale.yaml config --quiet
 else
   echo "==> 5/5 Skipping Docker Compose validation (docker compose not available)"
 fi
