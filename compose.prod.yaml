@@ -35,6 +35,9 @@ services:
     pull_policy: always
     environment:
       ASPNETCORE_ENVIRONMENT: Production
+      DOTNET_GCServer: "1"
+      DOTNET_GCHeapHardLimitPercent: "75"
+      Observability__TraceSampleRatio: "0.2"
       Auth__EnableDemoSignIn: "false"
       Auth__Jwt__SigningKey: ${JWT_SIGNING_KEY:?JWT_SIGNING_KEY must be set (min 32 chars)}
       ConnectionStrings__MongoDb: "mongodb://${MONGO_ROOT_USER:?MONGO_ROOT_USER must be set}:${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD must be set}@mongo:27017/${MONGO_DB_NAME:-documenta}?authSource=admin"

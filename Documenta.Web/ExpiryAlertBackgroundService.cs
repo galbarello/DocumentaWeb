@@ -1,3 +1,4 @@
+using Documenta.Infrastructure.Coordination;
 using Documenta.Infrastructure.Normalization;
 using Documenta.Domain.GatePass;
 using Documenta.Web.Auth;
@@ -19,8 +20,10 @@ internal sealed class ExpiryAlertBackgroundService(
     INotificationDispatcher notifications,
     ExpiryAlertOptions options,
     AuthOptions authOptions,
+    IDistributedLeaseProvider leaseProvider,
     ILogger<ExpiryAlertBackgroundService> logger) : BackgroundService
 {
+    private readonly string _instanceId = $"{Environment.MachineName}:{Guid.NewGuid():N}";
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         if (!options.Enabled)
@@ -55,6 +58,12 @@ internal sealed class ExpiryAlertBackgroundService(
 
     private async Task RunSweepSafeAsync(CancellationToken ct)
     {
+        var leaseDuration = TimeSpan.FromMinutes(Math.Max(1, Math.Clamp(options.ScanIntervalMinutes, 1, 1440) - 0.5));
+        if (!await leaseProvider.TryAcquireLeaseAsync("expiry-alert-sweep", _instanceId, leaseDuration, ct).ConfigureAwait(false))
+        {
+            return;
+        }
+
         var tenants = ResolveConfiguredTenants();
         foreach (var tenantId in tenants)
         {

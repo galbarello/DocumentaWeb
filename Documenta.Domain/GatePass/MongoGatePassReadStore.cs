@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Documenta.Infrastructure.Normalization;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
@@ -7,6 +8,17 @@ namespace Documenta.Domain.GatePass;
 
 public sealed partial class MongoGatePassReadStore(IMongoDatabase database) : IGatePassReadStore
 {
+    private readonly record struct TimedCacheEntry<T>(T Value, long ExpiresAtTicks);
+
+    // Multi-replica safe short-TTL read-through caches, also invalidated immediately on local writes.
+    private static readonly TimeSpan ProfileCacheTtl = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan OrgCacheTtl = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan SummaryCacheTtl = TimeSpan.FromSeconds(3);
+
+    private readonly ConcurrentDictionary<string, TimedCacheEntry<IReadOnlyList<ComplianceProfileView>>> _profilesCache = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, TimedCacheEntry<ContractorOrgView?>> _orgCache = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, TimedCacheEntry<GatePassTenantSummary>> _summaryCache = new(StringComparer.Ordinal);
+
     private readonly IMongoCollection<ProfileDoc> _profiles = database.GetCollection<ProfileDoc>("gp_profiles");
     private readonly IMongoCollection<ContractorOrgDoc> _orgs = database.GetCollection<ContractorOrgDoc>("gp_contractors");
     private readonly IMongoCollection<WorkerDoc> _workers = database.GetCollection<WorkerDoc>("gp_workers");
@@ -54,6 +66,16 @@ public sealed partial class MongoGatePassReadStore(IMongoDatabase database) : IG
                 new CreateIndexOptions { Name = "ix_gp_credentials_tenant_subject_rule" }),
             cancellationToken: cancellationToken).ConfigureAwait(false);
 
+        await _credentials.Indexes.CreateOneAsync(
+            new CreateIndexModel<CredentialDoc>(
+                Builders<CredentialDoc>.IndexKeys
+                    .Ascending(x => x.TenantId)
+                    .Ascending(x => x.ContractorOrgId)
+                    .Ascending(x => x.Status)
+                    .Descending(x => x.UpdatedAtUtc),
+                new CreateIndexOptions { Name = "ix_gp_credentials_tenant_org_status" }),
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+
         await _gateLogs.Indexes.CreateOneAsync(
             new CreateIndexModel<GateLogDoc>(
                 Builders<GateLogDoc>.IndexKeys.Ascending(x => x.TenantId).Ascending(x => x.ScanId),
@@ -67,6 +89,15 @@ public sealed partial class MongoGatePassReadStore(IMongoDatabase database) : IG
                     .Ascending(x => x.SiteId)
                     .Descending(x => x.CheckedAtUtc),
                 new CreateIndexOptions { Name = "ix_gp_gate_logs_tenant_site_time" }),
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+
+        await _gateLogs.Indexes.CreateOneAsync(
+            new CreateIndexModel<GateLogDoc>(
+                Builders<GateLogDoc>.IndexKeys
+                    .Ascending(x => x.TenantId)
+                    .Descending(x => x.CheckedAtUtc)
+                    .Descending(x => x.ChainVersion),
+                new CreateIndexOptions { Name = "ix_gp_gate_logs_tenant_time" }),
             cancellationToken: cancellationToken).ConfigureAwait(false);
 
         await _muster.Indexes.CreateOneAsync(
@@ -108,14 +139,63 @@ public sealed partial class MongoGatePassReadStore(IMongoDatabase database) : IG
         await _gateLogs.DeleteManyAsync(FilterDefinition<GateLogDoc>.Empty, cancellationToken).ConfigureAwait(false);
         await _muster.DeleteManyAsync(FilterDefinition<MusterDoc>.Empty, cancellationToken).ConfigureAwait(false);
         await _equipmentChecks.DeleteManyAsync(FilterDefinition<EquipmentCheckDoc>.Empty, cancellationToken).ConfigureAwait(false);
+        ClearAllCaches();
         Changed?.Invoke();
+    }
+
+    private void ClearAllCaches()
+    {
+        _profilesCache.Clear();
+        _orgCache.Clear();
+        _summaryCache.Clear();
+    }
+
+    private void InvalidateTenantCaches(string tenantId, bool profiles = false, bool orgs = false, string? orgId = null, bool summary = true)
+    {
+        var normTenant = SlugNormalizer.Normalize(tenantId);
+        if (profiles)
+        {
+            _profilesCache.TryRemove(normTenant, out _);
+        }
+
+        if (orgs)
+        {
+            if (!string.IsNullOrWhiteSpace(orgId))
+            {
+                _orgCache.TryRemove($"{normTenant}:{SlugNormalizer.Normalize(orgId)}", out _);
+            }
+            else
+            {
+                var prefix = $"{normTenant}:";
+                foreach (var key in _orgCache.Keys)
+                {
+                    if (key.StartsWith(prefix, StringComparison.Ordinal))
+                    {
+                        _orgCache.TryRemove(key, out _);
+                    }
+                }
+            }
+        }
+
+        if (summary)
+        {
+            _summaryCache.TryRemove(normTenant, out _);
+        }
     }
 
     public async Task<IReadOnlyList<ComplianceProfileView>> GetProfilesAsync(string tenantId, CancellationToken cancellationToken = default)
     {
         var normalized = SlugNormalizer.Normalize(tenantId);
+        var nowTicks = DateTimeOffset.UtcNow.Ticks;
+        if (_profilesCache.TryGetValue(normalized, out var cached) && cached.ExpiresAtTicks > nowTicks)
+        {
+            return cached.Value;
+        }
+
         var docs = await _profiles.Find(x => x.TenantId == normalized).SortBy(x => x.Code).ToListAsync(cancellationToken).ConfigureAwait(false);
-        return docs.Select(d => d.ToView()).ToList();
+        IReadOnlyList<ComplianceProfileView> result = docs.Select(d => d.ToView()).ToList();
+        _profilesCache[normalized] = new TimedCacheEntry<IReadOnlyList<ComplianceProfileView>>(result, nowTicks + ProfileCacheTtl.Ticks);
+        return result;
     }
 
     public async Task<ComplianceProfileView?> GetProfileByIdAsync(string tenantId, Guid profileId, CancellationToken cancellationToken = default)
@@ -136,8 +216,17 @@ public sealed partial class MongoGatePassReadStore(IMongoDatabase database) : IG
     {
         var normTenant = SlugNormalizer.Normalize(tenantId);
         var normOrg = SlugNormalizer.Normalize(contractorOrgId);
+        var cacheKey = $"{normTenant}:{normOrg}";
+        var nowTicks = DateTimeOffset.UtcNow.Ticks;
+        if (_orgCache.TryGetValue(cacheKey, out var cached) && cached.ExpiresAtTicks > nowTicks)
+        {
+            return cached.Value;
+        }
+
         var doc = await _orgs.Find(x => x.TenantId == normTenant && x.ContractorOrgId == normOrg).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-        return doc?.ToView();
+        var view = doc?.ToView();
+        _orgCache[cacheKey] = new TimedCacheEntry<ContractorOrgView?>(view, nowTicks + OrgCacheTtl.Ticks);
+        return view;
     }
 
     public async Task<IReadOnlyList<WorkerView>> GetWorkersAsync(string tenantId, string? contractorOrgId = null, CancellationToken cancellationToken = default)
@@ -198,6 +287,36 @@ public sealed partial class MongoGatePassReadStore(IMongoDatabase database) : IG
         return docs.Select(d => d.ToView()).ToList();
     }
 
+    public async Task<IReadOnlyList<ComplianceCredentialView>> GetCredentialsForSubjectAsync(
+        string tenantId,
+        string contractorOrgId,
+        RuleSubjectScope subjectScope,
+        string subjectId,
+        CancellationToken cancellationToken = default)
+    {
+        var normTenant = SlugNormalizer.Normalize(tenantId);
+        var normOrg = SlugNormalizer.Normalize(contractorOrgId);
+        var normSubject = SlugNormalizer.Normalize(subjectId);
+
+        var fb = Builders<CredentialDoc>.Filter;
+        var orgFilter = fb.Eq(x => x.TenantId, normTenant)
+            & fb.Eq(x => x.SubjectScope, RuleSubjectScope.ContractorOrg)
+            & fb.Eq(x => x.SubjectId, normOrg);
+        var subjectFilter = fb.Eq(x => x.TenantId, normTenant)
+            & fb.Eq(x => x.SubjectScope, subjectScope)
+            & fb.Eq(x => x.SubjectId, normSubject);
+
+        var docs = await _credentials
+            .Find(fb.Or(orgFilter, subjectFilter))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return docs
+            .OrderByDescending(d => d.UpdatedAtUtc)
+            .Select(d => d.ToView())
+            .ToList();
+    }
+
     public async Task<ComplianceCredentialView?> GetCredentialByIdAsync(string tenantId, Guid credentialId, CancellationToken cancellationToken = default)
     {
         var normTenant = SlugNormalizer.Normalize(tenantId);
@@ -208,15 +327,34 @@ public sealed partial class MongoGatePassReadStore(IMongoDatabase database) : IG
     public async Task<GatePassTenantSummary> GetSummaryAsync(string tenantId, CancellationToken cancellationToken = default)
     {
         var normTenant = SlugNormalizer.Normalize(tenantId);
-        var profiles = (int)await _profiles.CountDocumentsAsync(x => x.TenantId == normTenant, cancellationToken: cancellationToken).ConfigureAwait(false);
-        var orgs = (int)await _orgs.CountDocumentsAsync(x => x.TenantId == normTenant, cancellationToken: cancellationToken).ConfigureAwait(false);
-        var solos = (int)await _orgs.CountDocumentsAsync(x => x.TenantId == normTenant && x.IsIndependent, cancellationToken: cancellationToken).ConfigureAwait(false);
-        var workers = (int)await _workers.CountDocumentsAsync(x => x.TenantId == normTenant, cancellationToken: cancellationToken).ConfigureAwait(false);
-        var equipment = (int)await _equipment.CountDocumentsAsync(x => x.TenantId == normTenant, cancellationToken: cancellationToken).ConfigureAwait(false);
-        var pending = (int)await _credentials.CountDocumentsAsync(x => x.TenantId == normTenant && x.Status == CredentialStatus.Submitted, cancellationToken: cancellationToken).ConfigureAwait(false);
-        var approved = (int)await _credentials.CountDocumentsAsync(x => x.TenantId == normTenant && x.Status == CredentialStatus.Approved, cancellationToken: cancellationToken).ConfigureAwait(false);
+        var nowTicks = DateTimeOffset.UtcNow.Ticks;
+        if (_summaryCache.TryGetValue(normTenant, out var cached) && cached.ExpiresAtTicks > nowTicks)
+        {
+            return cached.Value;
+        }
 
-        return new GatePassTenantSummary(normTenant, profiles, orgs, solos, workers, equipment, pending, approved);
+        var profilesTask = _profiles.CountDocumentsAsync(x => x.TenantId == normTenant, cancellationToken: cancellationToken);
+        var orgsTask = _orgs.CountDocumentsAsync(x => x.TenantId == normTenant, cancellationToken: cancellationToken);
+        var solosTask = _orgs.CountDocumentsAsync(x => x.TenantId == normTenant && x.IsIndependent, cancellationToken: cancellationToken);
+        var workersTask = _workers.CountDocumentsAsync(x => x.TenantId == normTenant, cancellationToken: cancellationToken);
+        var equipmentTask = _equipment.CountDocumentsAsync(x => x.TenantId == normTenant, cancellationToken: cancellationToken);
+        var pendingTask = _credentials.CountDocumentsAsync(x => x.TenantId == normTenant && x.Status == CredentialStatus.Submitted, cancellationToken: cancellationToken);
+        var approvedTask = _credentials.CountDocumentsAsync(x => x.TenantId == normTenant && x.Status == CredentialStatus.Approved, cancellationToken: cancellationToken);
+
+        await Task.WhenAll(profilesTask, orgsTask, solosTask, workersTask, equipmentTask, pendingTask, approvedTask).ConfigureAwait(false);
+
+        var summary = new GatePassTenantSummary(
+            normTenant,
+            (int)await profilesTask.ConfigureAwait(false),
+            (int)await orgsTask.ConfigureAwait(false),
+            (int)await solosTask.ConfigureAwait(false),
+            (int)await workersTask.ConfigureAwait(false),
+            (int)await equipmentTask.ConfigureAwait(false),
+            (int)await pendingTask.ConfigureAwait(false),
+            (int)await approvedTask.ConfigureAwait(false));
+
+        _summaryCache[normTenant] = new TimedCacheEntry<GatePassTenantSummary>(summary, nowTicks + SummaryCacheTtl.Ticks);
+        return summary;
     }
 
     public async Task<IReadOnlyList<GateLogEntryView>> GetGateLogsAsync(

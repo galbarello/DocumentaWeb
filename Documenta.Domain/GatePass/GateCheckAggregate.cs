@@ -37,6 +37,49 @@ public sealed class GateCheckAggregate : AggregateRoot
         return new Guid(hash[..16]);
     }
 
+    public static Guid GetGateStreamId(string tenantId, string siteId, string gateId)
+    {
+        if (string.IsNullOrWhiteSpace(tenantId))
+        {
+            throw DomainError.Named("invalid-tenant-id", "Tenant ID is required.");
+        }
+
+        if (string.IsNullOrWhiteSpace(siteId) || string.IsNullOrWhiteSpace(gateId))
+        {
+            throw DomainError.Named("invalid-gate-request", "Site ID and Gate ID are required.");
+        }
+
+        var normTenant = SlugNormalizer.Normalize(tenantId);
+        var normSite = SlugNormalizer.Normalize(siteId);
+        var normGate = SlugNormalizer.Normalize(gateId);
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes($"gate-check:{normTenant}:{normSite}:{normGate}"));
+        return new Guid(hash[..16]);
+    }
+
+    internal static GateCheckAggregate RestoreFromCache(
+        Guid aggregateId,
+        string tenantId,
+        string siteId,
+        int version,
+        IEnumerable<Guid> processedScanIds)
+    {
+        var agg = new GateCheckAggregate
+        {
+            _id = aggregateId,
+            TenantId = tenantId,
+            SiteId = siteId,
+            Version = version
+        };
+        foreach (var scanId in processedScanIds)
+        {
+            agg._processedScanIds.Add(scanId);
+        }
+
+        return agg;
+    }
+
+    internal IReadOnlyCollection<Guid> GetProcessedScanIdsSnapshot() => _processedScanIds;
+
     public bool HasProcessedScan(Guid scanId) => _processedScanIds.Contains(scanId);
 
     public void RecordCheck(

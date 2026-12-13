@@ -35,7 +35,13 @@ public sealed class UserDirectory
     public ActorContext? Authenticate(string? username, string? password) =>
         AuthenticateFull(username, password)?.Actor;
 
-    public AuthenticatedUser? AuthenticateFull(string? username, string? password)
+    public AuthenticatedUser? AuthenticateFull(string? username, string? password) =>
+        AuthenticateFullAsync(username, password).GetAwaiter().GetResult();
+
+    public async Task<AuthenticatedUser?> AuthenticateFullAsync(
+        string? username,
+        string? password,
+        CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password))
         {
@@ -44,7 +50,7 @@ public sealed class UserDirectory
 
         if (_tenantDirectory is not null)
         {
-            var managed = _tenantDirectory.FindUserAsync(username).GetAwaiter().GetResult();
+            var managed = await _tenantDirectory.FindUserAsync(username, cancellationToken).ConfigureAwait(false);
             if (managed is not null)
             {
                 if (!managed.IsActive || string.IsNullOrEmpty(managed.PasswordHash)
@@ -90,7 +96,12 @@ public sealed class UserDirectory
         return match is null ? null : ToAuthenticatedUser(match);
     }
 
-    public AuthenticatedUser? FindByActorId(string? actorId)
+    public AuthenticatedUser? FindByActorId(string? actorId) =>
+        FindByActorIdAsync(actorId).GetAwaiter().GetResult();
+
+    public async Task<AuthenticatedUser?> FindByActorIdAsync(
+        string? actorId,
+        CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(actorId))
         {
@@ -99,7 +110,7 @@ public sealed class UserDirectory
 
         if (_tenantDirectory is not null)
         {
-            var managed = _tenantDirectory.FindUserAsync(actorId).GetAwaiter().GetResult();
+            var managed = await _tenantDirectory.FindUserAsync(actorId, cancellationToken).ConfigureAwait(false);
             if (managed is not null)
             {
                 return managed.IsActive ? ToAuthenticatedUser(managed) : null;

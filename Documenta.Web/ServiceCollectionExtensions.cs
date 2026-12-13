@@ -1,7 +1,9 @@
+using System.IO.Compression;
 using Documenta.Domain.Documents;
 using Documenta.Domain.GatePass;
 using Documenta.Domain.ReadModels;
 using Documenta.Infrastructure.Bus;
+using Documenta.Infrastructure.Coordination;
 using Documenta.Infrastructure.Domain;
 using Documenta.Infrastructure.Storage;
 using Documenta.Infrastructure.Storage.Blobs;
@@ -12,6 +14,7 @@ using Documenta.Web.Localization;
 using Documenta.Web.Notifications;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.ResponseCompression;
 using MongoDB.Driver;
 using MongoDB.Driver.Core.Extensions.DiagnosticSources;
 
@@ -25,7 +28,20 @@ internal static class ServiceCollectionExtensions
     public static (InMemoryBus Bus, AuthOptions AuthOptions, BlobStorageOptions BlobOptions, bool UsesMongo)
         AddDocumentaServices(this WebApplicationBuilder builder)
     {
-        builder.Services.AddRazorComponents().AddInteractiveServerComponents();
+        builder.Services.AddRazorComponents().AddInteractiveServerComponents(options =>
+        {
+            options.DisconnectedCircuitMaxRetained = 32;
+            options.DisconnectedCircuitRetentionPeriod = TimeSpan.FromMinutes(1);
+            options.MaxBufferedUnacknowledgedRenderBatches = 10;
+        });
+        builder.Services.AddResponseCompression(options =>
+        {
+            options.EnableForHttps = true;
+            options.Providers.Add<BrotliCompressionProvider>();
+            options.Providers.Add<GzipCompressionProvider>();
+        });
+        builder.Services.Configure<BrotliCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
+        builder.Services.Configure<GzipCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
         builder.Services.AddOpenApi();
         builder.Services.AddHttpClient("DocumentaWebhooks");
         builder.Services.AddHttpClient("DocumentaAi");
@@ -89,6 +105,10 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<IMongoClient>(_ =>
         {
             var settings = MongoClientSettings.FromConnectionString(connectionString);
+            settings.MaxConnectionPoolSize = 150;
+            settings.MinConnectionPoolSize = 8;
+            settings.MaxConnecting = 16;
+            settings.WaitQueueTimeout = TimeSpan.FromSeconds(15);
             settings.ClusterConfigurator = cb => cb.Subscribe(new DiagnosticsActivityEventSubscriber());
             return new MongoClient(settings);
         });
@@ -111,6 +131,8 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<IDocumentPreVerificationStore>(sp => sp.GetRequiredService<MongoDocumentPreVerificationStore>());
         services.AddSingleton(sp => new MongoTenantAiConfigStore(sp.GetRequiredService<IMongoDatabase>()));
         services.AddSingleton<ITenantAiConfigStore>(sp => sp.GetRequiredService<MongoTenantAiConfigStore>());
+        services.AddSingleton(sp => new MongoDistributedLeaseProvider(sp.GetRequiredService<IMongoDatabase>()));
+        services.AddSingleton<IDistributedLeaseProvider>(sp => sp.GetRequiredService<MongoDistributedLeaseProvider>());
         services.AddHostedService<MongoIndexInitializer>();
     }
 
@@ -125,6 +147,7 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<IWebhookStore, InMemoryWebhookStore>();
         services.AddSingleton<IDocumentPreVerificationStore, InMemoryDocumentPreVerificationStore>();
         services.AddSingleton<ITenantAiConfigStore, InMemoryTenantAiConfigStore>();
+        services.AddSingleton<IDistributedLeaseProvider, InMemoryDistributedLeaseProvider>();
     }
 
     private static void AddAuthenticationAndAuthorization(

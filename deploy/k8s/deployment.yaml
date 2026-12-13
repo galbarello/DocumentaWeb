@@ -1,0 +1,97 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: documenta-web
+  labels:
+    app: documenta-web
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: documenta-web
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: documenta-web
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: web
+          image: ghcr.io/galbarello/documenta-web:latest
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: ASPNETCORE_ENVIRONMENT
+              value: Production
+            - name: ASPNETCORE_HTTP_PORTS
+              value: "8080"
+            - name: DOTNET_GCServer
+              value: "1"
+            - name: DOTNET_GCHeapHardLimitPercent
+              value: "75"
+            - name: Observability__TraceSampleRatio
+              value: "0.2"
+            - name: Auth__EnableDemoSignIn
+              value: "false"
+            - name: ConnectionStrings__MongoDb
+              valueFrom:
+                secretKeyRef:
+                  name: documenta-secrets
+                  key: mongodb-connection-string
+            - name: Auth__Jwt__SigningKey
+              valueFrom:
+                secretKeyRef:
+                  name: documenta-secrets
+                  key: jwt-signing-key
+            - name: BlobStorage__AccessKey
+              valueFrom:
+                secretKeyRef:
+                  name: documenta-secrets
+                  key: s3-access-key
+            - name: BlobStorage__SecretKey
+              valueFrom:
+                secretKeyRef:
+                  name: documenta-secrets
+                  key: s3-secret-key
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "1000m"
+              memory: "512Mi"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

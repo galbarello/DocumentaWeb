@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: documenta-web
+  labels:
+    app: documenta-web
+spec:
+  type: ClusterIP
+  selector:
+    app: documenta-web
+  # For Blazor InteractiveServer SignalR WebSockets, pair with Ingress cookie affinity
+  # or enable ClientIP sessionAffinity below for direct cluster routing.
+  sessionAffinity: None
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP

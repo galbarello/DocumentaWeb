@@ -1,4 +1,5 @@
 using Documenta.Domain.GatePass;
+using Documenta.Infrastructure.Coordination;
 using Documenta.Infrastructure.Storage;
 using Documenta.Web.Auth;
 
@@ -54,6 +55,11 @@ internal sealed class MongoIndexInitializer(
         if (services.GetService<MongoTenantAiConfigStore>() is { } aiConfigStore)
         {
             await aiConfigStore.EnsureIndexesAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (services.GetService<MongoDistributedLeaseProvider>() is { } leaseProvider)
+        {
+            await leaseProvider.EnsureIndexesAsync(cancellationToken).ConfigureAwait(false);
         }
 
         logger.LogInformation("MongoDB indexes are ready.");

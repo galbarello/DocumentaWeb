@@ -46,7 +46,7 @@ public sealed partial class GateCheckService(
 
         var normTenant = SlugNormalizer.Normalize(tenantId);
         var normSite = SlugNormalizer.Normalize(request.SiteId);
-        var gateAggregateId = GateCheckAggregate.GetSiteStreamId(normTenant, normSite);
+        var gateAggregateId = GateCheckAggregate.GetGateStreamId(normTenant, normSite, request.GateId);
         var now = nowUtc ?? DateTimeOffset.UtcNow;
 
         if (request.ScanId is { } suppliedScanId)
@@ -263,9 +263,15 @@ public sealed partial class GateCheckService(
     {
         if (scope == RuleSubjectScope.Worker)
         {
-            var decision = await clearanceEvaluator.EvaluateWorkerAsync(normTenant, subjectGuid, normSite, now, ct).ConfigureAwait(false);
             var worker = await readStore.GetWorkerByIdAsync(normTenant, subjectGuid, ct).ConfigureAwait(false);
-            return (decision, worker?.PhotoStorageKey);
+            if (worker is null)
+            {
+                var notFoundDecision = await clearanceEvaluator.EvaluateWorkerAsync(normTenant, subjectGuid, normSite, now, ct).ConfigureAwait(false);
+                return (notFoundDecision, null);
+            }
+
+            var decision = await clearanceEvaluator.EvaluateWorkerAsync(worker, normSite, now, ct).ConfigureAwait(false);
+            return (decision, worker.PhotoStorageKey);
         }
 
         var eqDecision = await clearanceEvaluator.EvaluateEquipmentAsync(normTenant, subjectGuid, normSite, now, ct).ConfigureAwait(false);
@@ -330,19 +336,7 @@ public sealed partial class GateCheckService(
             .GetGateLogsAsync(normTenant, normSite, direction, subjectScope, subjectId, clampedLimit, ct)
             .ConfigureAwait(false);
 
-        HashSet<Guid> relevantAggregateIds;
-        if (normSite is not null)
-        {
-            relevantAggregateIds = [GateCheckAggregate.GetSiteStreamId(normTenant, normSite)];
-        }
-        else
-        {
-            var allTenantLogs = await readStore
-                .GetGateLogsAsync(normTenant, limit: int.MaxValue, cancellationToken: ct)
-                .ConfigureAwait(false);
-            relevantAggregateIds = allTenantLogs.Select(l => l.GateAggregateId).ToHashSet();
-        }
-
+        var relevantAggregateIds = logs.Select(l => l.GateAggregateId).ToHashSet();
         if (relevantAggregateIds.Count == 0)
         {
             return new GateLogsResponse(
@@ -354,7 +348,9 @@ public sealed partial class GateCheckService(
                 Logs: logs);
         }
 
-        var integrity = await eventStore.VerifyIntegrityAsync(ct).ConfigureAwait(false);
+        var integrity = await eventStore
+            .VerifyAggregatesIntegrityAsync(relevantAggregateIds, allowLegacyUnhashed: false, ct)
+            .ConfigureAwait(false);
         var compromisedGateEvents = integrity.CompromisedEvents
             .Where(c => relevantAggregateIds.Contains(c.AggregateId))
             .ToList();
@@ -400,9 +396,14 @@ public sealed partial class GateCheckService(
     {
         var normTenant = TenantSigningKeyHelpers.NormalizeAndValidateTenantId(tenantId);
 
-        var orgs = await readStore.GetContractorOrgsAsync(normTenant, ct).ConfigureAwait(false);
-        var workers = await readStore.GetWorkersAsync(normTenant, cancellationToken: ct).ConfigureAwait(false);
-        var equipment = await readStore.GetEquipmentAsync(normTenant, cancellationToken: ct).ConfigureAwait(false);
+        var orgsTask = readStore.GetContractorOrgsAsync(normTenant, ct);
+        var workersTask = readStore.GetWorkersAsync(normTenant, cancellationToken: ct);
+        var equipmentTask = readStore.GetEquipmentAsync(normTenant, cancellationToken: ct);
+        await Task.WhenAll(orgsTask, workersTask, equipmentTask).ConfigureAwait(false);
+
+        var orgs = await orgsTask.ConfigureAwait(false);
+        var workers = await workersTask.ConfigureAwait(false);
+        var equipment = await equipmentTask.ConfigureAwait(false);
 
         var orgStatuses = orgs
             .GroupBy(o => o.ContractorOrgId, StringComparer.OrdinalIgnoreCase)

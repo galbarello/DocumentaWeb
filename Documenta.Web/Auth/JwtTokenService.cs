@@ -1,7 +1,7 @@
-using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Documenta.Domain.Documents;
 using Documenta.Domain.Tenancy;
+using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
 namespace Documenta.Web.Auth;
@@ -23,8 +23,10 @@ public sealed class JwtTokenService(
     IRefreshTokenStore refreshTokenStore,
     UserDirectory userDirectory)
 {
+    private static readonly JsonWebTokenHandler TokenHandler = new();
     private readonly JwtOptions _options = options;
     private readonly SymmetricSecurityKey _signingKey = new(signingKeyBytes);
+    private readonly SigningCredentials _signingCredentials = new(new SymmetricSecurityKey(signingKeyBytes), SecurityAlgorithms.HmacSha256);
     private readonly IRefreshTokenStore _refreshTokenStore = refreshTokenStore;
     private readonly UserDirectory _userDirectory = userDirectory;
 
@@ -50,16 +52,17 @@ public sealed class JwtTokenService(
         var claims = UserDirectory.BuildClaims(user);
         claims.Add(new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")));
 
-        var creds = new SigningCredentials(_signingKey, SecurityAlgorithms.HmacSha256);
-        var jwt = new JwtSecurityToken(
-            issuer: _options.Issuer,
-            audience: _options.Audience,
-            claims: claims,
-            notBefore: now.UtcDateTime,
-            expires: accessExpires.UtcDateTime,
-            signingCredentials: creds);
+        var descriptor = new SecurityTokenDescriptor
+        {
+            Issuer = _options.Issuer,
+            Audience = _options.Audience,
+            Subject = new ClaimsIdentity(claims),
+            NotBefore = now.UtcDateTime,
+            Expires = accessExpires.UtcDateTime,
+            SigningCredentials = _signingCredentials
+        };
 
-        var accessToken = new JwtSecurityTokenHandler().WriteToken(jwt);
+        var accessToken = TokenHandler.CreateToken(descriptor);
 
         var (rawRefresh, refreshHash) = RefreshTokenCrypto.GenerateToken();
         var record = new RefreshTokenRecord
@@ -115,7 +118,7 @@ public sealed class JwtTokenService(
             return null;
         }
 
-        var user = _userDirectory.FindByActorId(existing.ActorId);
+        var user = await _userDirectory.FindByActorIdAsync(existing.ActorId, cancellationToken).ConfigureAwait(false);
         if (user is null)
         {
             await _refreshTokenStore.RevokeFamilyAsync(existing.FamilyId, now, cancellationToken).ConfigureAwait(false);

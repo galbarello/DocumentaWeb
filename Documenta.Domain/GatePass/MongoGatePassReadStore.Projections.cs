@@ -10,13 +10,19 @@ public sealed partial class MongoGatePassReadStore
     {
         var upsert = new ReplaceOptions { IsUpsert = true };
 
-        if (!await ApplyProfileOrOrgEventAsync(@event, upsert, cancellationToken).ConfigureAwait(false)
-            && !await ApplyWorkerEventAsync(@event, upsert, cancellationToken).ConfigureAwait(false)
-            && !await ApplyEquipmentEventAsync(@event, upsert, cancellationToken).ConfigureAwait(false)
-            && !await ApplyCredentialEventAsync(@event, upsert, cancellationToken).ConfigureAwait(false)
-            && @event is GateAccessCheckedEvent gateEvent)
+        if (await ApplyProfileOrOrgEventAsync(@event, upsert, cancellationToken).ConfigureAwait(false))
         {
-            await ApplyGateAccessCheckedAsync(gateEvent, upsert, cancellationToken).ConfigureAwait(false);
+            InvalidateTenantCaches(@event.TenantId, profiles: true, orgs: true, summary: true);
+        }
+        else if (await ApplyWorkerEventAsync(@event, upsert, cancellationToken).ConfigureAwait(false)
+            || await ApplyEquipmentEventAsync(@event, upsert, cancellationToken).ConfigureAwait(false)
+            || await ApplyCredentialEventAsync(@event, upsert, cancellationToken).ConfigureAwait(false))
+        {
+            InvalidateTenantCaches(@event.TenantId, summary: true);
+        }
+        else if (@event is GateAccessCheckedEvent gateEvent)
+        {
+            await ApplyGateAccessCheckedAsync(gateEvent, cancellationToken).ConfigureAwait(false);
         }
 
         Changed?.Invoke();
@@ -296,53 +302,57 @@ public sealed partial class MongoGatePassReadStore
                 .Set(x => x.ReviewNotes, notes).Set(x => x.Version, version).Set(x => x.UpdatedAtUtc, occurredAtUtc),
             cancellationToken: cancellationToken);
 
-    private async Task ApplyGateAccessCheckedAsync(GateAccessCheckedEvent e, ReplaceOptions upsert, CancellationToken cancellationToken)
+    private async Task ApplyGateAccessCheckedAsync(GateAccessCheckedEvent e, CancellationToken cancellationToken)
     {
         var normTenant = SlugNormalizer.Normalize(e.TenantId);
         var normSite = SlugNormalizer.Normalize(e.SiteId);
         var normSubjectId = SlugNormalizer.Normalize(e.SubjectId);
 
-        var existingLog = await _gateLogs
-            .Find(x => x.TenantId == normTenant && x.ScanId == e.ScanId)
-            .FirstOrDefaultAsync(cancellationToken)
-            .ConfigureAwait(false);
+        var logUpdate = Builders<GateLogDoc>.Update
+            .SetOnInsert(x => x.Id, ObjectId.GenerateNewId())
+            .Set(x => x.ScanId, e.ScanId)
+            .Set(x => x.GateAggregateId, e.GateCheckAggregateId)
+            .Set(x => x.ChainVersion, e.Version)
+            .Set(x => x.TenantId, normTenant)
+            .Set(x => x.SiteId, normSite)
+            .Set(x => x.GateId, e.GateId)
+            .Set(x => x.Direction, e.Direction)
+            .Set(x => x.SubjectScope, e.SubjectScope)
+            .Set(x => x.SubjectId, normSubjectId)
+            .Set(x => x.SubjectLabel, e.SubjectLabel)
+            .Set(x => x.ContractorOrgId, e.ContractorOrgId)
+            .Set(x => x.PhotoStorageKey, e.PhotoStorageKey)
+            .Set(x => x.BadgeVersion, e.BadgeVersion)
+            .Set(x => x.SignatureValid, e.SignatureValid)
+            .Set(x => x.Outcome, e.Outcome)
+            .Set(x => x.IsOfflineSync, e.IsOfflineSync)
+            .Set(x => x.OfflineOutcome, e.OfflineOutcome)
+            .Set(x => x.HasDiscrepancy, e.HasDiscrepancy)
+            .Set(x => x.DiscrepancyReasons, [.. e.DiscrepancyReasons])
+            .Set(x => x.Deficiencies, e.Deficiencies.Select(DeficiencySubDoc.FromModel).ToList())
+            .Set(x => x.Warnings, e.Warnings.Select(WarningSubDoc.FromModel).ToList())
+            .Set(x => x.CheckedByActorId, e.ActorId)
+            .Set(x => x.CheckedByDisplayName, e.ActorDisplayName)
+            .Set(x => x.CheckedAtUtc, e.OccurredAtUtc)
+            .Set(x => x.SyncedAtUtc, e.SyncedAtUtc);
 
-        var logDoc = new GateLogDoc
-        {
-            Id = existingLog?.Id ?? ObjectId.GenerateNewId(),
-            ScanId = e.ScanId,
-            GateAggregateId = e.GateCheckAggregateId,
-            ChainVersion = e.Version,
-            TenantId = normTenant,
-            SiteId = normSite,
-            GateId = e.GateId,
-            Direction = e.Direction,
-            SubjectScope = e.SubjectScope,
-            SubjectId = normSubjectId,
-            SubjectLabel = e.SubjectLabel,
-            ContractorOrgId = e.ContractorOrgId,
-            PhotoStorageKey = e.PhotoStorageKey,
-            BadgeVersion = e.BadgeVersion,
-            SignatureValid = e.SignatureValid,
-            Outcome = e.Outcome,
-            IsOfflineSync = e.IsOfflineSync,
-            OfflineOutcome = e.OfflineOutcome,
-            HasDiscrepancy = e.HasDiscrepancy,
-            DiscrepancyReasons = [.. e.DiscrepancyReasons],
-            Deficiencies = e.Deficiencies.Select(DeficiencySubDoc.FromModel).ToList(),
-            Warnings = e.Warnings.Select(WarningSubDoc.FromModel).ToList(),
-            CheckedByActorId = e.ActorId,
-            CheckedByDisplayName = e.ActorDisplayName,
-            CheckedAtUtc = e.OccurredAtUtc,
-            SyncedAtUtc = e.SyncedAtUtc
-        };
-
-        await _gateLogs.ReplaceOneAsync(
+        var logTask = _gateLogs.UpdateOneAsync(
             x => x.TenantId == normTenant && x.ScanId == e.ScanId,
-            logDoc,
-            upsert,
-            cancellationToken).ConfigureAwait(false);
+            logUpdate,
+            new UpdateOptions { IsUpsert = true },
+            cancellationToken);
 
+        var musterTask = TryUpdateMusterAsync(e, normTenant, normSite, normSubjectId, cancellationToken);
+        await Task.WhenAll(logTask, musterTask).ConfigureAwait(false);
+    }
+
+    private async Task TryUpdateMusterAsync(
+        GateAccessCheckedEvent e,
+        string normTenant,
+        string normSite,
+        string normSubjectId,
+        CancellationToken cancellationToken)
+    {
         if (e.SubjectScope is not { } scope || string.IsNullOrWhiteSpace(normSubjectId))
         {
             return;
@@ -363,67 +373,74 @@ public sealed partial class MongoGatePassReadStore
             return;
         }
 
-        var existingMuster = await _muster
-            .Find(x => x.TenantId == normTenant
-                && x.SiteId == normSite
-                && x.SubjectScope == scope
-                && x.SubjectId == normSubjectId)
-            .FirstOrDefaultAsync(cancellationToken)
-            .ConfigureAwait(false);
+        var filter = Builders<MusterDoc>.Filter.Eq(x => x.TenantId, normTenant)
+            & Builders<MusterDoc>.Filter.Eq(x => x.SiteId, normSite)
+            & Builders<MusterDoc>.Filter.Eq(x => x.SubjectScope, scope)
+            & Builders<MusterDoc>.Filter.Eq(x => x.SubjectId, normSubjectId);
 
-        if (existingMuster is not null && e.OccurredAtUtc < existingMuster.LastEventAtUtc)
+        if (shouldEnter)
         {
+            var enterUpdate = Builders<MusterDoc>.Update
+                .SetOnInsert(x => x.Id, ObjectId.GenerateNewId())
+                .Set(x => x.TenantId, normTenant)
+                .Set(x => x.SiteId, normSite)
+                .Set(x => x.SubjectScope, scope)
+                .Set(x => x.SubjectId, normSubjectId)
+                .Set(x => x.SubjectLabel, e.SubjectLabel)
+                .Set(x => x.ContractorOrgId, e.ContractorOrgId)
+                .Set(x => x.PhotoStorageKey, e.PhotoStorageKey)
+                .Set(x => x.BadgeVersion, e.BadgeVersion)
+                .Set(x => x.EntryScanId, e.ScanId)
+                .Set(x => x.EntryGateId, e.GateId)
+                .Set(x => x.CheckedInAtUtc, e.OccurredAtUtc)
+                .Set(x => x.HasDiscrepancy, e.HasDiscrepancy)
+                .Set(x => x.DiscrepancyReasons, [.. e.DiscrepancyReasons])
+                .Set(x => x.IsOnSite, true)
+                .Set(x => x.LastEventAtUtc, e.OccurredAtUtc);
+
+            // Only overwrite if no newer event already projected
+            var conditionalFilter = filter & Builders<MusterDoc>.Filter.Lte(x => x.LastEventAtUtc, e.OccurredAtUtc);
+            try
+            {
+                await _muster.UpdateOneAsync(conditionalFilter, enterUpdate, new UpdateOptions { IsUpsert = true }, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (MongoWriteException ex) when (ex.WriteError.Category == ServerErrorCategory.DuplicateKey)
+            {
+                // Existing doc has a newer LastEventAtUtc; ignore out-of-order older event.
+            }
+
             return;
         }
 
-        var musterDoc = shouldEnter
-            ? new MusterDoc
-            {
-                Id = existingMuster?.Id ?? ObjectId.GenerateNewId(),
-                TenantId = normTenant,
-                SiteId = normSite,
-                SubjectScope = scope,
-                SubjectId = normSubjectId,
-                SubjectLabel = e.SubjectLabel,
-                ContractorOrgId = e.ContractorOrgId,
-                PhotoStorageKey = e.PhotoStorageKey,
-                BadgeVersion = e.BadgeVersion,
-                EntryScanId = e.ScanId,
-                EntryGateId = e.GateId,
-                CheckedInAtUtc = e.OccurredAtUtc,
-                HasDiscrepancy = e.HasDiscrepancy,
-                DiscrepancyReasons = [.. e.DiscrepancyReasons],
-                IsOnSite = true,
-                LastEventAtUtc = e.OccurredAtUtc
-            }
-            : new MusterDoc
-            {
-                Id = existingMuster?.Id ?? ObjectId.GenerateNewId(),
-                TenantId = normTenant,
-                SiteId = normSite,
-                SubjectScope = scope,
-                SubjectId = normSubjectId,
-                SubjectLabel = existingMuster?.SubjectLabel ?? e.SubjectLabel,
-                ContractorOrgId = existingMuster?.ContractorOrgId ?? e.ContractorOrgId,
-                PhotoStorageKey = existingMuster?.PhotoStorageKey ?? e.PhotoStorageKey,
-                BadgeVersion = existingMuster?.BadgeVersion ?? e.BadgeVersion,
-                EntryScanId = existingMuster?.EntryScanId ?? e.ScanId,
-                EntryGateId = existingMuster?.EntryGateId ?? e.GateId,
-                CheckedInAtUtc = existingMuster?.CheckedInAtUtc ?? e.OccurredAtUtc,
-                HasDiscrepancy = existingMuster?.HasDiscrepancy ?? e.HasDiscrepancy,
-                DiscrepancyReasons = existingMuster?.DiscrepancyReasons ?? [.. e.DiscrepancyReasons],
-                IsOnSite = false,
-                LastEventAtUtc = e.OccurredAtUtc
-            };
+        var exitUpdate = Builders<MusterDoc>.Update
+            .SetOnInsert(x => x.Id, ObjectId.GenerateNewId())
+            .SetOnInsert(x => x.TenantId, normTenant)
+            .SetOnInsert(x => x.SiteId, normSite)
+            .SetOnInsert(x => x.SubjectScope, scope)
+            .SetOnInsert(x => x.SubjectId, normSubjectId)
+            .SetOnInsert(x => x.SubjectLabel, e.SubjectLabel)
+            .SetOnInsert(x => x.ContractorOrgId, e.ContractorOrgId)
+            .SetOnInsert(x => x.PhotoStorageKey, e.PhotoStorageKey)
+            .SetOnInsert(x => x.BadgeVersion, e.BadgeVersion)
+            .SetOnInsert(x => x.EntryScanId, e.ScanId)
+            .SetOnInsert(x => x.EntryGateId, e.GateId)
+            .SetOnInsert(x => x.CheckedInAtUtc, e.OccurredAtUtc)
+            .SetOnInsert(x => x.HasDiscrepancy, e.HasDiscrepancy)
+            .SetOnInsert(x => x.DiscrepancyReasons, [.. e.DiscrepancyReasons])
+            .Set(x => x.IsOnSite, false)
+            .Set(x => x.LastEventAtUtc, e.OccurredAtUtc);
 
-        await _muster.ReplaceOneAsync(
-            x => x.TenantId == normTenant
-                && x.SiteId == normSite
-                && x.SubjectScope == scope
-                && x.SubjectId == normSubjectId,
-            musterDoc,
-            upsert,
-            cancellationToken).ConfigureAwait(false);
+        var exitFilter = filter & Builders<MusterDoc>.Filter.Lte(x => x.LastEventAtUtc, e.OccurredAtUtc);
+        try
+        {
+            await _muster.UpdateOneAsync(exitFilter, exitUpdate, new UpdateOptions { IsUpsert = true }, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (MongoWriteException ex) when (ex.WriteError.Category == ServerErrorCategory.DuplicateKey)
+        {
+            // Existing doc has a newer LastEventAtUtc; ignore out-of-order older event.
+        }
     }
 
 }

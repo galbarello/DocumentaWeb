@@ -24,6 +24,7 @@ This directory captures the architectural and engineering decisions made while m
 | [ADR-0016](0016-ai-preverification-policy-gating-and-equipment-checklists.md) | AI Document Pre-Verification, Policy Read-Acknowledgement Gating & Daily Equipment Pre-Use Checklists | Accepted | 2026-12-13 |
 | [ADR-0017](0017-byoai-multimodal-providers-and-docker-model.md) | BYOAI Multi-Provider Architecture, Encrypted Tenant Keys, Multimodal Vision & Self-Hosted Docker Model | Accepted | 2026-12-13 |
 | [ADR-0018](0018-code-health-gate-and-quality-standards.md) | Deterministic Code Health Gate (≥ 0.95), Roslyn Recommended Rules & Modularity Standards | Accepted | 2026-12-13 |
+| [ADR-0019](0019-performance-baseline-and-throughput-optimization.md) | Performance Baseline, Throughput/Efficiency Optimizations & Horizontal Auto-Scaling | Accepted | 2026-12-13 |
 
 ## Adding a New ADR
 

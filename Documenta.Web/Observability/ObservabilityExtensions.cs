@@ -17,12 +17,22 @@ public sealed class ObservabilityOptions
     public string ServiceName { get; set; } = DocumentaTelemetry.ServiceName;
     public string? OtlpEndpoint { get; set; }
     public bool EnableJsonConsole { get; set; }
+    public double TraceSampleRatio { get; set; } = 1.0;
 }
 
-internal static class ObservabilityExtensions
+internal static partial class ObservabilityExtensions
 {
     public const string CorrelationIdHeader = "X-Correlation-Id";
     public const string TraceIdHeader = "X-Trace-Id";
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "HTTP {Method} {Path} responded {StatusCode} in {ElapsedMs:0.0}ms (corr={CorrelationId} tenant={TenantId} actor={ActorId})")]
+    private static partial void LogHttpError(ILogger logger, string method, string? path, int statusCode, double elapsedMs, string correlationId, string tenantId, string actorId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "HTTP {Method} {Path} denied with {StatusCode} in {ElapsedMs:0.0}ms (corr={CorrelationId} tenant={TenantId} actor={ActorId})")]
+    private static partial void LogHttpDenied(ILogger logger, string method, string? path, int statusCode, double elapsedMs, string correlationId, string tenantId, string actorId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "HTTP {Method} {Path} responded {StatusCode} in {ElapsedMs:0.0}ms (corr={CorrelationId} tenant={TenantId} actor={ActorId})")]
+    private static partial void LogHttpRequest(ILogger logger, string method, string? path, int statusCode, double elapsedMs, string correlationId, string tenantId, string actorId);
 
     public static WebApplicationBuilder AddDocumentaObservability(this WebApplicationBuilder builder)
     {
@@ -92,6 +102,11 @@ internal static class ObservabilityExtensions
                         http.RecordException = true;
                     });
 
+                if (options.TraceSampleRatio is > 0.0 and < 1.0)
+                {
+                    tracing.SetSampler(new ParentBasedSampler(new TraceIdRatioBasedSampler(options.TraceSampleRatio)));
+                }
+
                 if (hasOtlp)
                 {
                     tracing.AddOtlpExporter(otlp => otlp.Endpoint = new Uri(otlpEndpoint!));
@@ -116,6 +131,8 @@ internal static class ObservabilityExtensions
 
     public static IApplicationBuilder UseDocumentaRequestCorrelation(this IApplicationBuilder app)
     {
+        var httpLogger = app.ApplicationServices.GetRequiredService<ILoggerFactory>().CreateLogger("Documenta.Http");
+
         return app.Use(async (context, next) =>
         {
             var incoming = context.Request.Headers[CorrelationIdHeader].FirstOrDefault();
@@ -123,8 +140,9 @@ internal static class ObservabilityExtensions
                 ? incoming.Trim()
                 : Guid.NewGuid().ToString("N");
 
-            var traceId = Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier;
-            Activity.Current?.SetTag("correlation.id", correlationId);
+            var activity = Activity.Current;
+            var traceId = activity?.TraceId.ToString() ?? context.TraceIdentifier;
+            activity?.SetTag("correlation.id", correlationId);
 
             context.Response.OnStarting(() =>
             {
@@ -133,8 +151,7 @@ internal static class ObservabilityExtensions
                 return Task.CompletedTask;
             });
 
-            var logger = context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Documenta.Http");
-            var sw = Stopwatch.StartNew();
+            var startTimestamp = Stopwatch.GetTimestamp();
 
             try
             {
@@ -142,63 +159,48 @@ internal static class ObservabilityExtensions
             }
             finally
             {
-                sw.Stop();
                 if (!IsNoisePath(context.Request.Path))
                 {
-                    var actor = context.User.Identity?.IsAuthenticated == true
-                        ? context.User.ToTenantActorContext()
-                        : null;
-
-                    var tenantId = context.Request.RouteValues.TryGetValue("tenantId", out var routeTid)
-                        ? routeTid?.ToString()
-                        : actor?.TenantId;
-
-                    if (!string.IsNullOrWhiteSpace(tenantId))
+                    var status = context.Response.StatusCode;
+                    var shouldLog = status >= 400 || httpLogger.IsEnabled(LogLevel.Information);
+                    if (shouldLog || activity is not null)
                     {
-                        Activity.Current?.SetTag("tenant.id", tenantId);
-                    }
+                        var actor = context.User.Identity?.IsAuthenticated == true
+                            ? context.User.ToTenantActorContext()
+                            : null;
 
-                    if (actor is not null)
-                    {
-                        Activity.Current?.SetTag("actor.id", actor.ActorId);
-                    }
+                        var tenantId = context.Request.RouteValues.TryGetValue("tenantId", out var routeTid)
+                            ? routeTid?.ToString()
+                            : actor?.TenantId;
 
-                    using (logger.BeginScope(new Dictionary<string, object?>
-                    {
-                        ["CorrelationId"] = correlationId,
-                        ["TraceId"] = traceId,
-                        ["TenantId"] = tenantId ?? "none",
-                        ["ActorId"] = actor?.ActorId ?? "anonymous",
-                        ["ContractorOrgId"] = actor?.ContractorOrgId ?? "none"
-                    }))
-                    {
-                        var status = context.Response.StatusCode;
-                        if (status >= 500)
+                        if (!string.IsNullOrWhiteSpace(tenantId))
                         {
-                            logger.LogError(
-                                "HTTP {Method} {Path} responded {StatusCode} in {ElapsedMs:0.0}ms",
-                                context.Request.Method,
-                                context.Request.Path.Value,
-                                status,
-                                sw.Elapsed.TotalMilliseconds);
+                            activity?.SetTag("tenant.id", tenantId);
                         }
-                        else if (status is 401 or 403)
+
+                        if (actor is not null)
                         {
-                            logger.LogWarning(
-                                "HTTP {Method} {Path} denied with {StatusCode} in {ElapsedMs:0.0}ms",
-                                context.Request.Method,
-                                context.Request.Path.Value,
-                                status,
-                                sw.Elapsed.TotalMilliseconds);
+                            activity?.SetTag("actor.id", actor.ActorId);
                         }
-                        else if (logger.IsEnabled(LogLevel.Information))
+
+                        if (shouldLog)
                         {
-                            logger.LogInformation(
-                                "HTTP {Method} {Path} responded {StatusCode} in {ElapsedMs:0.0}ms",
-                                context.Request.Method,
-                                context.Request.Path.Value,
-                                status,
-                                sw.Elapsed.TotalMilliseconds);
+                            var elapsedMs = Stopwatch.GetElapsedTime(startTimestamp).TotalMilliseconds;
+                            var safeTenant = tenantId ?? "none";
+                            var safeActor = actor?.ActorId ?? "anonymous";
+
+                            if (status >= 500)
+                            {
+                                LogHttpError(httpLogger, context.Request.Method, context.Request.Path.Value, status, elapsedMs, correlationId, safeTenant, safeActor);
+                            }
+                            else if (status is 401 or 403)
+                            {
+                                LogHttpDenied(httpLogger, context.Request.Method, context.Request.Path.Value, status, elapsedMs, correlationId, safeTenant, safeActor);
+                            }
+                            else
+                            {
+                                LogHttpRequest(httpLogger, context.Request.Method, context.Request.Path.Value, status, elapsedMs, correlationId, safeTenant, safeActor);
+                            }
                         }
                     }
                 }

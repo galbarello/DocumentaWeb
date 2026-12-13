@@ -189,6 +189,12 @@ public interface IGatePassReadStore
         string? contractorOrgId = null,
         CredentialStatus? status = null,
         CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<ComplianceCredentialView>> GetCredentialsForSubjectAsync(
+        string tenantId,
+        string contractorOrgId,
+        RuleSubjectScope subjectScope,
+        string subjectId,
+        CancellationToken cancellationToken = default);
     Task<ComplianceCredentialView?> GetCredentialByIdAsync(string tenantId, Guid credentialId, CancellationToken cancellationToken = default);
 
     Task<GatePassTenantSummary> GetSummaryAsync(string tenantId, CancellationToken cancellationToken = default);
