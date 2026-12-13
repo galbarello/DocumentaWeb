@@ -1,3 +1,4 @@
+using Documenta.Infrastructure.Normalization;
 using Documenta.Domain.Tenancy;
 using Documenta.Infrastructure.Domain;
 
@@ -84,13 +85,13 @@ public sealed class ComplianceCredentialAggregate : AggregateRoot
         aggregate.ApplyChange(new CredentialSubmittedEvent
         {
             CredentialId = credentialId,
-            TenantId = tenantId.Trim().ToLowerInvariant(),
-            ContractorOrgId = contractorOrgId.Trim().ToLowerInvariant(),
+            TenantId = SlugNormalizer.Normalize(tenantId),
+            ContractorOrgId = SlugNormalizer.Normalize(contractorOrgId),
             SubjectScope = subjectScope,
             SubjectId = subjectId.Trim(),
             RuleCode = ruleCode.Trim().ToUpperInvariant(),
             StorageKey = storageKey.Trim(),
-            Sha256Hex = sha256Hex.Trim().ToLowerInvariant(),
+            Sha256Hex = SlugNormalizer.Normalize(sha256Hex),
             FileName = string.IsNullOrWhiteSpace(fileName) ? "evidence" : fileName.Trim(),
             ContentType = string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType.Trim(),
             PolicyNumber = string.IsNullOrWhiteSpace(policyNumber) ? null : policyNumber.Trim(),

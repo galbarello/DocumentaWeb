@@ -7,6 +7,9 @@ const PRECACHE_URLS = [
     '/contractor/wallet',
     '/app.css',
     '/manifest.webmanifest',
+    '/js/gp-indexeddb.js',
+    '/js/gp-crypto.js',
+    '/js/gp-offline-ui.js',
     '/js/qr-scanner.js',
     '/icons/gatepass-icon.svg'
 ];

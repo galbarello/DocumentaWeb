@@ -65,7 +65,7 @@ public static class PdfTextExtractor
                     return extracted.Length > maxChars ? extracted[..maxChars] : extracted;
                 }
             }
-            catch
+            catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 // Fall back to printable text extraction for synthetic/malformed text PDFs.
             }

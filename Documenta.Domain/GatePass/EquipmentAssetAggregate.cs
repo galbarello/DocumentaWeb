@@ -1,3 +1,4 @@
+using Documenta.Infrastructure.Normalization;
 using Documenta.Domain.Tenancy;
 using Documenta.Infrastructure.Domain;
 
@@ -65,8 +66,8 @@ public sealed class EquipmentAssetAggregate : AggregateRoot
         aggregate.ApplyChange(new EquipmentRegisteredEvent
         {
             EquipmentId = equipmentId,
-            TenantId = tenantId.Trim().ToLowerInvariant(),
-            ContractorOrgId = contractorOrgId.Trim().ToLowerInvariant(),
+            TenantId = SlugNormalizer.Normalize(tenantId),
+            ContractorOrgId = SlugNormalizer.Normalize(contractorOrgId),
             AssetCategory = assetCategory.Trim(),
             SerialNumber = serialNumber.Trim(),
             Label = string.IsNullOrWhiteSpace(label) ? $"{assetCategory.Trim()} ({serialNumber.Trim()})" : label.Trim(),
@@ -219,7 +220,7 @@ public sealed class EquipmentAssetAggregate : AggregateRoot
     private static List<string> NormalizeProfiles(IEnumerable<string> codes) =>
         codes
             .Where(c => !string.IsNullOrWhiteSpace(c))
-            .Select(c => c.Trim().ToLowerInvariant())
+            .Select(c => SlugNormalizer.Normalize(c))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
             .ToList();

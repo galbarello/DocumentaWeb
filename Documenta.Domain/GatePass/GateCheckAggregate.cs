@@ -1,3 +1,4 @@
+using Documenta.Infrastructure.Normalization;
 using System.Security.Cryptography;
 using System.Text;
 using Documenta.Domain.Tenancy;
@@ -30,8 +31,8 @@ public sealed class GateCheckAggregate : AggregateRoot
             throw DomainError.Named("invalid-gate-request", "Site ID is required.");
         }
 
-        var normTenant = tenantId.Trim().ToLowerInvariant();
-        var normSite = siteId.Trim().ToLowerInvariant();
+        var normTenant = SlugNormalizer.Normalize(tenantId);
+        var normSite = SlugNormalizer.Normalize(siteId);
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes($"gate-check:{normTenant}:{normSite}"));
         return new Guid(hash[..16]);
     }
@@ -112,8 +113,8 @@ public sealed class GateCheckAggregate : AggregateRoot
             }
         }
 
-        var normalizedTenant = tenantId.Trim().ToLowerInvariant();
-        var normalizedSite = siteId.Trim().ToLowerInvariant();
+        var normalizedTenant = SlugNormalizer.Normalize(tenantId);
+        var normalizedSite = SlugNormalizer.Normalize(siteId);
 
         if (_id != Guid.Empty && !string.Equals(TenantId, normalizedTenant, StringComparison.OrdinalIgnoreCase))
         {

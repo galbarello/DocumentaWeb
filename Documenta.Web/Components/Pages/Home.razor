@@ -1,12 +1,11 @@
 @page "/"
-@implements IDisposable
+@inherits GatePassComponentBase
 @inject IGatePassReadStore GatePassStore
 @inject ClearanceEvaluator ClearanceEvaluator
 @inject IExpiryAlertStore ExpiryAlertStore
 @inject ExpiryAlertEvaluator ExpiryAlertEvaluator
 @inject GatePassSampleSeeder GatePassSeeder
 @inject ISender Sender
-@inject ICurrentActorService ActorService
 
 <PageTitle>GatePass Compliance — Documenta</PageTitle>
 
@@ -56,7 +55,7 @@
     </div>
     <div class="stat-card">
         <div class="stat-label">Contractor Orgs (Solo)</div>
-        <div class="stat-value">@_summary.ContractorOrgsCount <span class="muted" style="font-size: 13px; font-weight: 500;">(@_summary.SoloContractorsCount solo)</span></div>
+        <div class="stat-value">@_summary.ContractorOrgsCount <span class="muted u-text-sm u-bold">(@_summary.SoloContractorsCount solo)</span></div>
     </div>
     <div class="stat-card">
         <div class="stat-label">Workers</div>
@@ -76,10 +75,10 @@
     </div>
 </section>
 
-<div class="panel" style="margin-bottom: 18px;">
+<div class="panel u-mb-lg">
     <div class="panel-header">
-        <h2 style="margin: 0; font-size: 15px;">Active Persona Context</h2>
-        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+        <h2 class="u-m-0 u-text-md">Active Persona Context</h2>
+        <div class="u-row-wrap-xs">
             @foreach (var role in ActorService.TenantActor.Roles)
             {
                 <span class="badge badge-role">@role</span>
@@ -90,7 +89,7 @@
             }
         </div>
     </div>
-    <p class="muted" style="margin: 0;">@GetPersonaGuidance()</p>
+    <p class="muted u-m-0">@GetPersonaGuidance()</p>
 </div>
 
 @if (_summary.ProfilesCount == 0)
@@ -101,7 +100,7 @@
             Load the GatePass demo dataset to see <strong>Work at Height</strong>, <strong>Automated Ladder</strong>,
             company-level insurance inheritance, solo contractors, and live gate clearance decisions.
         </p>
-        <div class="header-actions" style="justify-content: center;">
+        <div class="header-actions u-justify-center">
             <button type="button" class="btn btn-primary" @onclick="SeedDemoAsync" disabled="@_isBusy">
                 Load GatePass Demo Data
             </button>
@@ -113,29 +112,29 @@ else
 {
     @if (_expiryAlerts.Count > 0)
     {
-        <div class="panel" style="margin-bottom: 18px;">
+        <div class="panel u-mb-lg">
             <div class="panel-header">
-                <h2 style="margin: 0; font-size: 15px;">Proactive Expiry Alerts (@_expiryAlerts.Count)</h2>
+                <h2 class="u-m-0 u-text-md">Proactive Expiry Alerts (@_expiryAlerts.Count)</h2>
                 <span class="badge badge-draft">30 / 14 / 7 / 1 Day Thresholds</span>
             </div>
-            <div style="display: grid; gap: 10px;">
+            <div class="u-stack-sm">
                 @foreach (var alert in _expiryAlerts)
                 {
-                    <div class="doc-card" style="cursor: default; padding: 12px 14px;">
-                        <div class="doc-card-head" style="margin-bottom: 4px;">
-                            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                    <div class="doc-card u-cursor-default u-card-pad">
+                        <div class="doc-card-head u-mb-xs-4">
+                            <div class="u-row-wrap">
                                 <span class="badge @(alert.Bucket is ExpiryAlertBucket.Expired or ExpiryAlertBucket.Days1 ? "badge-overdue" : "badge-draft")">
                                     @FormatBucket(alert.Bucket)
                                 </span>
                                 <strong>@alert.SubjectLabel</strong>
                                 <span class="badge badge-archived">@alert.RuleCode</span>
                             </div>
-                            <span class="muted" style="font-size: 12px;">
+                            <span class="muted u-text-xs">
                                 @(alert.DaysRemaining <= 0 ? "Expired" : $"{alert.DaysRemaining}d remaining") &middot; @alert.ExpiresAtUtc.ToString("yyyy-MM-dd")
                             </span>
                         </div>
-                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
-                            <span class="muted" style="font-size: 12px;">Org: <strong>@alert.ContractorOrgId</strong> &middot; Scope: @alert.SubjectScope</span>
+                        <div class="u-row-between">
+                            <span class="muted u-text-xs">Org: <strong>@alert.ContractorOrgId</strong> &middot; Scope: @alert.SubjectScope</span>
                             @if (CanAcknowledgeAlert(alert))
                             {
                                 <button type="button" class="btn btn-sm" @onclick="() => AcknowledgeAlertAsync(alert)" disabled="@_isBusy">
@@ -151,24 +150,24 @@ else
 
     @if (_pendingCredentials.Count > 0 && CanReviewCredentials)
     {
-        <div class="panel" style="margin-bottom: 18px;">
+        <div class="panel u-mb-lg">
             <div class="panel-header">
-                <h2 style="margin: 0; font-size: 15px;">Compliance Review Queue (@_pendingCredentials.Count)</h2>
+                <h2 class="u-m-0 u-text-md">Compliance Review Queue (@_pendingCredentials.Count)</h2>
                 <span class="badge badge-inreview">Four-Eyes Review</span>
             </div>
-            <div style="display: grid; gap: 10px;">
+            <div class="u-stack-sm">
                 @foreach (var cred in _pendingCredentials)
                 {
-                    <div class="doc-card" style="cursor: default; padding: 14px;">
-                        <div class="doc-card-head" style="margin-bottom: 6px;">
-                            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                    <div class="doc-card u-cursor-default u-card-pad">
+                        <div class="doc-card-head u-mb-xs">
+                            <div class="u-row-wrap">
                                 <strong>@cred.RuleCode</strong>
                                 <span class="badge badge-inreview">@cred.SubjectScope</span>
                                 <span class="muted">@cred.ContractorOrgId</span>
                             </div>
-                            <span class="muted" style="font-size: 12px;">Submitted by @cred.SubmittedByDisplayName</span>
+                            <span class="muted u-text-xs">Submitted by @cred.SubmittedByDisplayName</span>
                         </div>
-                        <div class="muted" style="font-size: 13px; margin-bottom: 10px;">
+                        <div class="muted u-text-sm u-mb-10">
                             File: <code>@cred.FileName</code>
                             @if (!string.IsNullOrWhiteSpace(cred.PolicyNumber))
                             {
@@ -193,18 +192,18 @@ else
         </div>
     }
 
-    <div class="panel" style="margin-bottom: 18px;">
+    <div class="panel u-mb-lg">
         <div class="panel-header">
-            <h2 style="margin: 0; font-size: 15px;">Live Site Clearance Matrix (Workers &amp; Equipment)</h2>
-            <span class="muted" style="font-size: 12px;">Evaluated dynamically against assigned profiles &amp; company insurance</span>
+            <h2 class="u-m-0 u-text-md">Live Site Clearance Matrix (Workers &amp; Equipment)</h2>
+            <span class="muted u-text-xs">Evaluated dynamically against assigned profiles &amp; company insurance</span>
         </div>
 
         <div class="doc-grid">
             @foreach (var item in _clearanceItems)
             {
-                <div class="doc-card" style="cursor: default;">
+                <div class="doc-card u-cursor-default">
                     <div class="doc-card-head">
-                        <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                        <div class="u-row-wrap-xs">
                             <span class="badge @GetClearanceBadgeClass(item.Decision.Status)">@FormatClearance(item.Decision.Status)</span>
                             <span class="badge badge-archived">@item.Decision.SubjectScope</span>
                             @if (item.Decision.UsedTemporaryWaiver)
@@ -215,8 +214,8 @@ else
                         <span class="version-badge">badge v@(item.Decision.BadgeVersion)</span>
                     </div>
 
-                    <h3 class="doc-card-title" style="margin-bottom: 4px;">@item.Decision.SubjectLabel</h3>
-                    <div class="muted" style="font-size: 12px; margin-bottom: 10px;">
+                    <h3 class="doc-card-title u-mb-xs-4">@item.Decision.SubjectLabel</h3>
+                    <div class="muted u-text-xs u-mb-10">
                         Org: <strong>@item.Decision.ContractorOrgId</strong>
                         @if (item.Subtitle is not null)
                         {
@@ -226,7 +225,7 @@ else
 
                     @if (item.Profiles.Count > 0)
                     {
-                        <div class="tag-list" style="margin-bottom: 10px;">
+                        <div class="tag-list u-mb-10">
                             @foreach (var profileCode in item.Profiles)
                             {
                                 <span class="tag">@profileCode</span>
@@ -236,7 +235,7 @@ else
 
                     @if (item.Decision.Deficiencies.Count > 0)
                     {
-                        <div class="alert alert-error" style="padding: 8px 10px; margin: 0 0 8px; font-size: 12px;">
+                        <div class="alert alert-error u-p-sm u-mt-0 u-mb-sm u-text-xs">
                             <div>
                                 @foreach (var def in item.Decision.Deficiencies)
                                 {
@@ -247,7 +246,7 @@ else
                     }
                     else if (item.Decision.Warnings.Count > 0)
                     {
-                        <div style="padding: 8px 10px; margin: 0 0 8px; font-size: 12px; border-radius: var(--radius-sm); background: var(--draft-bg); color: var(--draft-text);">
+                        <div class="u-warn-box u-mt-0 u-mb-sm">
                             @foreach (var warn in item.Decision.Warnings)
                             {
                                 <div><strong>@warn.RuleCode:</strong> @warn.Message</div>
@@ -256,7 +255,7 @@ else
                     }
                     else
                     {
-                        <div class="muted" style="font-size: 12px; color: var(--success-text);">
+                        <div class="muted u-text-xs u-text-success">
                             All mandatory rules satisfied.
                         </div>
                     }
@@ -275,13 +274,13 @@ else
 
     <div class="panel">
         <div class="panel-header">
-            <h2 style="margin: 0; font-size: 15px;">Configured Compliance Profiles</h2>
-            <span class="muted" style="font-size: 12px;">@_profiles.Count profiles</span>
+            <h2 class="u-m-0 u-text-md">Configured Compliance Profiles</h2>
+            <span class="muted u-text-xs">@_profiles.Count profiles</span>
         </div>
         <div class="doc-grid">
             @foreach (var profile in _profiles)
             {
-                <div class="doc-card" style="cursor: default;">
+                <div class="doc-card u-cursor-default">
                     <div class="doc-card-head">
                         <span class="badge badge-role">@profile.Code</span>
                         <span class="version-badge">@profile.Rules.Count rules</span>
@@ -300,245 +299,3 @@ else
     </div>
 }
 
-@code {
-    private sealed record ClearanceCardItem(
-        ClearanceDecision Decision,
-        IReadOnlyList<string> Profiles,
-        string? Subtitle);
-
-    private string _activeTenantId = GatePassSampleSeeder.DefaultTenantId;
-    private GatePassTenantSummary _summary = new(GatePassSampleSeeder.DefaultTenantId, 0, 0, 0, 0, 0, 0, 0);
-    private IReadOnlyList<ComplianceProfileView> _profiles = [];
-    private IReadOnlyList<ComplianceCredentialView> _pendingCredentials = [];
-    private IReadOnlyList<ExpiryAlertRecord> _expiryAlerts = [];
-    private IReadOnlyList<ClearanceCardItem> _clearanceItems = [];
-
-    private bool _isBusy;
-    private string? _feedbackMessage;
-    private string? _errorMessage;
-
-    private bool CanReviewCredentials =>
-        ActorService.TenantActor.CanReviewCompliance(_activeTenantId);
-
-    protected override async Task OnInitializedAsync()
-    {
-        await ActorService.RefreshAsync();
-        _activeTenantId = ResolveActiveTenant();
-        await RefreshAsync();
-        GatePassStore.Changed += OnStoreChanged;
-        ExpiryAlertStore.Changed += OnStoreChanged;
-    }
-
-    private string ResolveActiveTenant()
-    {
-        var actor = ActorService.TenantActor;
-        if (!string.IsNullOrWhiteSpace(actor.TenantId))
-        {
-            return actor.TenantId;
-        }
-
-        return actor.AuthorizedTenantIds.FirstOrDefault() ?? GatePassSampleSeeder.DefaultTenantId;
-    }
-
-    private async Task RefreshAsync()
-    {
-        var actor = ActorService.TenantActor;
-        var isHostWide = actor.IsPlatformAdmin
-            || actor.HasRole(GatePassRole.HostAdmin)
-            || actor.HasRole(GatePassRole.HostComplianceReviewer)
-            || actor.HasRole(GatePassRole.GateController)
-            || actor.HasRole(GatePassRole.Auditor);
-        var orgFilter = isHostWide ? null : actor.ContractorOrgId;
-
-        _summary = await GatePassStore.GetSummaryAsync(_activeTenantId);
-        _profiles = await GatePassStore.GetProfilesAsync(_activeTenantId);
-        _pendingCredentials = await GatePassStore.GetCredentialsAsync(_activeTenantId, orgFilter, CredentialStatus.Submitted);
-        _expiryAlerts = await ExpiryAlertStore.GetAlertsAsync(_activeTenantId, orgFilter, includeAcknowledged: false);
-
-        var workers = await GatePassStore.GetWorkersAsync(_activeTenantId, orgFilter);
-        var equipment = await GatePassStore.GetEquipmentAsync(_activeTenantId, orgFilter);
-
-        var cards = new List<ClearanceCardItem>(workers.Count + equipment.Count);
-        foreach (var worker in workers)
-        {
-            var decision = await ClearanceEvaluator.EvaluateWorkerAsync(_activeTenantId, worker.Id);
-            cards.Add(new ClearanceCardItem(decision, worker.AssignedProfileCodes, $"Doc: {worker.DocumentNumber}"));
-        }
-
-        foreach (var eq in equipment)
-        {
-            var decision = await ClearanceEvaluator.EvaluateEquipmentAsync(_activeTenantId, eq.Id);
-            cards.Add(new ClearanceCardItem(decision, eq.AssignedProfileCodes, $"{eq.AssetCategory} · {eq.SerialNumber}"));
-        }
-
-        _clearanceItems = cards;
-    }
-
-    private void OnStoreChanged()
-    {
-        _ = InvokeAsync(async () =>
-        {
-            await RefreshAsync();
-            StateHasChanged();
-        });
-    }
-
-    private async Task SeedDemoAsync()
-    {
-        _errorMessage = null;
-        _feedbackMessage = null;
-        _isBusy = true;
-        try
-        {
-            await GatePassSeeder.SeedAsync();
-            await ExpiryAlertEvaluator.SweepTenantAsync(_activeTenantId);
-            await RefreshAsync();
-            _feedbackMessage = "Loaded GatePass demo data for acme-plant (Work-at-Height, Automated Ladder, Apex Industrial, Solo Contractor).";
-        }
-        catch (Exception ex)
-        {
-            _errorMessage = $"Failed to load GatePass demo data: {ex.Message}";
-        }
-        finally
-        {
-            _isBusy = false;
-        }
-    }
-
-    private async Task ApproveCredentialAsync(ComplianceCredentialView cred)
-    {
-        _errorMessage = null;
-        _feedbackMessage = null;
-        _isBusy = true;
-        try
-        {
-            await ActorService.RefreshAsync();
-            await Sender.SendAsync(new ApproveCredentialCommand(
-                cred.Id,
-                cred.TenantId,
-                cred.Version,
-                cred.ExpiresAtUtc,
-                "Approved via GatePass Hub",
-                ActorService.TenantActor));
-            await RefreshAsync();
-            _feedbackMessage = $"Approved {cred.RuleCode} ({cred.FileName}). Clearance updated immediately.";
-        }
-        catch (DomainError ex)
-        {
-            _errorMessage = ex.Message;
-        }
-        finally
-        {
-            _isBusy = false;
-        }
-    }
-
-    private async Task RejectCredentialAsync(ComplianceCredentialView cred)
-    {
-        _errorMessage = null;
-        _feedbackMessage = null;
-        _isBusy = true;
-        try
-        {
-            await ActorService.RefreshAsync();
-            await Sender.SendAsync(new RejectCredentialCommand(
-                cred.Id,
-                cred.TenantId,
-                cred.Version,
-                "Rejected during compliance review: please upload a valid certificate.",
-                ActorService.TenantActor));
-            await RefreshAsync();
-            _feedbackMessage = $"Rejected {cred.RuleCode} ({cred.FileName}).";
-        }
-        catch (DomainError ex)
-        {
-            _errorMessage = ex.Message;
-        }
-        finally
-        {
-            _isBusy = false;
-        }
-    }
-
-    private string GetPersonaGuidance()
-    {
-        var actor = ActorService.TenantActor;
-        if (actor.HasRole(GatePassRole.HostComplianceReviewer))
-        {
-            return "You can review submitted insurance & equipment certificates (four-eyes enforced) and audit live worker/equipment clearances.";
-        }
-
-        if (actor.HasRole(GatePassRole.HostAdmin))
-        {
-            return "You manage compliance profiles, contractor companies, solo contractors, emergency waivers (≤72h), and Host Safety Policies.";
-        }
-
-        if (actor.HasRole(GatePassRole.ContractorAdmin))
-        {
-            return "Scoped to your contractor organization: track your workers, equipment assets, company-level insurance inheritance, and clearance readiness.";
-        }
-
-        if (actor.HasRole(GatePassRole.GateController))
-        {
-            return "Door gate mode: verify live worker and equipment clearances before authorizing physical site entry. Signed QR scanning arrives in Phase 3.";
-        }
-
-        return "Read-only compliance overview. Sign in as a Host Admin, Compliance Reviewer, or Contractor to manage credentials and policies.";
-    }
-
-    private static string FormatClearance(ClearanceStatus status) => status switch
-    {
-        ClearanceStatus.Cleared => "Cleared",
-        ClearanceStatus.ExpiringSoon => "Expiring Soon",
-        _ => "Denied"
-    };
-
-    private static string GetClearanceBadgeClass(ClearanceStatus status) => status switch
-    {
-        ClearanceStatus.Cleared => "badge-published",
-        ClearanceStatus.ExpiringSoon => "badge-draft",
-        _ => "badge-overdue"
-    };
-
-    private bool CanAcknowledgeAlert(ExpiryAlertRecord alert) =>
-        ActorService.TenantActor.CanManageHostTenant(_activeTenantId)
-        || ActorService.TenantActor.CanReviewCompliance(_activeTenantId)
-        || ActorService.TenantActor.CanManageContractorOrg(_activeTenantId, alert.ContractorOrgId);
-
-    private async Task AcknowledgeAlertAsync(ExpiryAlertRecord alert)
-    {
-        _errorMessage = null;
-        _feedbackMessage = null;
-        _isBusy = true;
-        try
-        {
-            await ActorService.RefreshAsync();
-            await ExpiryAlertEvaluator.AcknowledgeAsync(_activeTenantId, alert.Id, ActorService.TenantActor);
-            await RefreshAsync();
-            _feedbackMessage = $"Acknowledged expiry alert for {alert.SubjectLabel} ({alert.RuleCode}).";
-        }
-        catch (DomainError ex)
-        {
-            _errorMessage = ex.Message;
-        }
-        finally
-        {
-            _isBusy = false;
-        }
-    }
-
-    private static string FormatBucket(ExpiryAlertBucket bucket) => bucket switch
-    {
-        ExpiryAlertBucket.Expired => "Expired",
-        ExpiryAlertBucket.Days1 => "<= 1 Day",
-        ExpiryAlertBucket.Days7 => "<= 7 Days",
-        ExpiryAlertBucket.Days14 => "<= 14 Days",
-        _ => "<= 30 Days"
-    };
-
-    public void Dispose()
-    {
-        GatePassStore.Changed -= OnStoreChanged;
-        ExpiryAlertStore.Changed -= OnStoreChanged;
-    }
-}

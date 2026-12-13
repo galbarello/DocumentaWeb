@@ -1,9 +1,8 @@
 @page "/host/ai"
-@using System.Globalization
 @using Documenta.Web.Ai
+@inherits GatePassComponentBase
 @inject TenantAiConfigService AiConfigService
 @inject PluggableDocumentPreVerifier PreVerifier
-@inject ICurrentActorService ActorService
 
 <PageTitle>AI Providers (BYOAI) — Documenta GatePass</PageTitle>
 
@@ -64,9 +63,9 @@ else
 
     @if (_currentView is not null)
     {
-        <div class="panel" style="margin-bottom: 18px;">
-            <div class="panel-header" style="flex-wrap: wrap;">
-                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+        <div class="panel u-mb-lg">
+            <div class="panel-header u-wrap">
+                <div class="u-row-wrap">
                     <h2 class="panel-title">Effective Configuration</h2>
                     <span class="badge badge-inreview">@_currentView.Provider</span>
                     <span class="badge @(_currentView.IsTenantOverride ? "badge-published" : "badge-archived")">
@@ -93,7 +92,7 @@ else
                 </div>
             </div>
 
-            <div style="display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px;">
+            <div class="u-row-wrap-lg u-text-sm">
                 <span>Model: <code>@(_currentView.Model ?? TenantAiConfigService.DefaultModelFor(_currentView.Provider))</code></span>
                 <span>Endpoint: <code>@(_currentView.Endpoint ?? "(provider default)")</code></span>
                 <span>API Key: <strong>@(_currentView.HasApiKey ? $"Encrypted ({_currentView.ApiKeyHint})" : "None")</strong></span>
@@ -101,28 +100,28 @@ else
                 @if (_currentView.UpdatedAtUtc is not null)
                 {
                     <span class="muted">
-                        Updated by @_currentView.UpdatedByDisplayName on @_currentView.UpdatedAtUtc.Value.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture)
+                        Updated by @_currentView.UpdatedByDisplayName on @GatePassUiHelpers.FormatUtcDateTime(_currentView.UpdatedAtUtc.Value)
                     </span>
                 }
             </div>
 
             @if (_testResult is not null)
             {
-                <div class="alert @(_testResult.Success ? "alert-success" : "alert-error")" style="margin-top: 12px; margin-bottom: 0;">
+                <div class="alert @(_testResult.Success ? "alert-success" : "alert-error") u-mt-md u-mb-0">
                     <div>
                         <strong>@(_testResult.Success ? "Connection Test Succeeded" : "Connection Test Failed")</strong>
                         (@_testResult.Provider &middot; @_testResult.LatencyMs ms)
                         @if (_testResult.Success)
                         {
-                            <div style="font-size: 12px; margin-top: 4px;">
+                            <div class="u-text-xs u-mt-xs">
                                 Extracted Policy: <code>@(_testResult.ExtractedPolicyNumber ?? "n/a")</code> &middot;
                                 Tax ID: <code>@(_testResult.ExtractedTaxId ?? "n/a")</code> &middot;
-                                Expiry: <code>@(_testResult.ExtractedExpiresAtUtc?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "n/a")</code>
+                                Expiry: <code>@(_testResult.ExtractedExpiresAtUtc is { } exp ? GatePassUiHelpers.FormatUtcDate(exp) : "n/a")</code>
                             </div>
                         }
                         else if (!string.IsNullOrWhiteSpace(_testResult.ErrorMessage))
                         {
-                            <div style="font-size: 12px; margin-top: 4px;">@_testResult.ErrorMessage</div>
+                            <div class="u-text-xs u-mt-xs">@_testResult.ErrorMessage</div>
                         }
                     </div>
                 </div>
@@ -133,10 +132,10 @@ else
     <div class="panel">
         <div class="panel-header">
             <h2 class="panel-title">Configure Tenant AI Provider</h2>
-            <span class="muted" style="font-size: 12px;">API keys are AES-256-GCM encrypted at rest and never shown again</span>
+            <span class="muted u-text-xs">API keys are AES-256-GCM encrypted at rest and never shown again</span>
         </div>
 
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px;">
+        <div class="u-grid-auto-lg">
             <div class="form-group">
                 <label class="form-label" for="ai-provider-select">AI Provider</label>
                 <select id="ai-provider-select" class="select" @bind="_provider">
@@ -208,7 +207,7 @@ else
                            placeholder="Paste new API key..." />
                     @if (_currentView?.HasApiKey == true)
                     {
-                        <label style="display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px;">
+                        <label class="u-check-row u-mt-xs u-text-xs">
                             <input type="checkbox" @bind="_clearApiKey" />
                             <span>Clear stored API key</span>
                         </label>
@@ -217,8 +216,8 @@ else
             }
         </div>
 
-        <div class="form-group" style="margin-top: 8px;">
-            <label style="display: flex; align-items: center; gap: 8px; font-size: 13px;">
+        <div class="form-group u-mt-sm">
+            <label class="u-row u-text-sm">
                 <input id="ai-vision-checkbox" type="checkbox" @bind="_allowVision" />
                 <span><strong>Enable Multimodal Vision</strong> (send JPEG/PNG/WEBP camera photos to vision-capable models like <code>documenta-ocr</code>, GPT-4o, Gemini, Claude)</span>
             </label>
@@ -233,7 +232,7 @@ else
                       placeholder="e.g. Prioritize Argentine ART policy numbers and CUIT format; flag certificates missing insurer stamp."></textarea>
         </div>
 
-        <div class="header-actions" style="margin-top: 12px;">
+        <div class="header-actions u-mt-md">
             <button id="ai-save-btn"
                     type="button"
                     class="btn btn-primary"
@@ -288,17 +287,6 @@ else
         {
             await LoadAsync();
         }
-    }
-
-    private string ResolveActiveTenant()
-    {
-        var actor = ActorService.TenantActor;
-        if (!string.IsNullOrWhiteSpace(actor.TenantId))
-        {
-            return actor.TenantId;
-        }
-
-        return actor.AuthorizedTenantIds.FirstOrDefault() ?? GatePassSampleSeeder.DefaultTenantId;
     }
 
     private async Task LoadAsync()

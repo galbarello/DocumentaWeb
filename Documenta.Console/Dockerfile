@@ -3,7 +3,7 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0-noble AS build
 WORKDIR /src
 
-COPY Directory.Build.props Directory.Packages.props ./
+COPY .editorconfig Directory.Build.props Directory.Packages.props ./
 COPY Documenta.Infrastructure/Documenta.Infrastructure.csproj Documenta.Infrastructure/
 COPY Documenta.Console/Documenta.Console.csproj Documenta.Console/
 

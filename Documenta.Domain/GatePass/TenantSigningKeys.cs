@@ -1,3 +1,4 @@
+using Documenta.Infrastructure.Normalization;
 using System.Buffers.Text;
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
@@ -53,7 +54,7 @@ internal static partial class TenantSigningKeyHelpers
             throw DomainError.Named("invalid-tenant-id", "Tenant ID is required.");
         }
 
-        var normalized = tenantId.Trim().ToLowerInvariant();
+        var normalized = SlugNormalizer.Normalize(tenantId);
         if (!TenantSlugRegex().IsMatch(normalized))
         {
             throw DomainError.Named(

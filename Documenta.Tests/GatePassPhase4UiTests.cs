@@ -1134,7 +1134,11 @@ public class GatePassPhase4UiTests
         var manifest = File.ReadAllText(manifestPath);
         var icon = File.ReadAllText(iconPath);
         var sw = File.ReadAllText(swPath);
-        var qrJs = File.ReadAllText(qrJsPath);
+        var qrJs = string.Join(
+            "\n",
+            Directory.GetFiles(Path.Combine(webRoot, "js"), "*.js")
+                .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
+                .Select(File.ReadAllText));
         var css = File.ReadAllText(cssPath);
         var appRazor = File.ReadAllText(appRazorPath);
 

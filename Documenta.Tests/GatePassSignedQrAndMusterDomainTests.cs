@@ -177,7 +177,7 @@ public class GatePassSignedQrAndMusterDomainTests
         Assert.That(jwks.Keys, Has.Count.EqualTo(2));
         Assert.That(jwks.Keys.All(k => k.Kty == "EC" && k.Crv == "P-256" && k.Use == "sig" && k.Alg == "ES256"), Is.True);
 
-        var jwksJson = JsonSerializer.Serialize(jwks, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        var jwksJson = JsonSerializer.Serialize(jwks, JsonSerializerOptions.Web);
         Assert.That(jwksJson, Does.Not.Contain("Pkcs8"));
         Assert.That(jwksJson, Does.Not.Contain("\"d\""));
 

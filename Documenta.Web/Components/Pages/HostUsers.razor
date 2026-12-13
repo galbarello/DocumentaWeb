@@ -32,9 +32,9 @@ else
 
     @if (!string.IsNullOrEmpty(_createdInvitePath))
     {
-        <div class="panel" style="margin-bottom: 16px; border-color: var(--success-border);">
+        <div class="panel u-mb-lg u-border-success">
             <strong>Single-Use Onboarding Link (shown once):</strong>
-            <div style="margin-top: 6px; font-family: var(--font-mono); font-size: 13px; word-break: break-all;">
+            <div class="u-mt-sm u-mono-break">
                 <a href="@_createdInvitePath">@_createdInvitePath</a>
             </div>
         </div>
@@ -45,11 +45,11 @@ else
         <div class="alert alert-error" role="alert">@_error</div>
     }
 
-    <div class="panel" style="margin-bottom: 18px;">
+    <div class="panel u-mb-lg">
         <div class="panel-header">
-            <h2 style="margin: 0; font-size: 15px;">Create Onboarding Invitation</h2>
+            <h2 class="u-m-0 u-text-md">Create Onboarding Invitation</h2>
         </div>
-        <div class="doc-grid" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));">
+        <div class="doc-grid u-grid-auto">
             <div class="form-group">
                 <label class="form-label" for="inv-email">Email</label>
                 <input id="inv-email" class="input" @bind="_email" placeholder="safety@contractor.com" />
@@ -83,20 +83,20 @@ else
         </button>
     </div>
 
-    <div class="panel" style="margin-bottom: 18px;">
+    <div class="panel u-mb-lg">
         <div class="panel-header">
-            <h2 style="margin: 0; font-size: 15px;">Registered Accounts (@_users.Count)</h2>
+            <h2 class="u-m-0 u-text-md">Registered Accounts (@_users.Count)</h2>
         </div>
         <div class="doc-grid">
             @foreach (var user in _users)
             {
-                <div class="doc-card" style="cursor: default;">
+                <div class="doc-card u-cursor-default">
                     <div class="doc-card-head">
                         <span class="badge @(user.IsActive ? "badge-published" : "badge-overdue")">@(user.IsActive ? "Active" : "Deactivated")</span>
                         <span class="version-badge">@user.Username</span>
                     </div>
-                    <h3 class="doc-card-title" style="margin-bottom: 4px;">@user.DisplayName</h3>
-                    <div class="muted" style="font-size: 12px; margin-bottom: 8px;">
+                    <h3 class="doc-card-title u-mb-xs-4">@user.DisplayName</h3>
+                    <div class="muted u-text-xs u-mb-sm">
                         Roles: <strong>@string.Join(", ", user.GatePassRoles)</strong>
                         @if (!string.IsNullOrWhiteSpace(user.ContractorOrgId))
                         {
@@ -116,19 +116,19 @@ else
 
     <div class="panel">
         <div class="panel-header">
-            <h2 style="margin: 0; font-size: 15px;">Invitations (@_invitations.Count)</h2>
+            <h2 class="u-m-0 u-text-md">Invitations (@_invitations.Count)</h2>
         </div>
         @if (_invitations.Count == 0)
         {
-            <p class="muted" style="margin: 0;">No invitations issued yet.</p>
+            <p class="muted u-m-0">No invitations issued yet.</p>
         }
         else
         {
-            <div style="display: grid; gap: 8px;">
+            <div class="u-stack-xs">
                 @foreach (var inv in _invitations)
                 {
-                    <div class="doc-card" style="cursor: default; padding: 12px 14px;">
-                        <div class="doc-card-head" style="margin-bottom: 4px;">
+                    <div class="doc-card u-cursor-default u-card-pad">
+                        <div class="doc-card-head u-mb-xs-4">
                             <div>
                                 <strong>@inv.TargetDisplayName</strong> <span class="muted">(@inv.Email)</span>
                             </div>
@@ -136,8 +136,8 @@ else
                                 @(inv.IsRevoked ? "Revoked" : inv.RedeemedAtUtc is not null ? $"Redeemed ({inv.RedeemedByUsername})" : inv.ExpiresAtUtc <= DateTimeOffset.UtcNow ? "Expired" : "Pending")
                             </span>
                         </div>
-                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
-                            <span class="muted" style="font-size: 12px;">
+                        <div class="u-row-between">
+                            <span class="muted u-text-xs">
                                 Roles: @string.Join(", ", inv.GatePassRoles) &middot; Expires @inv.ExpiresAtUtc.ToString("yyyy-MM-dd HH:mm") UTC
                             </span>
                             @if (inv.IsUsable(DateTimeOffset.UtcNow))

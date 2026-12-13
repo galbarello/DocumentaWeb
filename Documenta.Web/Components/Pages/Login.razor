@@ -8,14 +8,14 @@
 <div class="login-wrap">
     <div class="panel login-card">
         <div class="panel-header">
-            <h1 style="margin: 0; font-size: 20px;">Sign In to Documenta</h1>
+            <h1 class="u-m-0 u-text-lg">Sign In to Documenta</h1>
             @if (ActorService.IsAuthenticated)
             {
                 <span class="badge badge-role">@ActorService.Current.DisplayName (@ActorService.Current.Role)</span>
             }
         </div>
 
-        <p class="muted" style="margin-top: 0;">
+        <p class="muted u-mt-0">
             Every document command stamps your authenticated identity into the SHA-256 hash-chained event store and enforces role-based access control.
         </p>
 
@@ -40,13 +40,13 @@
                 <input id="login-password" name="password" type="password" class="input" autocomplete="current-password" required placeholder="Enter password" />
             </div>
 
-            <button type="submit" class="btn btn-primary" style="width: 100%;">Sign In</button>
+            <button type="submit" class="btn btn-primary u-w-full">Sign In</button>
         </form>
 
         @if (Directory.OidcEnabled)
         {
-            <div style="margin-top: 10px;">
-                <a class="btn" style="width: 100%; text-align: center;" href="/auth/oidc-login?returnUrl=@Uri.EscapeDataString(_returnUrl)">
+            <div class="u-mt-10">
+                <a class="btn u-w-full u-text-center" href="/auth/oidc-login?returnUrl=@Uri.EscapeDataString(_returnUrl)">
                     Sign In with Enterprise SSO (OIDC)
                 </a>
             </div>
@@ -55,14 +55,14 @@
         @if (_demoAccounts.Count > 0)
         {
             <div class="demo-section">
-                <div class="form-label" style="margin-bottom: 8px;">Quick Role Switch (Demo / Local RBAC Testing)</div>
-                <p class="muted" style="font-size: 12px; margin: 0 0 10px;">
+                <div class="form-label u-mb-sm">Quick Role Switch (Demo / Local RBAC Testing)</div>
+                <p class="muted u-text-xs u-mt-0 u-mb-10">
                     Switch personas to test four-eyes approval (e.g., submit as <strong>Alice · Editor</strong>, then approve as <strong>Bob · Approver</strong>). Default password: <code>documenta</code>.
                 </p>
                 <div class="demo-grid">
                     @foreach (var account in _demoAccounts)
                     {
-                        <form method="post" action="/auth/demo-login" style="margin: 0;">
+                        <form class="u-m-0" method="post" action="/auth/demo-login">
                             <AntiforgeryToken />
                             <input type="hidden" name="username" value="@account.Username" />
                             <input type="hidden" name="returnUrl" value="@_returnUrl" />

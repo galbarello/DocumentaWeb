@@ -274,7 +274,7 @@ public class GatePassPhase3ApiTests
             Assert.That(firstKey.TryGetProperty("d", out _), Is.False, "JWK must never expose private coordinate 'd'.");
         }
 
-        var jwks = JsonSerializer.Deserialize<JsonWebKeySetDto>(rawJson, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        var jwks = JsonSerializer.Deserialize<JsonWebKeySetDto>(rawJson, JsonSerializerOptions.Web);
         Assert.That(jwks, Is.Not.Null);
         Assert.That(jwks!.Keys, Has.Count.EqualTo(1));
         var jwk = jwks.Keys[0];

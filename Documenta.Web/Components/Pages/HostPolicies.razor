@@ -101,7 +101,7 @@
 
         @if (_allTags.Count > 0)
         {
-            <select class="select" style="width: auto;" @bind="_tagFilter" aria-label="Filter by tag">
+            <select class="select u-w-auto" @bind="_tagFilter" aria-label="Filter by tag">
                 <option value="">All tags</option>
                 @foreach (var tag in _allTags)
                 {
@@ -119,7 +119,7 @@
         {
             <h2>Your policy library is empty</h2>
             <p class="muted">Create your first event-sourced safety policy or load sample data to explore CQRS, approval workflows, and time-travel.</p>
-            <div class="header-actions" style="justify-content: center;">
+            <div class="header-actions u-justify-center">
                 @if (ActorService.Current.CanEdit)
                 {
                     <button type="button" class="btn btn-primary" @onclick="OpenCreateModal">+ Create First Document</button>
@@ -147,7 +147,7 @@ else
             var isOverdue = doc.IsReviewOverdue();
             <a class="doc-card" href="/documents/@doc.Id">
                 <div class="doc-card-head">
-                    <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                    <div class="u-row-wrap-xs">
                         <span class="badge @GetStatusBadgeClass(doc.Status)">@FormatStatus(doc.Status)</span>
                         @if (isOverdue)
                         {
@@ -211,7 +211,7 @@ else
 
             <div class="form-group">
                 <label class="form-label" for="new-doc-content">Initial Content (Markdown supported)</label>
-                <textarea id="new-doc-content" class="textarea" style="min-height: 160px;" @bind="_newContent" placeholder="# Overview&#10;Write your policy content..."></textarea>
+                <textarea id="new-doc-content" class="textarea u-min-h-160" @bind="_newContent" placeholder="# Overview&#10;Write your policy content..."></textarea>
             </div>
 
             <div class="modal-footer">

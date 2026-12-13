@@ -1,3 +1,4 @@
+using Documenta.Infrastructure.Normalization;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -52,7 +53,7 @@ public sealed class InMemoryDocumentPreVerificationStore : IDocumentPreVerificat
     {
         lock (_lock)
         {
-            _results[(result.TenantId.Trim().ToLowerInvariant(), result.CredentialId)] = result;
+            _results[(SlugNormalizer.Normalize(result.TenantId), result.CredentialId)] = result;
         }
         return Task.CompletedTask;
     }
@@ -61,13 +62,13 @@ public sealed class InMemoryDocumentPreVerificationStore : IDocumentPreVerificat
     {
         lock (_lock)
         {
-            return Task.FromResult(_results.TryGetValue((tenantId.Trim().ToLowerInvariant(), credentialId), out var r) ? r : null);
+            return Task.FromResult(_results.TryGetValue((SlugNormalizer.Normalize(tenantId), credentialId), out var r) ? r : null);
         }
     }
 
     public Task<IReadOnlyList<DocumentPreVerificationResult>> GetAllForTenantAsync(string tenantId, CancellationToken ct = default)
     {
-        var norm = tenantId.Trim().ToLowerInvariant();
+        var norm = SlugNormalizer.Normalize(tenantId);
         lock (_lock)
         {
             IReadOnlyList<DocumentPreVerificationResult> list = _results.Values
@@ -117,7 +118,7 @@ public sealed class MongoDocumentPreVerificationStore(IMongoDatabase database) :
         var doc = new PreVerifyDoc
         {
             CredentialId = result.CredentialId,
-            TenantId = result.TenantId.Trim().ToLowerInvariant(),
+            TenantId = SlugNormalizer.Normalize(result.TenantId),
             Provider = result.Provider,
             ExtractedPolicyNumber = result.ExtractedPolicyNumber,
             ExtractedTaxId = result.ExtractedTaxId,
@@ -138,14 +139,14 @@ public sealed class MongoDocumentPreVerificationStore(IMongoDatabase database) :
 
     public async Task<DocumentPreVerificationResult?> GetAsync(string tenantId, Guid credentialId, CancellationToken ct = default)
     {
-        var norm = tenantId.Trim().ToLowerInvariant();
+        var norm = SlugNormalizer.Normalize(tenantId);
         var doc = await _collection.Find(x => x.CredentialId == credentialId && x.TenantId == norm).FirstOrDefaultAsync(ct).ConfigureAwait(false);
         return doc?.ToModel();
     }
 
     public async Task<IReadOnlyList<DocumentPreVerificationResult>> GetAllForTenantAsync(string tenantId, CancellationToken ct = default)
     {
-        var norm = tenantId.Trim().ToLowerInvariant();
+        var norm = SlugNormalizer.Normalize(tenantId);
         var docs = await _collection.Find(x => x.TenantId == norm).SortByDescending(x => x.AnalyzedAtUtc).ToListAsync(ct).ConfigureAwait(false);
         return docs.Select(d => d.ToModel()).ToList();
     }
@@ -215,10 +216,22 @@ public sealed partial class LocalHeuristicPreVerifier : IDocumentPreVerifier
         var mismatches = ComputeMismatches(request, extractedPolicy, extractedExpiry);
 
         double score = 0.25;
-        if (extractedPolicy is not null) score += 0.25;
-        if (extractedExpiry is not null) score += 0.25;
-        if (extractedTaxId is not null) score += 0.10;
-        if (keywords.Count > 0) score += 0.15;
+        if (extractedPolicy is not null)
+        {
+            score += 0.25;
+        }
+        if (extractedExpiry is not null)
+        {
+            score += 0.25;
+        }
+        if (extractedTaxId is not null)
+        {
+            score += 0.10;
+        }
+        if (keywords.Count > 0)
+        {
+            score += 0.15;
+        }
         score = Math.Min(0.95, Math.Round(score, 2));
 
         var summary = mismatches.Count > 0
@@ -229,7 +242,7 @@ public sealed partial class LocalHeuristicPreVerifier : IDocumentPreVerifier
 
         return Task.FromResult(new DocumentPreVerificationResult(
             CredentialId: request.CredentialId,
-            TenantId: request.TenantId.Trim().ToLowerInvariant(),
+            TenantId: SlugNormalizer.Normalize(request.TenantId),
             Provider: "heuristic-local",
             ExtractedPolicyNumber: extractedPolicy,
             ExtractedTaxId: extractedTaxId,

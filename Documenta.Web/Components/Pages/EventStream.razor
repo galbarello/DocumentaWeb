@@ -19,7 +19,7 @@
            @bind="_searchQuery"
            @bind:event="oninput" />
 
-    <select class="select" style="width: auto;" @bind="_typeFilter" aria-label="Filter by event type">
+    <select class="select u-w-auto" @bind="_typeFilter" aria-label="Filter by event type">
         <option value="">All event types</option>
         @foreach (var eventType in EventTypes)
         {
@@ -46,11 +46,11 @@ else
 
             <div class="event-item">
                 <div class="event-head">
-                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <div class="u-row-wrap">
                         <span class="event-type">@ev.EventType</span>
                         <span class="version-badge">v@(ev.Version)</span>
                         <span class="actor-chip">@ev.ActorDisplayName</span>
-                        <a href="/documents/@ev.AggregateId" style="font-family: var(--font-mono); font-size: 11px;">
+                        <a class="u-mono-xxs" href="/documents/@ev.AggregateId">
                             @ev.AggregateId
                         </a>
                     </div>

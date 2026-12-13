@@ -1,9 +1,8 @@
 @page "/host/gate-logs"
 @using System.Globalization
-@implements IDisposable
+@inherits GatePassComponentBase
 @inject GateCheckService GateCheckService
 @inject IGatePassReadStore GatePassStore
-@inject ICurrentActorService ActorService
 
 <PageTitle>Gate Logs &amp; Muster — Documenta GatePass</PageTitle>
 
@@ -74,14 +73,14 @@ else
         }
     }
 
-    <div class="panel" style="margin-bottom: 20px;">
+    <div class="panel u-mb-20">
         <div class="panel-header">
             <h2 class="panel-title">Audit Log Filters</h2>
             <button type="button" class="btn btn-sm btn-primary" @onclick="RefreshAsync" disabled="@_isBusy">
                 @(_isBusy ? "Refreshing..." : "Refresh Logs & Muster")
             </button>
         </div>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; align-items: end;">
+        <div class="u-grid-end-sm">
             <div>
                 <label class="form-label" for="log-site-filter">Site ID</label>
                 <input id="log-site-filter"
@@ -125,10 +124,10 @@ else
         </div>
     </div>
 
-    <div class="panel" style="margin-bottom: 20px;">
+    <div class="panel u-mb-20">
         <div class="panel-header">
             <h2 class="panel-title">Live On-Site Muster List</h2>
-            <span class="muted" style="font-size: 12px;">
+            <span class="muted u-text-xs">
                 @if (_musterResponse is not null)
                 {
                     <span>Updated @_musterResponse.GeneratedAtUtc.ToUniversalTime().ToString("yyyy-MM-dd HH:mm:ss 'UTC'", CultureInfo.InvariantCulture)</span>
@@ -155,7 +154,7 @@ else
 
             @if (FilteredMusterEntries.Count == 0)
             {
-                <p class="muted" style="margin: 0;">No subjects currently inside the selected perimeter.</p>
+                <p class="muted u-m-0">No subjects currently inside the selected perimeter.</p>
             }
             else
             {
@@ -179,7 +178,7 @@ else
                                 <tr>
                                     <td>
                                         <strong>@entry.SubjectLabel</strong>
-                                        <div class="muted" style="font-size: 11px;"><code>@entry.SubjectId</code></div>
+                                        <div class="muted u-text-xxs"><code>@entry.SubjectId</code></div>
                                     </td>
                                     <td><span class="badge badge-archived">@entry.SubjectScope</span></td>
                                     <td>@entry.ContractorOrgId</td>
@@ -193,7 +192,7 @@ else
                                             <span class="badge badge-overdue">Discrepancy</span>
                                             @if (entry.DiscrepancyReasons.Count > 0)
                                             {
-                                                <div class="muted" style="font-size: 11px; margin-top: 4px;">
+                                                <div class="muted u-text-xxs u-mt-xs">
                                                     @string.Join("; ", entry.DiscrepancyReasons)
                                                 </div>
                                             }
@@ -215,12 +214,12 @@ else
     <div class="panel">
         <div class="panel-header">
             <h2 class="panel-title">Gate Entry / Exit Audit Log (@FilteredLogs.Count)</h2>
-            <span class="muted" style="font-size: 12px;">Immutable event-sourced gate checks</span>
+            <span class="muted u-text-xs">Immutable event-sourced gate checks</span>
         </div>
 
         @if (FilteredLogs.Count == 0)
         {
-            <p class="muted" style="margin: 0;">No gate check records match the current filters.</p>
+            <p class="muted u-m-0">No gate check records match the current filters.</p>
         }
         else
         {
@@ -249,7 +248,7 @@ else
                                 <td><span class="badge badge-role">@log.Direction</span></td>
                                 <td>
                                     <strong>@log.SubjectLabel</strong>
-                                    <div class="muted" style="font-size: 11px;">
+                                    <div class="muted u-text-xxs">
                                         @(log.SubjectScope?.ToString() ?? "Unknown") &middot; <code>@log.SubjectId</code>
                                     </div>
                                 </td>
@@ -270,11 +269,11 @@ else
                                     }
                                     @if (log.HasDiscrepancy)
                                     {
-                                        <div style="margin-top: 4px;">
+                                        <div class="u-mt-xs">
                                             <span class="badge badge-overdue">Discrepancy</span>
                                             @foreach (var reason in log.DiscrepancyReasons)
                                             {
-                                                <div style="font-size: 11px; color: var(--danger); margin-top: 2px;">@reason</div>
+                                                <div class="u-text-xxs u-text-danger u-mt-xs">@reason</div>
                                             }
                                         </div>
                                     }
@@ -288,7 +287,7 @@ else
                                     {
                                         @foreach (var def in log.Deficiencies)
                                         {
-                                            <div style="font-size: 11px;">
+                                            <div class="u-text-xxs">
                                                 <strong>@def.RuleCode:</strong> @def.Reason
                                             </div>
                                         }
@@ -354,17 +353,6 @@ else
             await RefreshAsync();
         }
         GatePassStore.Changed += OnStoreChanged;
-    }
-
-    private string ResolveActiveTenant()
-    {
-        var actor = ActorService.TenantActor;
-        if (!string.IsNullOrWhiteSpace(actor.TenantId))
-        {
-            return actor.TenantId;
-        }
-
-        return actor.AuthorizedTenantIds.FirstOrDefault() ?? GatePassSampleSeeder.DefaultTenantId;
     }
 
     private async Task RefreshAsync()
@@ -475,8 +463,9 @@ else
             || entry.SiteId.Contains(q, StringComparison.OrdinalIgnoreCase);
     }
 
-    public void Dispose()
+    protected override void Dispose(bool disposing)
     {
+        base.Dispose(disposing);
         if (_disposed)
         {
             return;

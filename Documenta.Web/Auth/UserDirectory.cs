@@ -1,3 +1,4 @@
+using Documenta.Infrastructure.Normalization;
 using System.Collections.Concurrent;
 using System.Security.Claims;
 using Documenta.Domain.Documents;
@@ -191,7 +192,7 @@ public sealed class UserDirectory
 
     private static AuthenticatedUser ToAuthenticatedUser(LocalUserAccount account)
     {
-        var actorId = account.Username.Trim().ToLowerInvariant();
+        var actorId = SlugNormalizer.Normalize(account.Username);
         var actor = new ActorContext(actorId, account.DisplayName, account.Role);
         var roles = new HashSet<GatePassRole>(account.GatePassRoles);
         var tenantActor = new TenantActorContext(
@@ -208,7 +209,7 @@ public sealed class UserDirectory
 
     public static AuthenticatedUser ToAuthenticatedUser(ManagedUserAccount account)
     {
-        var actorId = account.Username.Trim().ToLowerInvariant();
+        var actorId = SlugNormalizer.Normalize(account.Username);
         var actor = new ActorContext(actorId, account.DisplayName, account.Role);
         var roles = new HashSet<GatePassRole>(account.GatePassRoles);
         var tenantActor = new TenantActorContext(

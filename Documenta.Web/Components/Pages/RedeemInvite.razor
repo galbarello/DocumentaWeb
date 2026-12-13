@@ -7,7 +7,7 @@
 <div class="login-wrap">
     <div class="panel login-card">
         <div class="panel-header">
-            <h1 style="margin: 0; font-size: 20px;">Accept GatePass Invitation</h1>
+            <h1 class="u-m-0 u-text-lg">Accept GatePass Invitation</h1>
         </div>
 
         @if (_loading)
@@ -24,7 +24,7 @@
             <div class="alert alert-success" role="status">
                 Account <strong>@_username</strong> is ready! You can now sign in with your new password.
             </div>
-            <a class="btn btn-primary" href="/login" style="width: 100%; text-align: center;">Sign In Now</a>
+            <a class="btn btn-primary u-w-full u-text-center" href="/login">Sign In Now</a>
         }
         else if (!_invite.IsUsable(DateTimeOffset.UtcNow))
         {
@@ -35,7 +35,7 @@
         }
         else
         {
-            <p class="muted" style="margin-top: 0;">
+            <p class="muted u-mt-0">
                 You have been invited to tenant <strong>@_invite.TenantId</strong>
                 @if (!string.IsNullOrWhiteSpace(_invite.ContractorOrgId))
                 {
@@ -64,7 +64,7 @@
                 <input id="invite-password" type="password" class="input" @bind="_password" />
             </div>
 
-            <button type="button" class="btn btn-primary" style="width: 100%;" @onclick="RedeemAsync" disabled="@_busy">
+            <button type="button" class="btn btn-primary u-w-full" @onclick="RedeemAsync" disabled="@_busy">
                 @(_busy ? "Activating..." : "Activate Account")
             </button>
         }

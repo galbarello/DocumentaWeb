@@ -1,0 +1,80 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+indent_style = space
+indent_size = 4
+trim_trailing_whitespace = true
+
+[*.{json,yml,yaml,xml,csproj,props,slnx,js,css,webmanifest}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.cs]
+csharp_style_namespace_declarations = file_scoped:warning
+csharp_style_var_for_built_in_types = true:suggestion
+csharp_style_var_when_type_is_apparent = true:suggestion
+csharp_prefer_braces = true:warning
+dotnet_style_qualification_for_field = false:suggestion
+dotnet_style_qualification_for_property = false:suggestion
+dotnet_style_qualification_for_method = false:suggestion
+dotnet_sort_system_directives_first = true
+
+# Pragmatic suppressions for CQRS/Blazor/Domain patterns under latest-recommended
+# CA1031: Do not catch general exception types (handled explicitly where fallback/UI error boundaries are intentional)
+dotnet_diagnostic.CA1031.severity = none
+# CA1848: LoggerMessage source generators (acceptable to use structured ILogger extensions cleanly)
+dotnet_diagnostic.CA1848.severity = none
+# CA1710 / CA1711: Identifiers should not have incorrect suffix (e.g., DomainError, GatePassEvent, Command, Repository)
+dotnet_diagnostic.CA1710.severity = none
+dotnet_diagnostic.CA1711.severity = none
+# CA1054 / CA1056: URI-like parameters/properties as strings (JSON DTOs & Blazor bindings)
+dotnet_diagnostic.CA1054.severity = none
+dotnet_diagnostic.CA1056.severity = none
+# CA2007: ConfigureAwait(false) not required in ASP.NET Core / Blazor / NUnit tests
+dotnet_diagnostic.CA2007.severity = none
+# CA1812: Internal classes instantiated via DI / MongoDB BSON / JSON deserialization
+dotnet_diagnostic.CA1812.severity = none
+# CA1852: Type can be sealed (we seal concrete classes by convention; allow base test/domain types)
+dotnet_diagnostic.CA1852.severity = suggestion
+# CA1062: Validate arguments of public methods (nullable reference types already enforced strictly)
+dotnet_diagnostic.CA1062.severity = none
+# CA1303: Do not pass literals as localized parameters (CLI/domain messages)
+dotnet_diagnostic.CA1303.severity = none
+# CA1305 / CA1308 / CA1307 / CA1310: String/culture rules where slugs & invariant formatting are explicit
+dotnet_diagnostic.CA1308.severity = none
+dotnet_diagnostic.CA1305.severity = none
+# CA1716: Identifiers should not match keywords (e.g. Event, ReadOnly)
+dotnet_diagnostic.CA1716.severity = none
+# CA1034 / CA1002 / CA1024 / CA1051 / CA1720 / CA1819 / CA2227: Record/DTO/event-sourcing shape rules
+dotnet_diagnostic.CA1034.severity = none
+dotnet_diagnostic.CA1002.severity = none
+dotnet_diagnostic.CA1024.severity = none
+dotnet_diagnostic.CA1819.severity = none
+dotnet_diagnostic.CA2227.severity = none
+dotnet_diagnostic.CA1720.severity = none
+# CA1822: Mark members as static (keep as suggestion so Blazor/handler methods stay clean)
+dotnet_diagnostic.CA1822.severity = suggestion
+# CA1860 / CA1861 / CA1859 / CA1869 / CA1870: Micro-perf suggestions
+dotnet_diagnostic.CA1860.severity = suggestion
+dotnet_diagnostic.CA1861.severity = suggestion
+dotnet_diagnostic.CA1859.severity = suggestion
+# IDE style rules enforced cleanly without noisy churn
+dotnet_diagnostic.IDE0055.severity = none
+dotnet_diagnostic.IDE0005.severity = suggestion
+
+[Documenta.Tests/{*,**/*}.cs]
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1822.severity = none
+dotnet_diagnostic.CA1826.severity = suggestion
+dotnet_diagnostic.CA1861.severity = none
+dotnet_diagnostic.CA2000.severity = none
+dotnet_diagnostic.CA1852.severity = none
+dotnet_diagnostic.CA1063.severity = none
+dotnet_diagnostic.CA1816.severity = none
+dotnet_diagnostic.CA5394.severity = none
+dotnet_diagnostic.IDE0005.severity = suggestion

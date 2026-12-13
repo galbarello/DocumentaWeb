@@ -1,8 +1,7 @@
 @using Documenta.Domain.Tenancy
-@implements IDisposable
+@inherits GatePassComponentBase
 @inject IDocumentReadStore ReadStore
 @inject IGatePassReadStore GatePassStore
-@inject ICurrentActorService ActorService
 @inject IUiLocalizer L
 
 <nav class="nav-list" aria-label="Primary navigation">
@@ -91,7 +90,6 @@
     private string _tenantId = GatePassSampleSeeder.DefaultTenantId;
     private int _gatePassCount;
     private int _pendingReviewsCount;
-    private bool _disposed;
 
     private bool CanScanGate =>
         ActorService.IsAuthenticated
@@ -126,26 +124,10 @@
         await RefreshGatePassCountsAsync();
         ReadStore.Changed += OnReadStoreChanged;
         GatePassStore.Changed += OnGatePassChanged;
-        L.Changed += OnLanguageChanged;
-    }
-
-    private void OnLanguageChanged()
-    {
-        if (!_disposed)
-        {
-            _ = InvokeAsync(StateHasChanged);
-        }
-    }
-
-    private string ResolveActiveTenant()
-    {
-        var actor = ActorService.TenantActor;
-        if (!string.IsNullOrWhiteSpace(actor.TenantId))
-        {
-            return actor.TenantId;
-        }
-
-        return actor.AuthorizedTenantIds.FirstOrDefault() ?? GatePassSampleSeeder.DefaultTenantId;
+        L.Changed += DispatchStateChanged;
+        RegisterCleanup(() => ReadStore.Changed -= OnReadStoreChanged);
+        RegisterCleanup(() => GatePassStore.Changed -= OnGatePassChanged);
+        RegisterCleanup(() => L.Changed -= DispatchStateChanged);
     }
 
     private async Task RefreshGatePassCountsAsync()
@@ -157,50 +139,15 @@
 
     private void OnReadStoreChanged()
     {
-        if (_disposed)
-        {
-            return;
-        }
-
         _stats = ReadStore.GetStats();
-        _ = InvokeAsync(() =>
-        {
-            if (!_disposed)
-            {
-                StateHasChanged();
-            }
-        });
+        DispatchStateChanged();
     }
 
-    private void OnGatePassChanged()
-    {
-        if (_disposed)
+    private void OnGatePassChanged() =>
+        DispatchUiRefresh(async () =>
         {
-            return;
-        }
-
-        _ = InvokeAsync(async () =>
-        {
-            if (_disposed)
-            {
-                return;
-            }
-
             await ActorService.RefreshAsync();
             _tenantId = ResolveActiveTenant();
             await RefreshGatePassCountsAsync();
-            if (!_disposed)
-            {
-                StateHasChanged();
-            }
         });
-    }
-
-    public void Dispose()
-    {
-        _disposed = true;
-        ReadStore.Changed -= OnReadStoreChanged;
-        GatePassStore.Changed -= OnGatePassChanged;
-        L.Changed -= OnLanguageChanged;
-    }
 }

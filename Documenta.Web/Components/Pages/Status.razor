@@ -35,11 +35,11 @@
 <section class="stats-grid">
     <div class="stat-card">
         <div class="stat-label">Storage Backend</div>
-        <div class="stat-value" style="font-size: 20px;">@StorageInfo.Mode</div>
+        <div class="stat-value u-text-lg">@StorageInfo.Mode</div>
     </div>
     <div class="stat-card">
         <div class="stat-label">Connectivity</div>
-        <div class="stat-value" style="font-size: 20px;">@_connectivityStatus</div>
+        <div class="stat-value u-text-lg">@_connectivityStatus</div>
     </div>
     <div class="stat-card">
         <div class="stat-label">Projected Documents</div>
@@ -63,7 +63,7 @@
     </ul>
 </div>
 
-<div class="panel" style="margin-top: 20px;">
+<div class="panel u-mt-lg">
     <div class="panel-header">
         <h2 class="panel-title">Audit Chain Integrity</h2>
         <button type="button"
@@ -76,7 +76,7 @@
 
     @if (_integrityResult is null)
     {
-        <p class="muted" style="margin: 0;">
+        <p class="muted u-m-0">
             Each aggregate stream uses SHA-256 per-aggregate hash chaining (<code>PreviousHash</code> and <code>EventHash</code>).
             Click <strong>Verify Audit Chain</strong> to validate hashes, linkage, and version continuity across stored events.
         </p>
@@ -119,7 +119,7 @@
             </div>
             <div class="stat-card">
                 <div class="stat-label">Verified At (UTC)</div>
-                <div class="stat-value" style="font-size: 16px;">
+                <div class="stat-value u-text-md">
                     @_integrityResult.VerifiedAtUtc.ToUniversalTime().ToString("yyyy-MM-dd HH:mm:ss 'UTC'", CultureInfo.InvariantCulture)
                 </div>
             </div>

@@ -141,7 +141,8 @@ internal static class IdentityEndpoints
             CancellationToken ct) => GatePassEndpoints.ExecuteAsync(async () =>
         {
             var user = await invitationService.RedeemAsync(token, req.Username, req.DisplayName, req.Password, ct).ConfigureAwait(false);
-            return Results.Created($"/api/v1/tenants/{user.TenantId ?? user.AuthorizedTenantIds.FirstOrDefault()}/users/{user.Username}",
+            var tenantTarget = user.TenantId ?? (user.AuthorizedTenantIds.Count > 0 ? user.AuthorizedTenantIds[0] : null);
+            return Results.Created($"/api/v1/tenants/{tenantTarget}/users/{user.Username}",
                 new ManagedUserView(
                     user.Username, user.DisplayName, user.Email, user.Role, user.TenantId,
                     user.ContractorOrgId, user.AssignedSiteId, user.AuthorizedTenantIds,

@@ -1,3 +1,4 @@
+using Documenta.Infrastructure.Normalization;
 using Documenta.Domain.GatePass;
 using Documenta.Web.Auth;
 
@@ -29,16 +30,26 @@ internal sealed class ExpiryAlertBackgroundService(
         }
 
         var intervalMinutes = Math.Clamp(options.ScanIntervalMinutes, 1, 1440);
-        logger.LogInformation("GatePass background expiry alert worker started (interval: {Interval}m).", intervalMinutes);
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation("GatePass background expiry alert worker started (interval: {Interval}m).", intervalMinutes);
+        }
 
         // Allow startup projection hydration to complete before the initial sweep
-        await Task.Delay(TimeSpan.FromSeconds(2), stoppingToken).ConfigureAwait(false);
-        await RunSweepSafeAsync(stoppingToken).ConfigureAwait(false);
-
-        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(intervalMinutes));
-        while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
+        try
         {
+            await Task.Delay(TimeSpan.FromSeconds(2), stoppingToken).ConfigureAwait(false);
             await RunSweepSafeAsync(stoppingToken).ConfigureAwait(false);
+
+            using var timer = new PeriodicTimer(TimeSpan.FromMinutes(intervalMinutes));
+            while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
+            {
+                await RunSweepSafeAsync(stoppingToken).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // Normal graceful host shutdown.
         }
     }
 
@@ -68,7 +79,7 @@ internal sealed class ExpiryAlertBackgroundService(
                     }
                 }
 
-                if (result.NewAlertsCount > 0 || result.ResolvedAlertsCount > 0)
+                if ((result.NewAlertsCount > 0 || result.ResolvedAlertsCount > 0) && logger.IsEnabled(LogLevel.Information))
                 {
                     logger.LogInformation(
                         "Expiry alert sweep for tenant {TenantId}: {Active} active ({New} new, {Resolved} resolved).",
@@ -97,7 +108,7 @@ internal sealed class ExpiryAlertBackgroundService(
         {
             if (!string.IsNullOrWhiteSpace(tid))
             {
-                set.Add(tid.Trim().ToLowerInvariant());
+                set.Add(SlugNormalizer.Normalize(tid));
             }
         }
 
@@ -106,14 +117,14 @@ internal sealed class ExpiryAlertBackgroundService(
         {
             if (!string.IsNullOrWhiteSpace(user.TenantId))
             {
-                set.Add(user.TenantId.Trim().ToLowerInvariant());
+                set.Add(SlugNormalizer.Normalize(user.TenantId));
             }
 
             foreach (var tid in user.AuthorizedTenantIds)
             {
                 if (!string.IsNullOrWhiteSpace(tid))
                 {
-                    set.Add(tid.Trim().ToLowerInvariant());
+                    set.Add(SlugNormalizer.Normalize(tid));
                 }
             }
         }

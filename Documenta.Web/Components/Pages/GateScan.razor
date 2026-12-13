@@ -1,11 +1,10 @@
 @page "/gate/scan"
 @using System.Globalization
 @using System.Text.Json
-@implements IDisposable
+@inherits GatePassComponentBase
 @inject GateCheckService GateCheckService
 @inject GateQrTokenService TokenService
 @inject IGatePassReadStore GatePassStore
-@inject ICurrentActorService ActorService
 @inject IJSRuntime JS
 
 <PageTitle>Gate Scanner — Documenta GatePass</PageTitle>
@@ -91,8 +90,8 @@
                     <span class="badge badge-role">@ActorService.TenantActor.DisplayName</span>
                 </div>
 
-                <div class="stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 14px;">
-                    <div class="form-group" style="margin-bottom: 0;">
+                <div class="stats-grid u-grid-auto-sm u-mb-14">
+                    <div class="form-group u-mb-0">
                         <label class="form-label" for="gate-site-input">Site ID</label>
                         <input id="gate-site-input"
                                class="input"
@@ -100,7 +99,7 @@
                                @bind:event="oninput"
                                placeholder="e.g. plant-north" />
                     </div>
-                    <div class="form-group" style="margin-bottom: 0;">
+                    <div class="form-group u-mb-0">
                         <label class="form-label" for="gate-gate-input">Gate / Door ID</label>
                         <input id="gate-gate-input"
                                class="input"
@@ -131,8 +130,8 @@
                 </div>
 
                 <div class="form-group">
-                    <div class="panel-header" style="padding-bottom: 8px; margin-bottom: 10px;">
-                        <span class="form-label" style="margin: 0;">Camera QR Viewfinder</span>
+                    <div class="panel-header u-pb-sm u-mb-10">
+                        <span class="form-label u-m-0">Camera QR Viewfinder</span>
                         <div class="header-actions">
                             @if (!_cameraActive)
                             {
@@ -164,7 +163,7 @@
                     </div>
                     @if (!string.IsNullOrEmpty(_cameraStatusMessage))
                     {
-                        <p class="muted" style="font-size: 12px; margin: 6px 0 0;">@_cameraStatusMessage</p>
+                        <p class="muted u-text-xs u-mt-sm u-mb-0">@_cameraStatusMessage</p>
                     }
                 </div>
 
@@ -188,8 +187,7 @@
                 <div class="form-group">
                     <label class="form-label" for="gate-scan-token-input">Signed QR Token (ES256 JWS)</label>
                     <textarea id="gate-scan-token-input"
-                              class="textarea"
-                              style="min-height: 88px;"
+                              class="textarea u-min-h-88"
                               @bind="_tokenInput"
                               @bind:event="oninput"
                               placeholder="Paste compact ES256 JWS token (header.payload.signature)..."></textarea>
@@ -198,8 +196,7 @@
                 <div class="header-actions">
                     <button id="gate-scan-verify-btn"
                             type="button"
-                            class="btn btn-lg btn-primary"
-                            style="flex: 1;"
+                            class="btn btn-lg btn-primary u-flex-1-sm"
                             @onclick="VerifyAndRecordScanAsync"
                             disabled="@_isBusy">
                         @(_isBusy ? "Verifying..." : "Verify & Record Scan")
@@ -225,9 +222,9 @@
                 <div id="gate-verdict-host" aria-live="polite">
                     @if (_lastVerdict is null)
                     {
-                        <div class="empty-state" style="padding: 28px 18px;">
+                        <div class="empty-state u-p-empty">
                             <h3>Awaiting QR Scan</h3>
-                            <p class="muted" style="margin-bottom: 0;">
+                            <p class="muted u-mb-0">
                                 Scan a worker or equipment QR badge, select a demo badge, or paste an ES256 token to inspect access clearance.
                             </p>
                         </div>
@@ -244,15 +241,15 @@
                                     <strong>@_lastVerdict.SubjectLabel</strong>
                                     @if (_lastVerdict.SubjectScope is { } scope)
                                     {
-                                        <span class="badge badge-archived" style="margin-left: 6px;">@scope</span>
+                                        <span class="badge badge-archived u-ml-xs">@scope</span>
                                     }
                                     @if (_lastVerdict.BadgeVersion > 0)
                                     {
-                                        <span class="version-badge" style="margin-left: 6px;">v@(_lastVerdict.BadgeVersion.ToString(CultureInfo.InvariantCulture))</span>
+                                        <span class="version-badge u-ml-xs">v@(_lastVerdict.BadgeVersion.ToString(CultureInfo.InvariantCulture))</span>
                                     }
                                 </div>
 
-                                <div class="muted" style="font-size: 13px; margin-top: 4px;">
+                                <div class="muted u-text-sm u-mt-xs">
                                     @if (!string.IsNullOrWhiteSpace(_lastVerdict.ContractorOrgId))
                                     {
                                         <span>Org: <strong>@_lastVerdict.ContractorOrgId</strong> &middot; </span>
@@ -260,7 +257,7 @@
                                     <span>@_lastVerdict.Direction at <code>@_lastVerdict.SiteId / @_lastVerdict.GateId</code></span>
                                 </div>
 
-                                <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px;">
+                                <div class="u-row-wrap-xs u-mt-sm">
                                     @if (_lastVerdict.ValidUntilUtc is { } validUntil)
                                     {
                                         <span class="badge badge-published">
@@ -284,9 +281,9 @@
 
                             @if (_lastVerdict.Deficiencies.Count > 0)
                             {
-                                <div style="margin-top: 12px;">
-                                    <strong style="font-size: 12px; text-transform: uppercase;">Deficiencies</strong>
-                                    <ul style="margin: 6px 0 0; padding-left: 18px;">
+                                <div class="u-mt-md">
+                                    <strong class="u-text-xs u-upper">Deficiencies</strong>
+                                    <ul class="u-list-indent">
                                         @foreach (var def in _lastVerdict.Deficiencies)
                                         {
                                             <li>
@@ -299,9 +296,9 @@
 
                             @if (_lastVerdict.Warnings.Count > 0)
                             {
-                                <div style="margin-top: 12px;">
-                                    <strong style="font-size: 12px; text-transform: uppercase;">Warnings</strong>
-                                    <ul style="margin: 6px 0 0; padding-left: 18px;">
+                                <div class="u-mt-md">
+                                    <strong class="u-text-xs u-upper">Warnings</strong>
+                                    <ul class="u-list-indent">
                                         @foreach (var warn in _lastVerdict.Warnings)
                                         {
                                             <li>
@@ -317,10 +314,10 @@
             </div>
         </div>
 
-        <div class="panel" style="margin-top: 20px;">
+        <div class="panel u-mt-lg">
             <div class="panel-header">
                 <h2 class="panel-title">Live On-Site Muster List</h2>
-                <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                <div class="u-row-wrap">
                     <span class="badge badge-published">Total: @((_muster?.TotalOnSite ?? 0).ToString(CultureInfo.InvariantCulture))</span>
                     <span class="badge badge-role">Workers: @((_muster?.WorkersOnSite ?? 0).ToString(CultureInfo.InvariantCulture))</span>
                     <span class="badge badge-archived">Equipment: @((_muster?.EquipmentOnSite ?? 0).ToString(CultureInfo.InvariantCulture))</span>
@@ -329,7 +326,7 @@
 
             @if (_muster is null || _muster.Entries.Count == 0)
             {
-                <p class="muted" style="margin: 0;">No workers or equipment are currently checked in on site.</p>
+                <p class="muted u-m-0">No workers or equipment are currently checked in on site.</p>
             }
             else
             {
@@ -372,7 +369,7 @@
             }
         </div>
 
-        <div class="panel" style="margin-top: 20px;">
+        <div class="panel u-mt-lg">
             <div class="panel-header">
                 <h2 class="panel-title">Recent Gate Scans (@_logs.Count)</h2>
                 <a class="btn btn-sm" href="/host/gate-logs">Full Audit Log &rarr;</a>
@@ -380,7 +377,7 @@
 
             @if (_logs.Count == 0)
             {
-                <p class="muted" style="margin: 0;">No gate check events recorded yet for this tenant.</p>
+                <p class="muted u-m-0">No gate check events recorded yet for this tenant.</p>
             }
             else
             {
@@ -444,683 +441,3 @@
     }
 </div>
 
-@code {
-    private sealed record DemoBadgeOption(
-        string Key,
-        string Label,
-        string Token,
-        bool IsDisabled,
-        string? TargetSiteId = null);
-
-    private sealed record GateVerdictDisplay(
-        string Outcome,
-        bool IsGranted,
-        GateDirection Direction,
-        string SiteId,
-        string GateId,
-        RuleSubjectScope? SubjectScope,
-        string SubjectId,
-        string SubjectLabel,
-        string ContractorOrgId,
-        int BadgeVersion,
-        DateTimeOffset? ValidUntilUtc,
-        bool UsedTemporaryWaiver,
-        bool IsOfflineVerified,
-        bool WasDuplicate,
-        IReadOnlyList<ClearanceDeficiency> Deficiencies,
-        IReadOnlyList<ClearanceWarning> Warnings,
-        DateTimeOffset CheckedAtUtc);
-
-    private sealed record CameraStartResultDto(
-        bool CameraActive,
-        bool BarcodeDetectorSupported,
-        string? Message);
-
-    private sealed record OfflineCacheRefreshResultDto(
-        int KeyCount,
-        int SubjectCount,
-        int RevokedCount,
-        string? CachedAtUtc);
-
-    private sealed record OfflineVerifyDeficiencyDto(
-        string? RuleCode,
-        string? RuleName,
-        JsonElement? Scope,
-        string? Reason);
-
-    private sealed record OfflineVerifyResultDto(
-        bool IsGranted,
-        string? Outcome,
-        JsonElement? SubjectScope,
-        string? SubjectId,
-        string? SubjectLabel,
-        string? ContractorOrgId,
-        int BadgeVersion,
-        long? ValidUntilUnix,
-        IReadOnlyList<OfflineVerifyDeficiencyDto>? Deficiencies,
-        string? ErrorCode,
-        string? ErrorMessage);
-
-    private sealed record OfflineSyncResultDto(
-        int TotalSubmitted,
-        int SyncedCount,
-        int DuplicateCount,
-        int DiscrepancyCount);
-
-    private const string FallbackTamperedJws =
-        "eyJhbGciOiJFUzI1NiIsImtpZCI6InRhbXBlcmVkIn0." +
-        "eyJ0aWQiOiJhY21lLXBsYW50Iiwic3ViIjoiQUFBQUFBQUFBQUFBQUFBQUFBQUFBQSIsInR5cCI6IndvcmtlciIsIm9yZyI6ImFwZXgtY29udHJhY3RvcnMiLCJ2ZXIiOjEsImxibCI6IlRhbXBlcmVkIERlbW8iLCJwcmYiOltdLCJpYXQiOjE3MDAwMDAwMDAsImV4cCI6MTk5OTk5OTk5OX0." +
-        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
-
-    private string _tenantId = GatePassSampleSeeder.DefaultTenantId;
-    private string _siteId = "plant-north";
-    private string _gateId = "gate-n1";
-    private GateDirection _direction = GateDirection.Entry;
-    private string _tokenInput = string.Empty;
-    private string _selectedDemoKey = string.Empty;
-
-    private bool _isOnline = true;
-    private int _pendingCount;
-    private bool _cameraActive;
-    private bool _barcodeSupported = true;
-    private string? _cameraStatusMessage;
-
-    private bool _isBusy;
-    private string? _feedbackMessage;
-    private string? _errorMessage;
-
-    private GateVerdictDisplay? _lastVerdict;
-    private IReadOnlyList<DemoBadgeOption> _demoOptions = [];
-    private IReadOnlyList<GateLogEntryView> _logs = [];
-    private MusterListResponse? _muster;
-
-    private DotNetObjectReference<GateScan>? _dotNetRef;
-    private bool _disposed;
-
-    private bool HasGateRole =>
-        ActorService.IsAuthenticated
-        && ActorService.TenantActor.CanScanAtGate(_tenantId);
-
-    private bool CanScanCurrentSite =>
-        ActorService.IsAuthenticated
-        && ActorService.TenantActor.CanScanAtGate(_tenantId, _siteId);
-
-    protected override async Task OnInitializedAsync()
-    {
-        await ActorService.RefreshAsync();
-        _tenantId = ResolveActiveTenant();
-        if (!string.IsNullOrWhiteSpace(ActorService.TenantActor.AssignedSiteId))
-        {
-            _siteId = ActorService.TenantActor.AssignedSiteId;
-        }
-
-        await RefreshDataAsync();
-        GatePassStore.Changed += OnStoreChanged;
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender || _disposed)
-        {
-            return;
-        }
-
-        _dotNetRef = DotNetObjectReference.Create(this);
-        try
-        {
-            await JS.InvokeVoidAsync("documentaGatePass.registerConnectivity", _dotNetRef);
-            await JS.InvokeVoidAsync("documentaGatePass.initOfflineController", _tenantId);
-            await RefreshPendingCountAsync();
-            if (!_disposed)
-            {
-                StateHasChanged();
-            }
-        }
-        catch (Exception ex) when (ex is JSException or InvalidOperationException)
-        {
-            // Ignore prerender or loose bUnit JSInterop unavailability.
-        }
-    }
-
-    private string ResolveActiveTenant()
-    {
-        var actor = ActorService.TenantActor;
-        if (!string.IsNullOrWhiteSpace(actor.TenantId))
-        {
-            return actor.TenantId;
-        }
-
-        return actor.AuthorizedTenantIds.FirstOrDefault() ?? GatePassSampleSeeder.DefaultTenantId;
-    }
-
-    private async Task RefreshDataAsync()
-    {
-        if (!HasGateRole)
-        {
-            _demoOptions = [];
-            _logs = [];
-            _muster = null;
-            return;
-        }
-
-        await LoadDemoOptionsAsync();
-        await RefreshLogsAndMusterAsync();
-    }
-
-    private async Task RefreshLogsAndMusterAsync()
-    {
-        if (!HasGateRole)
-        {
-            return;
-        }
-
-        _logs = await GatePassStore.GetGateLogsAsync(_tenantId, limit: 25);
-        _muster = await GateCheckService.GetMusterAsync(_tenantId);
-    }
-
-    private async Task LoadDemoOptionsAsync()
-    {
-        var options = new List<DemoBadgeOption>();
-        string? sampleTokenForTampering = null;
-
-        var workers = await GatePassStore.GetWorkersAsync(_tenantId);
-        foreach (var worker in workers)
-        {
-            try
-            {
-                var qr = await TokenService.IssueWorkerQrTokenAsync(_tenantId, worker.Id);
-                sampleTokenForTampering ??= qr.Token;
-                options.Add(new DemoBadgeOption(
-                    $"worker:{worker.Id:N}",
-                    $"{worker.FullName} (Worker — Cleared)",
-                    qr.Token,
-                    IsDisabled: false));
-
-                if (string.Equals(worker.ContractorOrgId, "solo-mendez", StringComparison.OrdinalIgnoreCase))
-                {
-                    options.Add(new DemoBadgeOption(
-                        $"solo-south:{worker.Id:N}",
-                        "Carlos Mendez @ plant-south (Site Denied)",
-                        qr.Token,
-                        IsDisabled: false,
-                        TargetSiteId: "plant-south"));
-                }
-            }
-            catch (DomainError ex) when (ex.Name == "clearance-denied")
-            {
-                options.Add(new DemoBadgeOption(
-                    $"worker-denied:{worker.Id:N}",
-                    $"{worker.FullName} [Denied — cannot mint QR]",
-                    string.Empty,
-                    IsDisabled: true));
-
-                if (string.Equals(worker.ContractorOrgId, "solo-mendez", StringComparison.OrdinalIgnoreCase))
-                {
-                    options.Add(new DemoBadgeOption(
-                        $"solo-south-denied:{worker.Id:N}",
-                        "Carlos Mendez @ plant-south (Site Denied) [Denied — cannot mint QR]",
-                        string.Empty,
-                        IsDisabled: true));
-                }
-            }
-        }
-
-        var equipment = await GatePassStore.GetEquipmentAsync(_tenantId);
-        foreach (var eq in equipment)
-        {
-            try
-            {
-                var qr = await TokenService.IssueEquipmentQrTokenAsync(_tenantId, eq.Id);
-                sampleTokenForTampering ??= qr.Token;
-                options.Add(new DemoBadgeOption(
-                    $"eq:{eq.Id:N}",
-                    $"{eq.Label} (Equipment — Cleared)",
-                    qr.Token,
-                    IsDisabled: false));
-            }
-            catch (DomainError ex) when (ex.Name == "clearance-denied")
-            {
-                options.Add(new DemoBadgeOption(
-                    $"eq-denied:{eq.Id:N}",
-                    $"{eq.Label} [Denied — cannot mint QR]",
-                    string.Empty,
-                    IsDisabled: true));
-            }
-        }
-
-        var tamperedToken = BuildTamperedToken(sampleTokenForTampering);
-        options.Add(new DemoBadgeOption(
-            "tampered-es256",
-            "Tampered ES256 Signature (Denied)",
-            tamperedToken,
-            IsDisabled: false));
-
-        _demoOptions = options;
-    }
-
-    private static string BuildTamperedToken(string? validToken)
-    {
-        if (string.IsNullOrWhiteSpace(validToken))
-        {
-            return FallbackTamperedJws;
-        }
-
-        var parts = validToken.Split('.');
-        if (parts.Length != 3 || parts[2].Length == 0)
-        {
-            return FallbackTamperedJws;
-        }
-
-        var sigChars = parts[2].ToCharArray();
-        sigChars[^1] = sigChars[^1] == 'A' ? 'B' : 'A';
-        return $"{parts[0]}.{parts[1]}.{new string(sigChars)}";
-    }
-
-    private void OnDemoOptionChanged(ChangeEventArgs e)
-    {
-        var key = e.Value?.ToString() ?? string.Empty;
-        _selectedDemoKey = key;
-        var selected = _demoOptions.FirstOrDefault(o => string.Equals(o.Key, key, StringComparison.Ordinal));
-        if (selected is null || selected.IsDisabled)
-        {
-            return;
-        }
-
-        _tokenInput = selected.Token;
-        if (!string.IsNullOrWhiteSpace(selected.TargetSiteId))
-        {
-            _siteId = selected.TargetSiteId;
-        }
-    }
-
-    private void ClearTokenInput()
-    {
-        _tokenInput = string.Empty;
-        _selectedDemoKey = string.Empty;
-        _errorMessage = null;
-    }
-
-    private async Task StartCameraAsync()
-    {
-        _errorMessage = null;
-        _cameraStatusMessage = null;
-        if (_dotNetRef is null)
-        {
-            _dotNetRef = DotNetObjectReference.Create(this);
-        }
-
-        try
-        {
-            var result = await JS.InvokeAsync<CameraStartResultDto?>("documentaGatePass.startCamera", "gate-qr-video", _dotNetRef);
-            if (result is not null)
-            {
-                _cameraActive = result.CameraActive;
-                _barcodeSupported = result.BarcodeDetectorSupported;
-                _cameraStatusMessage = result.Message;
-            }
-            else
-            {
-                _cameraActive = false;
-                _cameraStatusMessage = "Camera preview unavailable in this environment. Paste a QR token or choose a demo badge.";
-            }
-        }
-        catch (Exception ex) when (ex is JSException or InvalidOperationException)
-        {
-            _cameraActive = false;
-            _cameraStatusMessage = $"Camera could not start: {ex.Message}";
-        }
-    }
-
-    private async Task StopCameraAsync()
-    {
-        try
-        {
-            await JS.InvokeVoidAsync("documentaGatePass.stopCamera", "gate-qr-video");
-        }
-        catch (Exception ex) when (ex is JSException or InvalidOperationException)
-        {
-            // Ignore when disconnected.
-        }
-        finally
-        {
-            _cameraActive = false;
-            _cameraStatusMessage = "Camera stopped.";
-        }
-    }
-
-    private async Task CacheOfflineKeysAsync()
-    {
-        _errorMessage = null;
-        _feedbackMessage = null;
-        _isBusy = true;
-        try
-        {
-            var result = await JS.InvokeAsync<OfflineCacheRefreshResultDto?>("documentaGatePass.refreshOfflineCache", _tenantId);
-            _feedbackMessage = result is not null
-                ? string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"Cached {result.KeyCount} JWKS key(s) and {result.SubjectCount} subject status(es) ({result.RevokedCount} revoked/inactive) for offline ES256 verification.")
-                : "Offline JWKS and revocation cache refresh requested.";
-        }
-        catch (Exception ex) when (ex is JSException or InvalidOperationException)
-        {
-            _errorMessage = $"Failed to cache offline keys: {ex.Message}";
-        }
-        finally
-        {
-            _isBusy = false;
-        }
-    }
-
-    private async Task VerifyAndRecordScanAsync()
-    {
-        _errorMessage = null;
-        _feedbackMessage = null;
-
-        if (!HasGateRole)
-        {
-            _errorMessage = "Gate Controller authorization is required to verify scans.";
-            return;
-        }
-
-        if (!CanScanCurrentSite)
-        {
-            _errorMessage = $"You are not authorized to scan at site '{_siteId}'.";
-            return;
-        }
-
-        var token = _tokenInput.Trim();
-        if (string.IsNullOrWhiteSpace(token))
-        {
-            _errorMessage = "Provide or scan a signed QR token before verifying.";
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(_siteId) || string.IsNullOrWhiteSpace(_gateId))
-        {
-            _errorMessage = "Site ID and Gate ID are required.";
-            return;
-        }
-
-        _isBusy = true;
-        try
-        {
-            if (_isOnline)
-            {
-                await ActorService.RefreshAsync();
-                var response = await GateCheckService.ScanAsync(
-                    _tenantId,
-                    new GateScanRequest(token, _siteId.Trim(), _gateId.Trim(), _direction),
-                    ActorService.TenantActor);
-
-                _lastVerdict = new GateVerdictDisplay(
-                    response.Outcome,
-                    response.IsGranted,
-                    response.Direction,
-                    response.SiteId,
-                    response.GateId,
-                    response.SubjectScope,
-                    response.SubjectId,
-                    response.SubjectLabel,
-                    response.ContractorOrgId,
-                    response.BadgeVersion,
-                    response.ValidUntilUtc,
-                    response.UsedTemporaryWaiver,
-                    IsOfflineVerified: false,
-                    response.WasDuplicate,
-                    response.Deficiencies,
-                    response.Warnings,
-                    response.CheckedAtUtc);
-
-                await RefreshLogsAndMusterAsync();
-                _feedbackMessage = $"Gate check recorded: {response.Outcome} for {response.SubjectLabel}.";
-            }
-            else
-            {
-                var verifyResult = await JS.InvokeAsync<OfflineVerifyResultDto?>("documentaGatePass.verifyTokenOffline", _tenantId, token);
-                if (verifyResult is null)
-                {
-                    _errorMessage = "Offline ES256 verification returned no result. Ensure offline keys are cached.";
-                    return;
-                }
-
-                var now = DateTimeOffset.UtcNow;
-                var deficiencies = (verifyResult.Deficiencies ?? [])
-                    .Select(d => new ClearanceDeficiency(
-                        d.RuleCode ?? "OFFLINE-DENIED",
-                        d.RuleName ?? "Offline Verification",
-                        ParseScope(d.Scope) ?? RuleSubjectScope.Worker,
-                        d.Reason ?? verifyResult.ErrorMessage ?? "Denied during offline check."))
-                    .ToList();
-
-                if (!verifyResult.IsGranted && deficiencies.Count == 0)
-                {
-                    deficiencies.Add(new ClearanceDeficiency(
-                        verifyResult.ErrorCode ?? "OFFLINE-DENIED",
-                        "Offline ES256 Verification",
-                        ParseScope(verifyResult.SubjectScope) ?? RuleSubjectScope.Worker,
-                        verifyResult.ErrorMessage ?? "Offline verification denied."));
-                }
-
-                var outcome = verifyResult.IsGranted ? "GRANTED" : "DENIED";
-                var offlineReason = deficiencies.Count > 0
-                    ? string.Join("; ", deficiencies.Select(d => $"{d.RuleCode}: {d.Reason}"))
-                    : verifyResult.ErrorMessage;
-
-                var scanItem = new
-                {
-                    scanId = Guid.NewGuid().ToString(),
-                    token,
-                    siteId = _siteId.Trim().ToLowerInvariant(),
-                    gateId = _gateId.Trim(),
-                    direction = (int)_direction,
-                    scannedAtUtc = now.ToString("O", CultureInfo.InvariantCulture),
-                    offlineOutcome = outcome,
-                    offlineReason
-                };
-
-                _pendingCount = await JS.InvokeAsync<int>("documentaGatePass.queueOfflineScan", _tenantId, scanItem);
-
-                DateTimeOffset? validUntil = verifyResult.ValidUntilUnix is { } expUnix && expUnix > 0
-                    ? DateTimeOffset.FromUnixTimeSeconds(expUnix)
-                    : null;
-
-                _lastVerdict = new GateVerdictDisplay(
-                    outcome,
-                    verifyResult.IsGranted,
-                    _direction,
-                    _siteId.Trim().ToLowerInvariant(),
-                    _gateId.Trim(),
-                    ParseScope(verifyResult.SubjectScope),
-                    verifyResult.SubjectId ?? string.Empty,
-                    string.IsNullOrWhiteSpace(verifyResult.SubjectLabel) ? "Unknown Subject" : verifyResult.SubjectLabel,
-                    verifyResult.ContractorOrgId ?? string.Empty,
-                    verifyResult.BadgeVersion,
-                    validUntil,
-                    UsedTemporaryWaiver: false,
-                    IsOfflineVerified: true,
-                    WasDuplicate: false,
-                    deficiencies,
-                    Warnings: [],
-                    CheckedAtUtc: now);
-
-                _feedbackMessage = string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"Offline scan verified ({outcome}) and queued in IndexedDB ({_pendingCount} pending sync).");
-            }
-        }
-        catch (DomainError ex)
-        {
-            _errorMessage = ex.Message;
-        }
-        catch (Exception ex) when (ex is JSException or InvalidOperationException)
-        {
-            _errorMessage = $"Offline verification failed: {ex.Message}";
-        }
-        finally
-        {
-            _isBusy = false;
-        }
-    }
-
-    private async Task SyncOfflineScansAsync()
-    {
-        _errorMessage = null;
-        _feedbackMessage = null;
-        if (!_isOnline)
-        {
-            _errorMessage = "Cannot sync offline queue while offline.";
-            return;
-        }
-
-        _isBusy = true;
-        try
-        {
-            var syncResult = await JS.InvokeAsync<OfflineSyncResultDto?>("documentaGatePass.syncOfflineScans", _tenantId);
-            await RefreshPendingCountAsync();
-            await RefreshLogsAndMusterAsync();
-
-            if (syncResult is not null)
-            {
-                _feedbackMessage = string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"Synced {syncResult.SyncedCount} offline scan(s) ({syncResult.DuplicateCount} duplicate, {syncResult.DiscrepancyCount} discrepancy).");
-            }
-            else
-            {
-                _feedbackMessage = "Offline scan sync completed.";
-            }
-        }
-        catch (Exception ex) when (ex is JSException or InvalidOperationException)
-        {
-            _errorMessage = $"Failed to sync offline scans: {ex.Message}";
-        }
-        finally
-        {
-            _isBusy = false;
-        }
-    }
-
-    private async Task RefreshPendingCountAsync()
-    {
-        try
-        {
-            _pendingCount = await JS.InvokeAsync<int>("documentaGatePass.getPendingScanCount", _tenantId);
-        }
-        catch (Exception ex) when (ex is JSException or InvalidOperationException)
-        {
-            // Ignore when disconnected or in loose bUnit context.
-        }
-    }
-
-    [JSInvokable]
-    public async Task OnQrDetectedAsync(string token)
-    {
-        if (_disposed || _isBusy || string.IsNullOrWhiteSpace(token))
-        {
-            return;
-        }
-
-        _tokenInput = token.Trim();
-        await VerifyAndRecordScanAsync();
-        if (!_disposed)
-        {
-            await InvokeAsync(StateHasChanged);
-        }
-    }
-
-    [JSInvokable]
-    public async Task OnConnectivityChanged(bool isOnline)
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        _isOnline = isOnline;
-        await RefreshPendingCountAsync();
-        if (_isOnline && _pendingCount > 0 && HasGateRole)
-        {
-            await SyncOfflineScansAsync();
-        }
-
-        if (!_disposed)
-        {
-            await InvokeAsync(StateHasChanged);
-        }
-    }
-
-    private static RuleSubjectScope? ParseScope(JsonElement? element)
-    {
-        if (element is not { } el)
-        {
-            return null;
-        }
-
-        if (el.ValueKind == JsonValueKind.Number && el.TryGetInt32(out var num) && Enum.IsDefined(typeof(RuleSubjectScope), num))
-        {
-            return (RuleSubjectScope)num;
-        }
-
-        if (el.ValueKind == JsonValueKind.String
-            && Enum.TryParse<RuleSubjectScope>(el.GetString(), ignoreCase: true, out var parsed))
-        {
-            return parsed;
-        }
-
-        return null;
-    }
-
-    private void OnStoreChanged()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        _ = InvokeAsync(async () =>
-        {
-            if (_disposed)
-            {
-                return;
-            }
-
-            await RefreshDataAsync();
-            if (!_disposed)
-            {
-                StateHasChanged();
-            }
-        });
-    }
-
-    public void Dispose()
-    {
-        _disposed = true;
-        GatePassStore.Changed -= OnStoreChanged;
-
-        try
-        {
-            if (_dotNetRef is not null)
-            {
-                _ = JS.InvokeVoidAsync("documentaGatePass.unregisterConnectivity", _dotNetRef)
-                    .AsTask()
-                    .ContinueWith(
-                        static t => _ = t.Exception,
-                        TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
-            }
-
-            _ = JS.InvokeVoidAsync("documentaGatePass.stopCamera", "gate-qr-video")
-                .AsTask()
-                .ContinueWith(
-                    static t => _ = t.Exception,
-                    TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
-        }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException or ObjectDisposedException or OperationCanceledException or InvalidOperationException)
-        {
-            // Ignore JS interop failures during circuit teardown or unit tests.
-        }
-
-        _dotNetRef?.Dispose();
-        _dotNetRef = null;
-    }
-}

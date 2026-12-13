@@ -26,7 +26,7 @@
                 </div>
                 <div class="actor-actions">
                     <a class="btn-icon" href="/login">Switch</a>
-                    <form method="post" action="/auth/logout" style="margin: 0;">
+                    <form class="u-m-0" method="post" action="/auth/logout">
                         <AntiforgeryToken />
                         <button type="submit" class="btn-icon">Sign out</button>
                     </form>
@@ -38,7 +38,7 @@
                     <div class="actor-name">Guest Viewer</div>
                     <span class="badge badge-archived">Read-only</span>
                 </div>
-                <a class="btn btn-sm btn-primary" href="/login" style="width: 100%; margin-top: 8px;">Sign In</a>
+                <a class="btn btn-sm btn-primary u-w-full u-mt-sm" href="/login">Sign In</a>
             }
         </div>
 
@@ -47,7 +47,7 @@
                 <span class="dot @(StorageInfo.UsesMongo ? "dot-green" : "dot-amber")"></span>
                 <span>@StorageInfo.Mode</span>
             </div>
-            <div style="display: flex; gap: 4px;">
+            <div class="u-row">
                 <button type="button" class="btn-icon" @onclick="L.ToggleLanguage" title="Switch language (EN / ES)">
                     @(L.Language == "es" ? "EN" : "ES")
                 </button>
@@ -94,7 +94,7 @@
                 _theme = await JS.InvokeAsync<string>("documentaTheme.get");
                 StateHasChanged();
             }
-            catch
+            catch (Exception ex) when (ex is JSException or InvalidOperationException)
             {
                 // Ignore prerender / test JS interop unavailability
             }
@@ -107,7 +107,7 @@
         {
             _theme = await JS.InvokeAsync<string>("documentaTheme.toggle");
         }
-        catch
+        catch (Exception ex) when (ex is JSException or InvalidOperationException)
         {
             _theme = _theme == "dark" ? "light" : "dark";
         }
