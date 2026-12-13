@@ -59,6 +59,18 @@ public static class DocumentaTelemetry
             unit: "{alert}",
             description: "Active proactive expiry alerts observed per tenant sweep.");
 
+    public static readonly Counter<long> AiPreVerifications =
+        Meter.CreateCounter<long>(
+            name: "documenta.ai.preverifications",
+            unit: "{check}",
+            description: "Total AI document pre-verification executions by provider and fallback status.");
+
+    public static readonly Histogram<double> AiPreVerificationDurationMs =
+        Meter.CreateHistogram<double>(
+            name: "documenta.ai.preverification.duration",
+            unit: "ms",
+            description: "Duration of AI document pre-verification executions in milliseconds.");
+
     public static void RecordException(Activity? activity, Exception ex)
     {
         if (activity is null)

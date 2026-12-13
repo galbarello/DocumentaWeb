@@ -1,0 +1,71 @@
+# Self-Hosted Tailor-Made AI Model Overlay (BYOAI Local Docker Sidecar)
+# Runs an air-gap-ready local Vision-Language Model (default: qwen2.5vl:3b -> documenta-ocr)
+# inside the private documenta-net network so contractor PII never leaves your infrastructure.
+#
+# Usage (Dev + Local AI):
+#   docker compose -f compose.yaml -f compose.override.yaml -f compose.ai.yaml up -d --build
+#
+# Usage (Prod + Air-Gap Locked Local AI):
+#   AI_LOCK_TO_LOCAL_ONLY=true docker compose -f compose.yaml -f compose.prod.yaml -f compose.ai.yaml up -d
+
+services:
+  web:
+    depends_on:
+      ai-model:
+        condition: service_healthy
+    environment:
+      AiPreVerification__Provider: ${AI_PROVIDER:-Ollama}
+      AiPreVerification__Endpoint: ${AI_ENDPOINT:-http://ai-model:11434}
+      AiPreVerification__Model: ${AI_MODEL_NAME:-documenta-ocr}
+      AiPreVerification__TimeoutSeconds: ${AI_TIMEOUT_SECONDS:-60}
+      AiPreVerification__AllowVision: ${AI_ALLOW_VISION:-true}
+      AiPreVerification__LockToLocalOnly: ${AI_LOCK_TO_LOCAL_ONLY:-false}
+      AiPreVerification__AllowPrivateNetworkEndpoints: "true"
+
+  ai-model:
+    image: ollama/ollama:0.6.5
+    restart: unless-stopped
+    environment:
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-10m}
+      OLLAMA_NUM_PARALLEL: ${OLLAMA_NUM_PARALLEL:-1}
+      OLLAMA_MAX_LOADED_MODELS: "1"
+    volumes:
+      - ai_models:/root/.ollama
+    ports:
+      - "127.0.0.1:${AI_OLLAMA_PORT:-11434}:11434"
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - documenta-net
+
+  ai-model-init:
+    image: ollama/ollama:0.6.5
+    restart: "no"
+    depends_on:
+      ai-model:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ai-model:11434
+      AI_BASE_MODEL: ${AI_BASE_MODEL:-qwen2.5vl:3b}
+      AI_MODEL_NAME: ${AI_MODEL_NAME:-documenta-ocr}
+    volumes:
+      - ./ai/Modelfile.documenta-ocr:/modelfiles/Modelfile.documenta-ocr:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        echo "Pulling base model $${AI_BASE_MODEL} into ai-model volume..."
+        ollama pull "$${AI_BASE_MODEL}"
+        sed "s|^FROM .*|FROM $${AI_BASE_MODEL}|" /modelfiles/Modelfile.documenta-ocr > /tmp/Modelfile
+        echo "Building tailor-made compliance model $${AI_MODEL_NAME}..."
+        ollama create "$${AI_MODEL_NAME}" -f /tmp/Modelfile
+        echo "Model $${AI_MODEL_NAME} is ready."
+    networks:
+      - documenta-net
+
+volumes:
+  ai_models:

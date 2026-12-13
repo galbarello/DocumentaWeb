@@ -7,6 +7,7 @@
 @inject ICurrentActorService ActorService
 @inject CredentialPreVerificationCoordinator PreVerifyCoordinator
 @inject IDocumentPreVerificationStore PreVerifyStore
+@inject TenantAiConfigService AiConfigService
 
 <PageTitle>Review Inbox — Documenta GatePass</PageTitle>
 
@@ -19,6 +20,16 @@
         </p>
     </div>
     <div class="header-actions">
+        @if (_activeAiConfig is not null)
+        {
+            <span class="badge badge-inreview" title="Active AI Pre-Verification Provider">
+                AI: @_activeAiConfig.Provider (@(_activeAiConfig.Model ?? TenantAiConfigService.DefaultModelFor(_activeAiConfig.Provider)))
+            </span>
+        }
+        @if (ActorService.IsAuthenticated && ActorService.TenantActor.CanManageHostTenant(_tenantId))
+        {
+            <a class="btn" href="/host/ai">Configure BYOAI</a>
+        }
         <a class="btn" href="/">GatePass Hub</a>
         <a class="btn" href="/host/contractors">Contractors &amp; Waivers</a>
     </div>
@@ -307,6 +318,7 @@ else if (!CanReview)
     private Dictionary<string, string> _equipmentLabels = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, string> _orgNames = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<Guid, DocumentPreVerificationResult> _preVerifications = [];
+    private TenantAiProviderConfigView? _activeAiConfig;
     private readonly Dictionary<Guid, ReviewDraft> _drafts = [];
 
     private CredentialStatus? _statusFilter = CredentialStatus.Submitted;
@@ -373,6 +385,7 @@ else if (!CanReview)
 
         var aiResults = await PreVerifyStore.GetAllForTenantAsync(_tenantId);
         _preVerifications = aiResults.ToDictionary(r => r.CredentialId, r => r);
+        _activeAiConfig = await AiConfigService.GetViewAsync(_tenantId);
 
         foreach (var cred in _allCredentials)
         {

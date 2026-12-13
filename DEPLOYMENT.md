@@ -123,3 +123,40 @@ docker compose -f compose.yaml -f compose.prod.yaml -f compose.observability.yam
 - **Loki:** `http://127.0.0.1:3100` (structured OTLP JSON logs with `TraceId` correlation).
 - **Tempo:** `http://127.0.0.1:3200` (distributed traces across ASP.NET Core, CQRS commands, `ClearanceEvaluator`, Gate Scans, and MongoDB queries).
 - **External OTLP Backend:** To ship telemetry to an external APM/collector without starting local LGTM containers, simply set `OTEL_EXPORTER_OTLP_ENDPOINT` on `web`.
+
+---
+
+## BYOAI ("Bring Your Own AI") & Self-Hosted Docker Model (`compose.ai.yaml`)
+
+Documenta GatePass supports **per-tenant BYOAI** (configured by `HostAdmin` at `/host/ai` or via `/api/v1/tenants/{tid}/ai/config`) as well as an opt-in **self-hosted tailor-made Docker model** (`compose.ai.yaml`) so contractor PII never leaves your plant or VPC.
+
+### Option A — Self-Hosted Tailor-Made Docker Model (Air-Gap / Zero Data Egress)
+Starts a private `ollama` container (`ai-model`) and automatically builds the specialized bilingual EN/ES **`documenta-ocr`** model from `ai/Modelfile.documenta-ocr` (default base: `qwen2.5vl:3b` for vision OCR on phone photos & certificates):
+
+```bash
+# Local development + self-hosted vision model
+docker compose -f compose.yaml -f compose.override.yaml -f compose.ai.yaml up -d --build
+
+# Low-RAM CPU-only plants (1.5B text model + PdfPig PDF extraction)
+AI_BASE_MODEL=qwen2.5:1.5b docker compose -f compose.yaml -f compose.ai.yaml up -d
+
+# Air-gap locked production (blocks all external cloud AI providers platform-wide)
+AI_LOCK_TO_LOCAL_ONLY=true docker compose -f compose.yaml -f compose.prod.yaml -f compose.ai.yaml up -d
+```
+
+- **Zero-Internet Plants:** Pull and build the `ai_models` volume once in staging, export the volume archive, and mount it onto air-gapped production hosts without starting `ai-model-init`.
+- **Apple Silicon / Docker Model Runner:** You can also point `/host/ai` (`OpenAiCompatible`) to a host-accelerated endpoint (e.g. `http://host.docker.internal:11434` or Docker Model Runner).
+
+### Option B — Per-Tenant Enterprise Cloud / Private Gateway BYOAI
+Host Admins can configure any of **6 providers** per tenant at **`/host/ai`**:
+- `Local` (zero-dependency built-in PdfPig + regex heuristic — default & automatic fallback)
+- `Ollama` (private Docker / corporate Ollama with strict JSON Schema + vision `images`)
+- `OpenAiCompatible` (OpenAI, vLLM, LM Studio, corporate LLM gateway with vision `image_url`)
+- `AzureOpenAi` (customer's Azure OpenAI deployment)
+- `Gemini` (Google AI Studio / Vertex AI with native PDF & image `inline_data`)
+- `Anthropic` (Claude Messages API with native PDF `document` & `image` blocks)
+
+### Security Guardrails
+- **Encrypted API Keys at Rest:** Tenant keys are AES-256-GCM encrypted using `AiPreVerification__EncryptionKey` (set a dedicated 32+ character key in `.env` for production) and never returned in GET responses.
+- **SSRF Protection:** Cloud metadata hosts (`169.254.169.254`, `metadata.google.internal`) are always blocked; set `AiPreVerification__AllowPrivateNetworkEndpoints=false` in multi-tenant public SaaS deployments, or lock egress to specific hosts via `AiPreVerification__AllowedHosts`.
+- **Four-Eyes Approval Preserved:** AI pre-verification is strictly advisory and can never auto-approve credentials.
