@@ -14,9 +14,10 @@ echo "==> 3/4 Running NUnit + bUnit test suite"
 dotnet test Documenta.slnx --no-build --configuration Release --verbosity normal
 
 if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
-  echo "==> 4/4 Validating Docker Compose dev & prod configurations"
+  echo "==> 4/4 Validating Docker Compose dev, prod & observability configurations"
   docker compose -f compose.yaml -f compose.override.yaml config --quiet
   docker compose --env-file .env.example -f compose.yaml -f compose.prod.yaml config --quiet
+  docker compose -f compose.yaml -f compose.observability.yaml config --quiet
 else
   echo "==> 4/4 Skipping Docker Compose validation (docker compose not available)"
 fi

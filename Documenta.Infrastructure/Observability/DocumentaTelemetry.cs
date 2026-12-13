@@ -1,0 +1,73 @@
+using System.Diagnostics;
+using System.Diagnostics.Metrics;
+
+namespace Documenta.Infrastructure.Observability;
+
+/// <summary>
+/// Centralized, zero-dependency .NET OpenTelemetry-compatible tracing and metrics instruments
+/// shared across Infrastructure, Domain, Web, and Console.
+/// </summary>
+public static class DocumentaTelemetry
+{
+    public const string ServiceName = "documenta-web";
+    public const string ActivitySourceName = "Documenta.GatePass";
+    public const string MeterName = "Documenta.GatePass";
+    public const string MongoDiagnosticSourceName = "MongoDB.Driver.Core.Extensions.DiagnosticSources";
+
+    public static readonly ActivitySource ActivitySource = new(ActivitySourceName, "1.0.0");
+    public static readonly Meter Meter = new(MeterName, "1.0.0");
+
+    public static readonly Counter<long> EventsAppended =
+        Meter.CreateCounter<long>(
+            name: "documenta.events.appended",
+            unit: "{event}",
+            description: "Total domain events appended to the event store.");
+
+    public static readonly Counter<long> GateScans =
+        Meter.CreateCounter<long>(
+            name: "documenta.gate.scans",
+            unit: "{scan}",
+            description: "Total physical gate access checks (online and offline-synced).");
+
+    public static readonly Histogram<double> GateScanDurationMs =
+        Meter.CreateHistogram<double>(
+            name: "documenta.gate.scan.duration",
+            unit: "ms",
+            description: "Duration of gate access scan evaluation in milliseconds.");
+
+    public static readonly Counter<long> ClearanceEvaluations =
+        Meter.CreateCounter<long>(
+            name: "documenta.clearance.evaluations",
+            unit: "{evaluation}",
+            description: "Total deterministic compliance clearance evaluations.");
+
+    public static readonly Counter<long> CredentialTransitions =
+        Meter.CreateCounter<long>(
+            name: "documenta.credentials.transitions",
+            unit: "{transition}",
+            description: "Total compliance credential lifecycle transitions (submitted, approved, rejected, revoked).");
+
+    public static readonly Counter<long> SecurityDenied =
+        Meter.CreateCounter<long>(
+            name: "documenta.security.denied",
+            unit: "{denial}",
+            description: "Total security and authorization denials (tenant-forbidden, four-eyes, invalid QR).");
+
+    public static readonly Histogram<long> ExpiryAlertsSweepActive =
+        Meter.CreateHistogram<long>(
+            name: "documenta.expiry.alerts.active",
+            unit: "{alert}",
+            description: "Active proactive expiry alerts observed per tenant sweep.");
+
+    public static void RecordException(Activity? activity, Exception ex)
+    {
+        if (activity is null)
+        {
+            return;
+        }
+
+        activity.SetStatus(ActivityStatusCode.Error, ex.Message);
+        activity.SetTag("exception.type", ex.GetType().FullName);
+        activity.SetTag("exception.message", ex.Message);
+    }
+}

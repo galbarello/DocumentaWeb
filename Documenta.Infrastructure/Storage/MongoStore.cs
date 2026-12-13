@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Documenta.Infrastructure.Bus;
+using Documenta.Infrastructure.Observability;
 using MongoDB.Bson;
 using MongoDB.Driver;
 
@@ -67,6 +68,11 @@ public class MongoStore : IEventStore
             return;
         }
 
+        using var activity = DocumentaTelemetry.ActivitySource.StartActivity("eventstore.save");
+        activity?.SetTag("storage.mode", "mongodb");
+        activity?.SetTag("aggregate.id", aggregateId.ToString());
+        activity?.SetTag("event.count", eventList.Count);
+
         var latest = await _collection
             .Find(d => d.AggregateId == aggregateId)
             .SortByDescending(d => d.Version)
@@ -130,6 +136,14 @@ public class MongoStore : IEventStore
                 ex);
         }
 
+        foreach (var @event in eventList)
+        {
+            DocumentaTelemetry.EventsAppended.Add(
+                1,
+                new KeyValuePair<string, object?>("storage", "mongodb"),
+                new KeyValuePair<string, object?>("event_type", @event.GetType().Name));
+        }
+
         if (_publisher is not null)
         {
             foreach (var @event in eventList)
@@ -179,6 +193,9 @@ public class MongoStore : IEventStore
         bool allowLegacyUnhashed,
         CancellationToken cancellationToken = default)
     {
+        using var activity = DocumentaTelemetry.ActivitySource.StartActivity("eventstore.verify_chain");
+        activity?.SetTag("storage.mode", "mongodb");
+
         var documents = await _collection
             .Find(FilterDefinition<StoredEventDocument>.Empty)
             .SortBy(d => d.AggregateId)
@@ -186,7 +203,10 @@ public class MongoStore : IEventStore
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        return EventChainVerifier.Verify(documents, allowLegacyUnhashed);
+        var result = EventChainVerifier.Verify(documents, allowLegacyUnhashed);
+        activity?.SetTag("integrity.valid", result.IsValid);
+        activity?.SetTag("integrity.verified_events", result.VerifiedEvents);
+        return result;
     }
 
     private Event DeserializeEvent(StoredEventDocument doc)

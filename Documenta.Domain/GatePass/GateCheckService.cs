@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using Documenta.Domain.Tenancy;
 using Documenta.Infrastructure.Bus;
 using Documenta.Infrastructure.Domain;
+using Documenta.Infrastructure.Observability;
 using Documenta.Infrastructure.Storage;
 
 namespace Documenta.Domain.GatePass;
@@ -95,6 +97,13 @@ public sealed class GateCheckService(
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(actor);
 
+        var sw = Stopwatch.StartNew();
+        using var activity = DocumentaTelemetry.ActivitySource.StartActivity("gatepass.gate.scan");
+        activity?.SetTag("tenant.id", tenantId);
+        activity?.SetTag("site.id", request.SiteId);
+        activity?.SetTag("gate.id", request.GateId);
+        activity?.SetTag("direction", request.Direction.ToString());
+
         TenantAuthorizationGuard.EnsureGateController(actor, tenantId, request.SiteId);
 
         if (string.IsNullOrWhiteSpace(request.SiteId))
@@ -127,6 +136,8 @@ public sealed class GateCheckService(
             var existing = await readStore.GetGateLogByScanIdAsync(normTenant, suppliedScanId, ct).ConfigureAwait(false);
             if (existing is not null)
             {
+                activity?.SetTag("outcome", existing.Outcome);
+                activity?.SetTag("scan.duplicate", true);
                 return new GateScanResponse(
                     ScanId: existing.ScanId,
                     GateAggregateId: existing.GateAggregateId,
@@ -224,6 +235,26 @@ public sealed class GateCheckService(
                 syncedAtUtc: null,
                 actor), ct).ConfigureAwait(false);
 
+            sw.Stop();
+            activity?.SetTag("outcome", "DENIED");
+            activity?.SetTag("error.code", deficiency.RuleCode);
+            DocumentaTelemetry.GateScans.Add(
+                1,
+                new KeyValuePair<string, object?>("tenant_id", normTenant),
+                new KeyValuePair<string, object?>("site_id", normSite),
+                new KeyValuePair<string, object?>("direction", request.Direction.ToString()),
+                new KeyValuePair<string, object?>("outcome", "DENIED"),
+                new KeyValuePair<string, object?>("mode", "online"));
+            DocumentaTelemetry.GateScanDurationMs.Record(
+                sw.Elapsed.TotalMilliseconds,
+                new KeyValuePair<string, object?>("tenant_id", normTenant),
+                new KeyValuePair<string, object?>("mode", "online"),
+                new KeyValuePair<string, object?>("outcome", "DENIED"));
+            DocumentaTelemetry.SecurityDenied.Add(
+                1,
+                new KeyValuePair<string, object?>("tenant_id", normTenant),
+                new KeyValuePair<string, object?>("code", deficiency.RuleCode));
+
             return new GateScanResponse(
                 ScanId: scanId,
                 GateAggregateId: gateAggregateId,
@@ -312,7 +343,7 @@ public sealed class GateCheckService(
             syncedAtUtc: null,
             actor), ct).ConfigureAwait(false);
 
-        return new GateScanResponse(
+        var response = new GateScanResponse(
             ScanId: scanId,
             GateAggregateId: gateAggregateId,
             Outcome: outcome,
@@ -333,6 +364,23 @@ public sealed class GateCheckService(
             Warnings: decision.Warnings,
             CheckedAtUtc: now,
             WasDuplicate: false);
+
+        sw.Stop();
+        activity?.SetTag("outcome", outcome);
+        DocumentaTelemetry.GateScans.Add(
+            1,
+            new KeyValuePair<string, object?>("tenant_id", normTenant),
+            new KeyValuePair<string, object?>("site_id", normSite),
+            new KeyValuePair<string, object?>("direction", request.Direction.ToString()),
+            new KeyValuePair<string, object?>("outcome", outcome),
+            new KeyValuePair<string, object?>("mode", "online"));
+        DocumentaTelemetry.GateScanDurationMs.Record(
+            sw.Elapsed.TotalMilliseconds,
+            new KeyValuePair<string, object?>("tenant_id", normTenant),
+            new KeyValuePair<string, object?>("mode", "online"),
+            new KeyValuePair<string, object?>("outcome", outcome));
+
+        return response;
     }
 
     public Task<OfflineScanSyncResponse> SyncOfflineScansAsync(
@@ -362,6 +410,10 @@ public sealed class GateCheckService(
 
         var normTenant = tenantId.Trim().ToLowerInvariant();
         var now = nowUtc ?? DateTimeOffset.UtcNow;
+
+        using var activity = DocumentaTelemetry.ActivitySource.StartActivity("gatepass.gate.sync");
+        activity?.SetTag("tenant.id", normTenant);
+        activity?.SetTag("batch.size", request.Scans.Count);
 
         var ordered = request.Scans
             .OrderBy(s => s.ScannedAtUtc)
@@ -614,7 +666,18 @@ public sealed class GateCheckService(
 
             seenInBatch[item.ScanId] = itemResult;
             results.Add(itemResult);
+            DocumentaTelemetry.GateScans.Add(
+                1,
+                new KeyValuePair<string, object?>("tenant_id", normTenant),
+                new KeyValuePair<string, object?>("site_id", normSite),
+                new KeyValuePair<string, object?>("direction", item.Direction.ToString()),
+                new KeyValuePair<string, object?>("outcome", liveOutcome),
+                new KeyValuePair<string, object?>("mode", "offline"));
         }
+
+        activity?.SetTag("sync.synced", syncedCount);
+        activity?.SetTag("sync.duplicates", duplicateCount);
+        activity?.SetTag("sync.discrepancies", discrepancyCount);
 
         return new OfflineScanSyncResponse(
             TenantId: normTenant,

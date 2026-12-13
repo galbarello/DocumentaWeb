@@ -3,6 +3,7 @@ using Documenta.Domain.Tenancy;
 using Documenta.Infrastructure;
 using Documenta.Infrastructure.Bus;
 using Documenta.Infrastructure.Domain;
+using Documenta.Infrastructure.Observability;
 using Documenta.Infrastructure.Storage;
 using Documenta.Web.Auth;
 using Microsoft.AspNetCore.Authorization;
@@ -524,6 +525,7 @@ internal static class GatePassEndpoints
         }
         catch (DomainError ex) when (ex.Name == "tenant-forbidden")
         {
+            DocumentaTelemetry.SecurityDenied.Add(1, new KeyValuePair<string, object?>("code", ex.Name));
             return Results.Json(new { Code = ex.Name, Error = ex.Message }, statusCode: StatusCodes.Status403Forbidden);
         }
         catch (DomainError ex) when (ex.Name == "alert-not-found")
@@ -532,6 +534,7 @@ internal static class GatePassEndpoints
         }
         catch (DomainError ex) when (ex.Name is "four-eyes-violation" or "clearance-denied")
         {
+            DocumentaTelemetry.SecurityDenied.Add(1, new KeyValuePair<string, object?>("code", ex.Name));
             return Results.Json(new { Code = ex.Name, Error = ex.Message }, statusCode: StatusCodes.Status409Conflict);
         }
         catch (DomainError ex)

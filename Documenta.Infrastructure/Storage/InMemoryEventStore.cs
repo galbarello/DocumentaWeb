@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Documenta.Infrastructure.Bus;
+using Documenta.Infrastructure.Observability;
 
 namespace Documenta.Infrastructure.Storage;
 
@@ -29,6 +30,11 @@ public class InMemoryEventStore(
         {
             return;
         }
+
+        using var activity = DocumentaTelemetry.ActivitySource.StartActivity("eventstore.save");
+        activity?.SetTag("storage.mode", "inmemory");
+        activity?.SetTag("aggregate.id", aggregateId.ToString());
+        activity?.SetTag("event.count", eventList.Count);
 
         lock (_lock)
         {
@@ -93,6 +99,14 @@ public class InMemoryEventStore(
             }
         }
 
+        foreach (var @event in eventList)
+        {
+            DocumentaTelemetry.EventsAppended.Add(
+                1,
+                new KeyValuePair<string, object?>("storage", "inmemory"),
+                new KeyValuePair<string, object?>("event_type", @event.GetType().Name));
+        }
+
         if (_publisher is not null)
         {
             foreach (var @event in eventList)
@@ -143,13 +157,19 @@ public class InMemoryEventStore(
     {
         cancellationToken.ThrowIfCancellationRequested();
 
+        using var activity = DocumentaTelemetry.ActivitySource.StartActivity("eventstore.verify_chain");
+        activity?.SetTag("storage.mode", "inmemory");
+
         List<StoredEventDocument> snapshot;
         lock (_lock)
         {
             snapshot = [.. _documents];
         }
 
-        return Task.FromResult(EventChainVerifier.Verify(snapshot, allowLegacyUnhashed));
+        var result = EventChainVerifier.Verify(snapshot, allowLegacyUnhashed);
+        activity?.SetTag("integrity.valid", result.IsValid);
+        activity?.SetTag("integrity.verified_events", result.VerifiedEvents);
+        return Task.FromResult(result);
     }
 
     internal IReadOnlyList<StoredEventDocument> GetStoredDocumentsSnapshot()

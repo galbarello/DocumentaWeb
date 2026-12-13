@@ -9,12 +9,14 @@ using Documenta.Infrastructure.Storage.Blobs;
 using Documenta.Web;
 using Documenta.Web.Auth;
 using Documenta.Web.Components;
+using Documenta.Web.Observability;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MongoDB.Driver;
+using MongoDB.Driver.Core.Extensions.DiagnosticSources;
 
 if (args.Contains("--healthcheck", StringComparer.OrdinalIgnoreCase))
 {
@@ -32,6 +34,7 @@ if (args.Contains("--healthcheck", StringComparer.OrdinalIgnoreCase))
 }
 
 var builder = WebApplication.CreateBuilder(args);
+builder.AddDocumentaObservability();
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
@@ -57,7 +60,12 @@ builder.Services.AddSingleton<ISender>(bus);
 if (usesMongo)
 {
     var databaseName = builder.Configuration["MongoDb:DatabaseName"] ?? "documenta";
-    builder.Services.AddSingleton<IMongoClient>(_ => new MongoClient(mongoConnectionString));
+    builder.Services.AddSingleton<IMongoClient>(_ =>
+    {
+        var settings = MongoClientSettings.FromConnectionString(mongoConnectionString);
+        settings.ClusterConfigurator = cb => cb.Subscribe(new DiagnosticsActivityEventSubscriber());
+        return new MongoClient(settings);
+    });
     builder.Services.AddSingleton(sp => sp.GetRequiredService<IMongoClient>().GetDatabase(databaseName));
     builder.Services.AddSingleton(sp =>
         new MongoStore(sp.GetRequiredService<IMongoDatabase>(), sp.GetRequiredService<IPublisher>()));
@@ -209,6 +217,7 @@ app.Use(async (context, next) =>
     await next();
 });
 
+app.UseDocumentaRequestCorrelation();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
