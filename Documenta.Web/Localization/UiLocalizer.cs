@@ -20,6 +20,7 @@ public sealed class UiLocalizer : IUiLocalizer
         ["nav.profiles"] = ("Risk Profiles", "Perfiles de Riesgo"),
         ["nav.contractors"] = ("Contractors & Waivers", "Contratistas y Permisos"),
         ["nav.users"] = ("Users & Invites", "Usuarios e Invitaciones"),
+        ["nav.ai"] = ("AI Providers (BYOAI)", "Proveedores IA (BYOAI)"),
         ["nav.reviews"] = ("Review Inbox", "Bandeja de Revisión"),
         ["nav.gatelogs"] = ("Gate Logs & Muster", "Registros y Presencia"),
         ["nav.policies"] = ("Host Policies", "Políticas de Seguridad"),

@@ -195,6 +195,10 @@ public class GatePassPhase4UiTests
         var blobStorage = new InMemoryBlobStorage(new BlobStorageOptions());
         var preVerifyStore = new InMemoryDocumentPreVerificationStore();
         var preVerifier = new LocalHeuristicPreVerifier();
+        var aiOptions = new AiPreVerificationOptions();
+        var aiConfigStore = new InMemoryTenantAiConfigStore();
+        var aiProtector = new AiSecretProtector("test-master-key-at-least-32-bytes-long!"u8.ToArray());
+        var aiConfigService = new TenantAiConfigService(aiConfigStore, aiOptions, aiProtector);
         var preVerifyCoordinator = new CredentialPreVerificationCoordinator(gatePassStore, blobStorage, preVerifier, preVerifyStore);
         var seeder = new GatePassSampleSeeder(bus, gatePassStore);
 
@@ -222,6 +226,10 @@ public class GatePassPhase4UiTests
         ctx.Services.AddSingleton(new GateQrRenderer());
         ctx.Services.AddSingleton<IBlobStorage>(blobStorage);
         ctx.Services.AddSingleton<IDocumentPreVerificationStore>(preVerifyStore);
+        ctx.Services.AddSingleton<ITenantAiConfigStore>(aiConfigStore);
+        ctx.Services.AddSingleton(aiOptions);
+        ctx.Services.AddSingleton(aiProtector);
+        ctx.Services.AddSingleton(aiConfigService);
         ctx.Services.AddSingleton<IDocumentPreVerifier>(preVerifier);
         ctx.Services.AddSingleton(preVerifyCoordinator);
         ctx.Services.AddSingleton(new SampleDataSeeder(bus));

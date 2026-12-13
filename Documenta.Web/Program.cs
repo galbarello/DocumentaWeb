@@ -93,6 +93,8 @@ if (usesMongo)
     builder.Services.AddSingleton<IWebhookStore>(sp => sp.GetRequiredService<MongoWebhookStore>());
     builder.Services.AddSingleton(sp => new MongoDocumentPreVerificationStore(sp.GetRequiredService<IMongoDatabase>()));
     builder.Services.AddSingleton<IDocumentPreVerificationStore>(sp => sp.GetRequiredService<MongoDocumentPreVerificationStore>());
+    builder.Services.AddSingleton(sp => new MongoTenantAiConfigStore(sp.GetRequiredService<IMongoDatabase>()));
+    builder.Services.AddSingleton<ITenantAiConfigStore>(sp => sp.GetRequiredService<MongoTenantAiConfigStore>());
     builder.Services.AddHostedService<MongoIndexInitializer>();
 }
 else
@@ -106,6 +108,7 @@ else
     builder.Services.AddSingleton<ITenantDirectory>(_ => new InMemoryTenantDirectory(authOptions));
     builder.Services.AddSingleton<IWebhookStore, InMemoryWebhookStore>();
     builder.Services.AddSingleton<IDocumentPreVerificationStore, InMemoryDocumentPreVerificationStore>();
+    builder.Services.AddSingleton<ITenantAiConfigStore, InMemoryTenantAiConfigStore>();
 }
 
 var blobOptions = builder.Configuration.GetSection(BlobStorageOptions.SectionName).Get<BlobStorageOptions>() ?? new BlobStorageOptions();
@@ -224,8 +227,11 @@ builder.Services.AddSingleton<AuditExportService>();
 
 var aiPreVerifyOptions = builder.Configuration.GetSection(AiPreVerificationOptions.SectionName).Get<AiPreVerificationOptions>() ?? new AiPreVerificationOptions();
 builder.Services.AddSingleton(aiPreVerifyOptions);
+builder.Services.AddSingleton(_ => AiSecretProtector.FromOptions(aiPreVerifyOptions, jwtSigningKeyBytes));
+builder.Services.AddSingleton<TenantAiConfigService>();
 builder.Services.AddSingleton<LocalHeuristicPreVerifier>();
-builder.Services.AddSingleton<IDocumentPreVerifier, PluggableDocumentPreVerifier>();
+builder.Services.AddSingleton<PluggableDocumentPreVerifier>();
+builder.Services.AddSingleton<IDocumentPreVerifier>(sp => sp.GetRequiredService<PluggableDocumentPreVerifier>());
 builder.Services.AddSingleton<CredentialPreVerificationCoordinator>();
 
 var expiryAlertOptions = builder.Configuration.GetSection(ExpiryAlertOptions.SectionName).Get<ExpiryAlertOptions>() ?? new ExpiryAlertOptions();
@@ -465,6 +471,7 @@ apiV1.MapGatePassPhase3ApiV1(ApiAuthSchemes);
 apiV1.MapIdentityApiV1(ApiAuthSchemes);
 apiV1.MapCommercialApiV1(ApiAuthSchemes);
 apiV1.MapPhase7ApiV1(ApiAuthSchemes);
+apiV1.MapByoaiApiV1(ApiAuthSchemes);
 app.MapOidcChallengeEndpoint(authOptions);
 
 // Health & readiness probes
