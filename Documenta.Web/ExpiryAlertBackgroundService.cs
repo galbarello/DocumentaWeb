@@ -1,0 +1,108 @@
+using Documenta.Domain.GatePass;
+using Documenta.Web.Auth;
+
+namespace Documenta.Web;
+
+public sealed class ExpiryAlertOptions
+{
+    public const string SectionName = "GatePass:ExpiryAlerts";
+
+    public bool Enabled { get; set; } = true;
+    public int ScanIntervalMinutes { get; set; } = 15;
+    public List<string> TenantIds { get; set; } = [];
+}
+
+internal sealed class ExpiryAlertBackgroundService(
+    ExpiryAlertEvaluator evaluator,
+    ExpiryAlertOptions options,
+    AuthOptions authOptions,
+    ILogger<ExpiryAlertBackgroundService> logger) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        if (!options.Enabled)
+        {
+            logger.LogInformation("GatePass background expiry alert worker is disabled.");
+            return;
+        }
+
+        var intervalMinutes = Math.Clamp(options.ScanIntervalMinutes, 1, 1440);
+        logger.LogInformation("GatePass background expiry alert worker started (interval: {Interval}m).", intervalMinutes);
+
+        // Allow startup projection hydration to complete before the initial sweep
+        await Task.Delay(TimeSpan.FromSeconds(2), stoppingToken).ConfigureAwait(false);
+        await RunSweepSafeAsync(stoppingToken).ConfigureAwait(false);
+
+        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(intervalMinutes));
+        while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
+        {
+            await RunSweepSafeAsync(stoppingToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task RunSweepSafeAsync(CancellationToken ct)
+    {
+        var tenants = ResolveConfiguredTenants();
+        foreach (var tenantId in tenants)
+        {
+            try
+            {
+                var result = await evaluator.SweepTenantAsync(tenantId, ct: ct).ConfigureAwait(false);
+                if (result.NewAlertsCount > 0 || result.ResolvedAlertsCount > 0)
+                {
+                    logger.LogInformation(
+                        "Expiry alert sweep for tenant {TenantId}: {Active} active ({New} new, {Resolved} resolved).",
+                        tenantId,
+                        result.ActiveAlertsCount,
+                        result.NewAlertsCount,
+                        result.ResolvedAlertsCount);
+                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Expiry alert sweep failed for tenant {TenantId}.", tenantId);
+            }
+        }
+    }
+
+    private HashSet<string> ResolveConfiguredTenants()
+    {
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var tid in options.TenantIds)
+        {
+            if (!string.IsNullOrWhiteSpace(tid))
+            {
+                set.Add(tid.Trim().ToLowerInvariant());
+            }
+        }
+
+        var users = authOptions.Users.Count > 0 ? authOptions.Users : AuthOptions.DefaultDemoUsers;
+        foreach (var user in users)
+        {
+            if (!string.IsNullOrWhiteSpace(user.TenantId))
+            {
+                set.Add(user.TenantId.Trim().ToLowerInvariant());
+            }
+
+            foreach (var tid in user.AuthorizedTenantIds)
+            {
+                if (!string.IsNullOrWhiteSpace(tid))
+                {
+                    set.Add(tid.Trim().ToLowerInvariant());
+                }
+            }
+        }
+
+        if (set.Count == 0)
+        {
+            set.Add(GatePassSampleSeeder.DefaultTenantId);
+        }
+
+        return set;
+    }
+}

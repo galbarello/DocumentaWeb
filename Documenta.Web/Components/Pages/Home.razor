@@ -2,6 +2,8 @@
 @implements IDisposable
 @inject IGatePassReadStore GatePassStore
 @inject ClearanceEvaluator ClearanceEvaluator
+@inject IExpiryAlertStore ExpiryAlertStore
+@inject ExpiryAlertEvaluator ExpiryAlertEvaluator
 @inject GatePassSampleSeeder GatePassSeeder
 @inject ISender Sender
 @inject ICurrentActorService ActorService
@@ -109,6 +111,44 @@
 }
 else
 {
+    @if (_expiryAlerts.Count > 0)
+    {
+        <div class="panel" style="margin-bottom: 18px;">
+            <div class="panel-header">
+                <h2 style="margin: 0; font-size: 15px;">Proactive Expiry Alerts (@_expiryAlerts.Count)</h2>
+                <span class="badge badge-draft">30 / 14 / 7 / 1 Day Thresholds</span>
+            </div>
+            <div style="display: grid; gap: 10px;">
+                @foreach (var alert in _expiryAlerts)
+                {
+                    <div class="doc-card" style="cursor: default; padding: 12px 14px;">
+                        <div class="doc-card-head" style="margin-bottom: 4px;">
+                            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                                <span class="badge @(alert.Bucket is ExpiryAlertBucket.Expired or ExpiryAlertBucket.Days1 ? "badge-overdue" : "badge-draft")">
+                                    @FormatBucket(alert.Bucket)
+                                </span>
+                                <strong>@alert.SubjectLabel</strong>
+                                <span class="badge badge-archived">@alert.RuleCode</span>
+                            </div>
+                            <span class="muted" style="font-size: 12px;">
+                                @(alert.DaysRemaining <= 0 ? "Expired" : $"{alert.DaysRemaining}d remaining") &middot; @alert.ExpiresAtUtc.ToString("yyyy-MM-dd")
+                            </span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+                            <span class="muted" style="font-size: 12px;">Org: <strong>@alert.ContractorOrgId</strong> &middot; Scope: @alert.SubjectScope</span>
+                            @if (CanAcknowledgeAlert(alert))
+                            {
+                                <button type="button" class="btn btn-sm" @onclick="() => AcknowledgeAlertAsync(alert)" disabled="@_isBusy">
+                                    Acknowledge
+                                </button>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
     @if (_pendingCredentials.Count > 0 && CanReviewCredentials)
     {
         <div class="panel" style="margin-bottom: 18px;">
@@ -270,6 +310,7 @@ else
     private GatePassTenantSummary _summary = new(GatePassSampleSeeder.DefaultTenantId, 0, 0, 0, 0, 0, 0, 0);
     private IReadOnlyList<ComplianceProfileView> _profiles = [];
     private IReadOnlyList<ComplianceCredentialView> _pendingCredentials = [];
+    private IReadOnlyList<ExpiryAlertRecord> _expiryAlerts = [];
     private IReadOnlyList<ClearanceCardItem> _clearanceItems = [];
 
     private bool _isBusy;
@@ -285,6 +326,7 @@ else
         _activeTenantId = ResolveActiveTenant();
         await RefreshAsync();
         GatePassStore.Changed += OnStoreChanged;
+        ExpiryAlertStore.Changed += OnStoreChanged;
     }
 
     private string ResolveActiveTenant()
@@ -311,6 +353,7 @@ else
         _summary = await GatePassStore.GetSummaryAsync(_activeTenantId);
         _profiles = await GatePassStore.GetProfilesAsync(_activeTenantId);
         _pendingCredentials = await GatePassStore.GetCredentialsAsync(_activeTenantId, orgFilter, CredentialStatus.Submitted);
+        _expiryAlerts = await ExpiryAlertStore.GetAlertsAsync(_activeTenantId, orgFilter, includeAcknowledged: false);
 
         var workers = await GatePassStore.GetWorkersAsync(_activeTenantId, orgFilter);
         var equipment = await GatePassStore.GetEquipmentAsync(_activeTenantId, orgFilter);
@@ -348,6 +391,7 @@ else
         try
         {
             await GatePassSeeder.SeedAsync();
+            await ExpiryAlertEvaluator.SweepTenantAsync(_activeTenantId);
             await RefreshAsync();
             _feedbackMessage = "Loaded GatePass demo data for acme-plant (Work-at-Height, Automated Ladder, Apex Industrial, Solo Contractor).";
         }
@@ -456,8 +500,45 @@ else
         _ => "badge-overdue"
     };
 
+    private bool CanAcknowledgeAlert(ExpiryAlertRecord alert) =>
+        ActorService.TenantActor.CanManageHostTenant(_activeTenantId)
+        || ActorService.TenantActor.CanReviewCompliance(_activeTenantId)
+        || ActorService.TenantActor.CanManageContractorOrg(_activeTenantId, alert.ContractorOrgId);
+
+    private async Task AcknowledgeAlertAsync(ExpiryAlertRecord alert)
+    {
+        _errorMessage = null;
+        _feedbackMessage = null;
+        _isBusy = true;
+        try
+        {
+            await ActorService.RefreshAsync();
+            await ExpiryAlertEvaluator.AcknowledgeAsync(_activeTenantId, alert.Id, ActorService.TenantActor);
+            await RefreshAsync();
+            _feedbackMessage = $"Acknowledged expiry alert for {alert.SubjectLabel} ({alert.RuleCode}).";
+        }
+        catch (DomainError ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private static string FormatBucket(ExpiryAlertBucket bucket) => bucket switch
+    {
+        ExpiryAlertBucket.Expired => "Expired",
+        ExpiryAlertBucket.Days1 => "<= 1 Day",
+        ExpiryAlertBucket.Days7 => "<= 7 Days",
+        ExpiryAlertBucket.Days14 => "<= 14 Days",
+        _ => "<= 30 Days"
+    };
+
     public void Dispose()
     {
         GatePassStore.Changed -= OnStoreChanged;
+        ExpiryAlertStore.Changed -= OnStoreChanged;
     }
 }
