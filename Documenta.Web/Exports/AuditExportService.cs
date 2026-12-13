@@ -1,3 +1,4 @@
+using Documenta.Infrastructure.Normalization;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
@@ -26,7 +27,7 @@ public sealed class AuditExportService(
         Guid? equipmentId = null,
         CancellationToken ct = default)
     {
-        var normTenant = tenantId.Trim().ToLowerInvariant();
+        var normTenant = SlugNormalizer.Normalize(tenantId);
         var generatedAtUtc = DateTimeOffset.UtcNow;
 
         var profiles = await readStore.GetProfilesAsync(normTenant, ct).ConfigureAwait(false);
@@ -128,7 +129,7 @@ public sealed class AuditExportService(
 
                 try
                 {
-                    var blob = await blobStorage.GetAsync(normTenant, cred.StorageKey, ct).ConfigureAwait(false);
+                    await using var blob = await blobStorage.GetAsync(normTenant, cred.StorageKey, ct).ConfigureAwait(false);
                     if (blob is null)
                     {
                         continue;
@@ -140,7 +141,7 @@ public sealed class AuditExportService(
                     var prefix = cred.Sha256Hex.Length >= 8 ? cred.Sha256Hex[..8] : cred.Id.ToString("N")[..8];
                     AddBytes($"evidence/{prefix}_{safeName}", blobMs.ToArray());
                 }
-                catch
+                catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     // Skip missing/seed-only placeholder blobs gracefully
                 }

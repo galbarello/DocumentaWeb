@@ -1,3 +1,4 @@
+using Documenta.Infrastructure.Normalization;
 using Documenta.Domain.Tenancy;
 using Documenta.Infrastructure.Domain;
 
@@ -78,8 +79,8 @@ public sealed class ContractorWorkerAggregate : AggregateRoot
         aggregate.ApplyChange(new WorkerRegisteredEvent
         {
             WorkerId = workerId,
-            TenantId = tenantId.Trim().ToLowerInvariant(),
-            ContractorOrgId = contractorOrgId.Trim().ToLowerInvariant(),
+            TenantId = SlugNormalizer.Normalize(tenantId),
+            ContractorOrgId = SlugNormalizer.Normalize(contractorOrgId),
             FullName = fullName.Trim(),
             DocumentNumber = documentNumber.Trim(),
             AssignedProfileCodes = profiles,
@@ -223,7 +224,7 @@ public sealed class ContractorWorkerAggregate : AggregateRoot
     private static List<string> NormalizeProfiles(IEnumerable<string> codes) =>
         codes
             .Where(c => !string.IsNullOrWhiteSpace(c))
-            .Select(c => c.Trim().ToLowerInvariant())
+            .Select(c => SlugNormalizer.Normalize(c))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
             .ToList();

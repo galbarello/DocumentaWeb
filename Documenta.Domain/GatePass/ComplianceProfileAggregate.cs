@@ -1,3 +1,4 @@
+using Documenta.Infrastructure.Normalization;
 using Documenta.Domain.Tenancy;
 using Documenta.Infrastructure.Domain;
 
@@ -60,8 +61,8 @@ public sealed class ComplianceProfileAggregate : AggregateRoot
         aggregate.ApplyChange(new ComplianceProfileCreatedEvent
         {
             ProfileId = profileId,
-            TenantId = tenantId.Trim().ToLowerInvariant(),
-            Code = code.Trim().ToLowerInvariant(),
+            TenantId = SlugNormalizer.Normalize(tenantId),
+            Code = SlugNormalizer.Normalize(code),
             Name = name.Trim(),
             Description = description?.Trim() ?? string.Empty,
             OccurredAtUtc = timestampUtc ?? DateTimeOffset.UtcNow,

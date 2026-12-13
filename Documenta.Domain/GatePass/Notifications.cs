@@ -1,3 +1,4 @@
+using Documenta.Infrastructure.Normalization;
 using System.Security.Cryptography;
 using System.Text;
 using MongoDB.Bson;
@@ -119,7 +120,7 @@ public sealed class InMemoryWebhookStore : IWebhookStore
 
     public Task<IReadOnlyList<WebhookSubscription>> GetSubscriptionsAsync(string tenantId, CancellationToken ct = default)
     {
-        var norm = tenantId.Trim().ToLowerInvariant();
+        var norm = SlugNormalizer.Normalize(tenantId);
         lock (_lock)
         {
             IReadOnlyList<WebhookSubscription> list = _subscriptions.Values
@@ -132,7 +133,7 @@ public sealed class InMemoryWebhookStore : IWebhookStore
 
     public Task<bool> DeleteSubscriptionAsync(string tenantId, Guid subscriptionId, CancellationToken ct = default)
     {
-        var norm = tenantId.Trim().ToLowerInvariant();
+        var norm = SlugNormalizer.Normalize(tenantId);
         lock (_lock)
         {
             if (_subscriptions.TryGetValue(subscriptionId, out var sub)
@@ -156,7 +157,7 @@ public sealed class InMemoryWebhookStore : IWebhookStore
 
     public Task<IReadOnlyList<WebhookDeliveryRecord>> GetDeliveriesAsync(string tenantId, int limit = 100, CancellationToken ct = default)
     {
-        var norm = tenantId.Trim().ToLowerInvariant();
+        var norm = SlugNormalizer.Normalize(tenantId);
         var clamped = Math.Clamp(limit, 1, 500);
         lock (_lock)
         {
@@ -230,7 +231,7 @@ public sealed class MongoWebhookStore(IMongoDatabase database) : IWebhookStore
         await _subs.InsertOneAsync(new SubDoc
         {
             Id = subscription.Id,
-            TenantId = subscription.TenantId.Trim().ToLowerInvariant(),
+            TenantId = SlugNormalizer.Normalize(subscription.TenantId),
             Name = subscription.Name,
             TargetUrl = subscription.TargetUrl,
             SigningSecret = subscription.SigningSecret,
@@ -242,14 +243,14 @@ public sealed class MongoWebhookStore(IMongoDatabase database) : IWebhookStore
 
     public async Task<IReadOnlyList<WebhookSubscription>> GetSubscriptionsAsync(string tenantId, CancellationToken ct = default)
     {
-        var norm = tenantId.Trim().ToLowerInvariant();
+        var norm = SlugNormalizer.Normalize(tenantId);
         var docs = await _subs.Find(x => x.TenantId == norm).SortByDescending(x => x.CreatedAtUtc).ToListAsync(ct).ConfigureAwait(false);
         return docs.Select(d => d.ToModel()).ToList();
     }
 
     public async Task<bool> DeleteSubscriptionAsync(string tenantId, Guid subscriptionId, CancellationToken ct = default)
     {
-        var norm = tenantId.Trim().ToLowerInvariant();
+        var norm = SlugNormalizer.Normalize(tenantId);
         var res = await _subs.DeleteOneAsync(x => x.Id == subscriptionId && x.TenantId == norm, ct).ConfigureAwait(false);
         return res.DeletedCount > 0;
     }
@@ -259,7 +260,7 @@ public sealed class MongoWebhookStore(IMongoDatabase database) : IWebhookStore
         await _deliveries.InsertOneAsync(new DeliveryDoc
         {
             Id = delivery.Id,
-            TenantId = delivery.TenantId.Trim().ToLowerInvariant(),
+            TenantId = SlugNormalizer.Normalize(delivery.TenantId),
             SubscriptionId = delivery.SubscriptionId,
             EventType = delivery.EventType,
             TargetUrl = delivery.TargetUrl,
@@ -273,7 +274,7 @@ public sealed class MongoWebhookStore(IMongoDatabase database) : IWebhookStore
 
     public async Task<IReadOnlyList<WebhookDeliveryRecord>> GetDeliveriesAsync(string tenantId, int limit = 100, CancellationToken ct = default)
     {
-        var norm = tenantId.Trim().ToLowerInvariant();
+        var norm = SlugNormalizer.Normalize(tenantId);
         var clamped = Math.Clamp(limit, 1, 500);
         var docs = await _deliveries.Find(x => x.TenantId == norm)
             .SortByDescending(x => x.DispatchedAtUtc)

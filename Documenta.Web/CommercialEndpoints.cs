@@ -1,3 +1,4 @@
+using Documenta.Infrastructure.Normalization;
 using System.Security.Cryptography;
 using System.Text;
 using Documenta.Domain.GatePass;
@@ -62,7 +63,7 @@ internal static class CommercialEndpoints
 
             var sub = new WebhookSubscription(
                 Id: Guid.NewGuid(),
-                TenantId: tenantId.Trim().ToLowerInvariant(),
+                TenantId: SlugNormalizer.Normalize(tenantId),
                 Name: req.Name.Trim(),
                 TargetUrl: req.TargetUrl.Trim(),
                 SigningSecret: secret,

@@ -15,6 +15,13 @@ public static class ConsoleApplication
         WriteIndented = true
     };
 
+    private sealed record VerifyChainOptions(
+        string? ConnectionOverride,
+        string? DatabaseOverride,
+        string CollectionName,
+        bool AllowLegacyUnhashed,
+        bool JsonOutput);
+
     public static async Task<int> RunAsync(
         string[] args,
         TextWriter stdout,
@@ -30,28 +37,37 @@ public static class ConsoleApplication
         getEnv ??= Environment.GetEnvironmentVariable;
         storeFactory ??= CreateMongoStore;
 
-        var index = 0;
-        if (args.Length > 0 && string.Equals(args[0], "documenta", StringComparison.OrdinalIgnoreCase))
-        {
-            index = 1;
-        }
-
+        var index = args.Length > 0 && string.Equals(args[0], "documenta", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
         if (index >= args.Length || IsHelpFlag(args[index]))
         {
             await WriteUsageAsync(stdout).ConfigureAwait(false);
             return 0;
         }
 
-        var command = args[index];
-        if (!string.Equals(command, "verify-chain", StringComparison.Ordinal))
+        if (!string.Equals(args[index], "verify-chain", StringComparison.Ordinal))
         {
-            await stderr.WriteLineAsync($"Unknown command '{command}'. Run with '--help' for usage.")
-                .ConfigureAwait(false);
+            await stderr.WriteLineAsync($"Unknown command '{args[index]}'. Run with '--help' for usage.").ConfigureAwait(false);
             return 2;
         }
 
-        index++;
+        var (options, showHelp, parseError) = ParseVerifyChainArgs(args, index + 1);
+        if (showHelp)
+        {
+            await WriteUsageAsync(stdout).ConfigureAwait(false);
+            return 0;
+        }
 
+        if (parseError is not null || options is null)
+        {
+            await stderr.WriteLineAsync(parseError ?? "Invalid arguments.").ConfigureAwait(false);
+            return 2;
+        }
+
+        return await ExecuteVerifyChainAsync(options, stdout, stderr, storeFactory, getEnv, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static (VerifyChainOptions? Options, bool ShowHelp, string? Error) ParseVerifyChainArgs(string[] args, int index)
+    {
         string? connectionOverride = null;
         string? databaseOverride = null;
         var collectionName = DefaultCollectionName;
@@ -61,19 +77,16 @@ public static class ConsoleApplication
         while (index < args.Length)
         {
             var token = args[index];
-
             if (IsHelpFlag(token))
             {
-                await WriteUsageAsync(stdout).ConfigureAwait(false);
-                return 0;
+                return (null, ShowHelp: true, null);
             }
 
             if (TryReadOptionValue(args, ref index, token, "-c", "--connection", out var connValue, out var connError))
             {
                 if (connError is not null)
                 {
-                    await stderr.WriteLineAsync(connError).ConfigureAwait(false);
-                    return 2;
+                    return (null, false, connError);
                 }
 
                 connectionOverride = connValue;
@@ -84,8 +97,7 @@ public static class ConsoleApplication
             {
                 if (dbError is not null)
                 {
-                    await stderr.WriteLineAsync(dbError).ConfigureAwait(false);
-                    return 2;
+                    return (null, false, dbError);
                 }
 
                 databaseOverride = dbValue;
@@ -96,8 +108,7 @@ public static class ConsoleApplication
             {
                 if (colError is not null)
                 {
-                    await stderr.WriteLineAsync(colError).ConfigureAwait(false);
-                    return 2;
+                    return (null, false, colError);
                 }
 
                 collectionName = colValue!;
@@ -121,12 +132,22 @@ public static class ConsoleApplication
             var message = token.StartsWith('-')
                 ? $"Unknown option '{token}' for 'verify-chain'. Run with '--help' for usage."
                 : $"Unexpected argument '{token}' for 'verify-chain'. Run with '--help' for usage.";
-            await stderr.WriteLineAsync(message).ConfigureAwait(false);
-            return 2;
+            return (null, false, message);
         }
 
+        return (new VerifyChainOptions(connectionOverride, databaseOverride, collectionName, allowLegacyUnhashed, jsonOutput), false, null);
+    }
+
+    private static async Task<int> ExecuteVerifyChainAsync(
+        VerifyChainOptions options,
+        TextWriter stdout,
+        TextWriter stderr,
+        Func<string, string, string, IEventStore> storeFactory,
+        Func<string, string?> getEnv,
+        CancellationToken cancellationToken)
+    {
         var connectionString = ResolveFirstNonEmpty(
-            connectionOverride,
+            options.ConnectionOverride,
             getEnv("ConnectionStrings__MongoDb"),
             getEnv("DOCUMENTA_MONGODB_URI"),
             getEnv("MONGODB_URI"));
@@ -140,7 +161,7 @@ public static class ConsoleApplication
         }
 
         var databaseName = ResolveFirstNonEmpty(
-            databaseOverride,
+            options.DatabaseOverride,
             getEnv("MongoDb__DatabaseName"),
             getEnv("DOCUMENTA_MONGODB_DATABASE"),
             TryExtractDatabaseName(connectionString))
@@ -149,9 +170,8 @@ public static class ConsoleApplication
         IntegrityVerificationResult result;
         try
         {
-            var store = storeFactory(connectionString, databaseName, collectionName);
-            result = await store.VerifyIntegrityAsync(allowLegacyUnhashed, cancellationToken)
-                .ConfigureAwait(false);
+            var store = storeFactory(connectionString, databaseName, options.CollectionName);
+            result = await store.VerifyIntegrityAsync(options.AllowLegacyUnhashed, cancellationToken).ConfigureAwait(false);
         }
         catch (MongoConfigurationException ex)
         {
@@ -169,15 +189,13 @@ public static class ConsoleApplication
             return 2;
         }
 
-        if (jsonOutput)
+        if (options.JsonOutput)
         {
-            var json = JsonSerializer.Serialize(result, JsonOptions);
-            await stdout.WriteLineAsync(json).ConfigureAwait(false);
+            await stdout.WriteLineAsync(JsonSerializer.Serialize(result, JsonOptions)).ConfigureAwait(false);
         }
         else
         {
-            await WriteHumanReadableReportAsync(stdout, result, databaseName, collectionName)
-                .ConfigureAwait(false);
+            await WriteHumanReadableReportAsync(stdout, result, databaseName, options.CollectionName).ConfigureAwait(false);
         }
 
         return result.IsValid ? 0 : 1;

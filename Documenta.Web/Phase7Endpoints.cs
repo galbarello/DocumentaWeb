@@ -133,9 +133,10 @@ internal static class Phase7Endpoints
 
             var updated = await readStore.GetEquipmentByIdAsync(tenantId, equipmentId, ct).ConfigureAwait(false);
             var checks = await readStore.GetEquipmentPreUseChecksAsync(tenantId, equipmentId, limit: 1, ct).ConfigureAwait(false);
+            var latestCheck = checks.Count > 0 ? checks[0] : null;
             return Results.Created(
                 $"/api/v1/tenants/{tenantId}/equipment/{equipmentId}/preuse-checks",
-                new { Equipment = updated, Check = checks.FirstOrDefault() });
+                new { Equipment = updated, Check = latestCheck });
         })).DisableAntiforgery();
 
         tenants.MapGet("/equipment/{equipmentId:guid}/preuse-checks", (

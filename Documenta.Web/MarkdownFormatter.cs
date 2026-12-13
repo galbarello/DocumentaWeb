@@ -22,23 +22,7 @@ public static partial class MarkdownFormatter
         {
             if (rawLine.TrimStart().StartsWith("```", StringComparison.Ordinal))
             {
-                if (inList)
-                {
-                    sb.AppendLine("</ul>");
-                    inList = false;
-                }
-
-                if (!inCodeBlock)
-                {
-                    sb.AppendLine("<pre><code>");
-                    inCodeBlock = true;
-                }
-                else
-                {
-                    sb.AppendLine("</code></pre>");
-                    inCodeBlock = false;
-                }
-
+                ToggleCodeBlock(sb, ref inCodeBlock, ref inList);
                 continue;
             }
 
@@ -48,54 +32,80 @@ public static partial class MarkdownFormatter
                 continue;
             }
 
-            var trimmed = rawLine.Trim();
-            if (trimmed.Length == 0)
-            {
-                if (inList)
-                {
-                    sb.AppendLine("</ul>");
-                    inList = false;
-                }
-
-                continue;
-            }
-
-            if (trimmed.StartsWith("- ", StringComparison.Ordinal) || trimmed.StartsWith("* ", StringComparison.Ordinal))
-            {
-                if (!inList)
-                {
-                    sb.AppendLine("<ul>");
-                    inList = true;
-                }
-
-                sb.Append("<li>").Append(FormatInline(trimmed[2..])).AppendLine("</li>");
-                continue;
-            }
-
-            if (inList)
-            {
-                sb.AppendLine("</ul>");
-                inList = false;
-            }
-
-            if (trimmed.StartsWith("### ", StringComparison.Ordinal))
-            {
-                sb.Append("<h3>").Append(FormatInline(trimmed[4..])).AppendLine("</h3>");
-            }
-            else if (trimmed.StartsWith("## ", StringComparison.Ordinal))
-            {
-                sb.Append("<h2>").Append(FormatInline(trimmed[3..])).AppendLine("</h2>");
-            }
-            else if (trimmed.StartsWith("# ", StringComparison.Ordinal))
-            {
-                sb.Append("<h1>").Append(FormatInline(trimmed[2..])).AppendLine("</h1>");
-            }
-            else
-            {
-                sb.Append("<p>").Append(FormatInline(trimmed)).AppendLine("</p>");
-            }
+            AppendBlockLine(sb, rawLine.Trim(), ref inList);
         }
 
+        CloseOpenBlocks(sb, inList, inCodeBlock);
+        return sb.ToString();
+    }
+
+    private static void ToggleCodeBlock(StringBuilder sb, ref bool inCodeBlock, ref bool inList)
+    {
+        if (inList)
+        {
+            sb.AppendLine("</ul>");
+            inList = false;
+        }
+
+        sb.AppendLine(inCodeBlock ? "</code></pre>" : "<pre><code>");
+        inCodeBlock = !inCodeBlock;
+    }
+
+    private static void AppendBlockLine(StringBuilder sb, string trimmed, ref bool inList)
+    {
+        if (trimmed.Length == 0)
+        {
+            CloseListIfOpen(sb, ref inList);
+            return;
+        }
+
+        if (trimmed.StartsWith("- ", StringComparison.Ordinal) || trimmed.StartsWith("* ", StringComparison.Ordinal))
+        {
+            if (!inList)
+            {
+                sb.AppendLine("<ul>");
+                inList = true;
+            }
+
+            sb.Append("<li>").Append(FormatInline(trimmed[2..])).AppendLine("</li>");
+            return;
+        }
+
+        CloseListIfOpen(sb, ref inList);
+        AppendHeadingOrParagraph(sb, trimmed);
+    }
+
+    private static void CloseListIfOpen(StringBuilder sb, ref bool inList)
+    {
+        if (inList)
+        {
+            sb.AppendLine("</ul>");
+            inList = false;
+        }
+    }
+
+    private static void AppendHeadingOrParagraph(StringBuilder sb, string trimmed)
+    {
+        if (trimmed.StartsWith("### ", StringComparison.Ordinal))
+        {
+            sb.Append("<h3>").Append(FormatInline(trimmed[4..])).AppendLine("</h3>");
+        }
+        else if (trimmed.StartsWith("## ", StringComparison.Ordinal))
+        {
+            sb.Append("<h2>").Append(FormatInline(trimmed[3..])).AppendLine("</h2>");
+        }
+        else if (trimmed.StartsWith("# ", StringComparison.Ordinal))
+        {
+            sb.Append("<h1>").Append(FormatInline(trimmed[2..])).AppendLine("</h1>");
+        }
+        else
+        {
+            sb.Append("<p>").Append(FormatInline(trimmed)).AppendLine("</p>");
+        }
+    }
+
+    private static void CloseOpenBlocks(StringBuilder sb, bool inList, bool inCodeBlock)
+    {
         if (inList)
         {
             sb.AppendLine("</ul>");
@@ -105,8 +115,6 @@ public static partial class MarkdownFormatter
         {
             sb.AppendLine("</code></pre>");
         }
-
-        return sb.ToString();
     }
 
     private static string FormatInline(string text)

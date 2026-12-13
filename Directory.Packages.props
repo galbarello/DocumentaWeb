@@ -7,6 +7,7 @@
     <PackageVersion Include="AWSSDK.S3" Version="4.1.4" />
     <PackageVersion Include="bunit" Version="2.10.3" />
     <PackageVersion Include="CompareNETObjects" Version="4.85.0" />
+    <PackageVersion Include="coverlet.collector" Version="10.1.1" />
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.16" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />

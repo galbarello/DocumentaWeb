@@ -1,3 +1,4 @@
+using Documenta.Infrastructure.Normalization;
 using Documenta.Domain.Tenancy;
 using Documenta.Infrastructure.Domain;
 
@@ -63,7 +64,7 @@ public sealed class ContractorOrgAggregate : AggregateRoot
 
         var sites = (allowedSiteIds ?? [])
             .Where(s => !string.IsNullOrWhiteSpace(s))
-            .Select(s => s.Trim().ToLowerInvariant())
+            .Select(s => SlugNormalizer.Normalize(s))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(s => s, StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -72,8 +73,8 @@ public sealed class ContractorOrgAggregate : AggregateRoot
         aggregate.ApplyChange(new ContractorOrgRegisteredEvent
         {
             ContractorOrgAggregateId = aggregateId,
-            TenantId = tenantId.Trim().ToLowerInvariant(),
-            ContractorOrgId = contractorOrgId.Trim().ToLowerInvariant(),
+            TenantId = SlugNormalizer.Normalize(tenantId),
+            ContractorOrgId = SlugNormalizer.Normalize(contractorOrgId),
             Name = name.Trim(),
             TaxId = taxId?.Trim() ?? string.Empty,
             IsIndependent = isIndependent,

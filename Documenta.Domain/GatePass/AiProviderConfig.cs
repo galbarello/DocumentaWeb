@@ -1,3 +1,4 @@
+using Documenta.Infrastructure.Normalization;
 using MongoDB.Bson.Serialization.Attributes;
 using MongoDB.Driver;
 
@@ -63,7 +64,7 @@ public sealed class InMemoryTenantAiConfigStore : ITenantAiConfigStore
 
     public Task<TenantAiProviderConfig?> GetAsync(string tenantId, CancellationToken ct = default)
     {
-        var key = tenantId.Trim().ToLowerInvariant();
+        var key = SlugNormalizer.Normalize(tenantId);
         lock (_lock)
         {
             return Task.FromResult(_configs.TryGetValue(key, out var cfg) ? cfg : null);
@@ -73,7 +74,7 @@ public sealed class InMemoryTenantAiConfigStore : ITenantAiConfigStore
     public Task SaveAsync(TenantAiProviderConfig config, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(config);
-        var norm = config with { TenantId = config.TenantId.Trim().ToLowerInvariant() };
+        var norm = config with { TenantId = SlugNormalizer.Normalize(config.TenantId) };
         lock (_lock)
         {
             _configs[norm.TenantId] = norm;
@@ -83,7 +84,7 @@ public sealed class InMemoryTenantAiConfigStore : ITenantAiConfigStore
 
     public Task<bool> DeleteAsync(string tenantId, CancellationToken ct = default)
     {
-        var key = tenantId.Trim().ToLowerInvariant();
+        var key = SlugNormalizer.Normalize(tenantId);
         lock (_lock)
         {
             return Task.FromResult(_configs.Remove(key));
@@ -143,7 +144,7 @@ public sealed class MongoTenantAiConfigStore(IMongoDatabase database) : ITenantA
 
     public async Task<TenantAiProviderConfig?> GetAsync(string tenantId, CancellationToken ct = default)
     {
-        var norm = tenantId.Trim().ToLowerInvariant();
+        var norm = SlugNormalizer.Normalize(tenantId);
         var doc = await _collection.Find(x => x.TenantId == norm).FirstOrDefaultAsync(ct).ConfigureAwait(false);
         return doc?.ToModel();
     }
@@ -151,7 +152,7 @@ public sealed class MongoTenantAiConfigStore(IMongoDatabase database) : ITenantA
     public async Task SaveAsync(TenantAiProviderConfig config, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(config);
-        var norm = config.TenantId.Trim().ToLowerInvariant();
+        var norm = SlugNormalizer.Normalize(config.TenantId);
         var doc = new AiConfigDoc
         {
             TenantId = norm,
@@ -179,7 +180,7 @@ public sealed class MongoTenantAiConfigStore(IMongoDatabase database) : ITenantA
 
     public async Task<bool> DeleteAsync(string tenantId, CancellationToken ct = default)
     {
-        var norm = tenantId.Trim().ToLowerInvariant();
+        var norm = SlugNormalizer.Normalize(tenantId);
         var res = await _collection.DeleteOneAsync(x => x.TenantId == norm, ct).ConfigureAwait(false);
         return res.DeletedCount > 0;
     }

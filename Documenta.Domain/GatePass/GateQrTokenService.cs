@@ -1,3 +1,4 @@
+using Documenta.Infrastructure.Normalization;
 using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
@@ -127,54 +128,84 @@ public sealed class GateQrTokenService(
             return Failed("INVALID-TENANT", "Tenant ID is required.");
         }
 
-        var normalizedTenant = tenantId.Trim().ToLowerInvariant();
+        var normalizedTenant = SlugNormalizer.Normalize(tenantId);
+        var (parts, header, headerError) = ParseAndValidateHeader(token);
+        if (headerError is not null)
+        {
+            return headerError;
+        }
+
+        var (key, keyError) = await ResolveSigningKeyAsync(normalizedTenant, header!.Kid!, ct).ConfigureAwait(false);
+        if (keyError is not null)
+        {
+            return keyError;
+        }
+
+        var sigError = ValidateSignature(parts!, key!, header.Kid!);
+        if (sigError is not null)
+        {
+            return sigError;
+        }
+
+        return ParseAndValidateClaims(parts![1], normalizedTenant, header.Kid!, asOfUtc ?? DateTimeOffset.UtcNow, validateExpiry);
+    }
+
+    private static (string[]? Parts, JwsHeader? Header, GateQrVerificationResult? Error) ParseAndValidateHeader(string token)
+    {
         if (string.IsNullOrWhiteSpace(token))
         {
-            return Failed("INVALID-QR", "QR token is empty.");
+            return (null, null, Failed("INVALID-QR", "QR token is empty."));
         }
 
         var parts = token.Trim().Split('.');
         if (parts.Length != 3 || parts.Any(string.IsNullOrWhiteSpace))
         {
-            return Failed("INVALID-QR", "QR token must be a compact 3-part JWS.");
+            return (null, null, Failed("INVALID-QR", "QR token must be a compact 3-part JWS."));
         }
 
         JwsHeader? header;
         try
         {
-            var headerBytes = Base64Url.DecodeFromChars(parts[0]);
-            header = JsonSerializer.Deserialize<JwsHeader>(headerBytes, WebJson);
+            header = JsonSerializer.Deserialize<JwsHeader>(Base64Url.DecodeFromChars(parts[0]), WebJson);
         }
         catch (Exception ex) when (ex is FormatException or JsonException)
         {
-            return Failed("INVALID-QR", "QR token header is malformed.");
+            return (null, null, Failed("INVALID-QR", "QR token header is malformed."));
         }
 
         if (header is null || !string.Equals(header.Alg, "ES256", StringComparison.Ordinal))
         {
-            return Failed("INVALID-ALG", "QR token algorithm must be ES256.");
+            return (null, null, Failed("INVALID-ALG", "QR token algorithm must be ES256."));
         }
 
         if (string.IsNullOrWhiteSpace(header.Kid))
         {
-            return Failed("UNKNOWN-KEY", "QR token header is missing key ID (kid).");
+            return (null, null, Failed("UNKNOWN-KEY", "QR token header is missing key ID (kid)."));
         }
 
-        TenantSigningKeyRecord? key;
+        return (parts, header, null);
+    }
+
+    private async Task<(TenantSigningKeyRecord? Key, GateQrVerificationResult? Error)> ResolveSigningKeyAsync(
+        string normalizedTenant,
+        string keyId,
+        CancellationToken ct)
+    {
         try
         {
-            key = await keyStore.GetKeyByIdAsync(normalizedTenant, header.Kid, ct).ConfigureAwait(false);
+            var key = await keyStore.GetKeyByIdAsync(normalizedTenant, keyId, ct).ConfigureAwait(false);
+            return key is not null
+                ? (key, null)
+                : (null, Failed("UNKNOWN-KEY", $"Signing key '{keyId}' was not found for tenant '{normalizedTenant}'.", keyId));
         }
         catch (DomainError ex)
         {
-            return Failed("INVALID-TENANT", ex.Message);
+            return (null, Failed("INVALID-TENANT", ex.Message));
         }
+    }
 
-        if (key is null)
-        {
-            return Failed("UNKNOWN-KEY", $"Signing key '{header.Kid}' was not found for tenant '{normalizedTenant}'.", header.Kid);
-        }
-
+    private static GateQrVerificationResult? ValidateSignature(string[] parts, TenantSigningKeyRecord key, string keyId)
+    {
         byte[] signatureBytes;
         try
         {
@@ -182,91 +213,85 @@ public sealed class GateQrTokenService(
         }
         catch (FormatException)
         {
-            return Failed("INVALID-SIGNATURE", "QR token signature is not valid Base64Url.", header.Kid);
+            return Failed("INVALID-SIGNATURE", "QR token signature is not valid Base64Url.", keyId);
         }
 
         if (signatureBytes.Length != 64)
         {
-            return Failed("INVALID-SIGNATURE", "QR token ES256 signature must be 64 bytes.", header.Kid);
+            return Failed("INVALID-SIGNATURE", "QR token ES256 signature must be 64 bytes.", keyId);
         }
 
         var signingInputBytes = Encoding.ASCII.GetBytes($"{parts[0]}.{parts[1]}");
-        if (!VerifyEs256Signature(key, signingInputBytes, signatureBytes))
-        {
-            return Failed("INVALID-SIGNATURE", "QR token ES256 signature verification failed.", header.Kid);
-        }
+        return VerifyEs256Signature(key, signingInputBytes, signatureBytes)
+            ? null
+            : Failed("INVALID-SIGNATURE", "QR token ES256 signature verification failed.", keyId);
+    }
 
+    private static GateQrVerificationResult ParseAndValidateClaims(
+        string payloadPart,
+        string normalizedTenant,
+        string keyId,
+        DateTimeOffset now,
+        bool validateExpiry)
+    {
         GateQrClaims? claims;
         try
         {
-            var payloadBytes = Base64Url.DecodeFromChars(parts[1]);
-            claims = JsonSerializer.Deserialize<GateQrClaims>(payloadBytes, WebJson);
+            claims = JsonSerializer.Deserialize<GateQrClaims>(Base64Url.DecodeFromChars(payloadPart), WebJson);
         }
         catch (Exception ex) when (ex is FormatException or JsonException)
         {
-            return Failed("INVALID-PAYLOAD", "QR token payload is malformed.", header.Kid);
+            return Failed("INVALID-PAYLOAD", "QR token payload is malformed.", keyId);
         }
 
         if (claims is null)
         {
-            return Failed("INVALID-PAYLOAD", "QR token payload is empty.", header.Kid);
+            return Failed("INVALID-PAYLOAD", "QR token payload is empty.", keyId);
         }
 
         if (!string.Equals(claims.Tid, normalizedTenant, StringComparison.OrdinalIgnoreCase))
         {
-            return Failed(
-                "TENANT-MISMATCH",
-                $"QR token tenant '{claims.Tid}' does not match expected tenant '{normalizedTenant}'.",
-                header.Kid);
+            return Failed("TENANT-MISMATCH", $"QR token tenant '{claims.Tid}' does not match expected tenant '{normalizedTenant}'.", keyId);
         }
 
-        RuleSubjectScope scope;
-        if (string.Equals(claims.Typ, "worker", StringComparison.Ordinal))
+        if (!TryResolveSubjectScope(claims.Typ, out var scope))
         {
-            scope = RuleSubjectScope.Worker;
-        }
-        else if (string.Equals(claims.Typ, "equipment", StringComparison.Ordinal))
-        {
-            scope = RuleSubjectScope.Equipment;
-        }
-        else
-        {
-            return Failed("INVALID-SUBJECT-TYPE", $"Unsupported QR subject type '{claims.Typ}'.", header.Kid);
+            return Failed("INVALID-SUBJECT-TYPE", $"Unsupported QR subject type '{claims.Typ}'.", keyId);
         }
 
         if (!TryDecodeSubjectGuid(claims.Sub, out var subjectGuid))
         {
-            return Failed("INVALID-SUBJECT", "QR token subject identifier is invalid.", header.Kid);
+            return Failed("INVALID-SUBJECT", "QR token subject identifier is invalid.", keyId);
         }
 
-        var now = asOfUtc ?? DateTimeOffset.UtcNow;
         var issuedAt = DateTimeOffset.FromUnixTimeSeconds(claims.Iat);
         var expiresAt = DateTimeOffset.FromUnixTimeSeconds(claims.Exp);
-
         if (validateExpiry && claims.Exp < now.ToUnixTimeSeconds())
         {
             return new GateQrVerificationResult(
-                IsValid: false,
-                ErrorCode: "TOKEN-EXPIRED",
-                ErrorMessage: $"QR token expired at {expiresAt:u}.",
-                KeyId: header.Kid,
-                Claims: claims,
-                SubjectScope: scope,
-                SubjectGuid: subjectGuid,
-                IssuedAtUtc: issuedAt,
-                ExpiresAtUtc: expiresAt);
+                false, "TOKEN-EXPIRED", $"QR token expired at {expiresAt:u}.",
+                keyId, claims, scope, subjectGuid, issuedAt, expiresAt);
         }
 
-        return new GateQrVerificationResult(
-            IsValid: true,
-            ErrorCode: null,
-            ErrorMessage: null,
-            KeyId: header.Kid,
-            Claims: claims,
-            SubjectScope: scope,
-            SubjectGuid: subjectGuid,
-            IssuedAtUtc: issuedAt,
-            ExpiresAtUtc: expiresAt);
+        return new GateQrVerificationResult(true, null, null, keyId, claims, scope, subjectGuid, issuedAt, expiresAt);
+    }
+
+    private static bool TryResolveSubjectScope(string? typ, out RuleSubjectScope scope)
+    {
+        if (string.Equals(typ, "worker", StringComparison.Ordinal))
+        {
+            scope = RuleSubjectScope.Worker;
+            return true;
+        }
+
+        if (string.Equals(typ, "equipment", StringComparison.Ordinal))
+        {
+            scope = RuleSubjectScope.Equipment;
+            return true;
+        }
+
+        scope = default;
+        return false;
     }
 
     public async Task<JsonWebKeySetDto> GetJwksAsync(
@@ -346,7 +371,7 @@ public sealed class GateQrTokenService(
         var compactLabel = trimmedLabel.Length > 24 ? trimmedLabel[..24] : trimmedLabel;
         var profiles = assignedProfileCodes
             .Where(c => !string.IsNullOrWhiteSpace(c))
-            .Select(c => c.Trim().ToLowerInvariant())
+            .Select(c => SlugNormalizer.Normalize(c))
             .Distinct(StringComparer.Ordinal)
             .OrderBy(c => c, StringComparer.Ordinal)
             .ToList();
@@ -355,7 +380,7 @@ public sealed class GateQrTokenService(
             Tid: normalizedTenant,
             Sub: Base64Url.EncodeToString(subjectGuid.ToByteArray()),
             Typ: typ,
-            Org: contractorOrgId.Trim().ToLowerInvariant(),
+            Org: SlugNormalizer.Normalize(contractorOrgId),
             Ver: badgeVersion,
             Lbl: compactLabel,
             Prf: profiles,

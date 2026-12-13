@@ -1,0 +1,213 @@
+@using System.Globalization
+
+<div class="panel">
+    <div class="panel-header">
+        <h2 class="panel-title">Equipment Assets (@EquipmentItems.Count)</h2>
+        <span class="muted u-text-xs">Live Clearance Posture, Maintenance Hold &amp; Emergency Waivers (&le;72h)</span>
+    </div>
+
+    @if (EquipmentItems.Count == 0)
+    {
+        <p class="muted u-m-0">No equipment assets registered in @TenantId.</p>
+    }
+    else
+    {
+        <div class="doc-grid">
+            @foreach (var item in EquipmentItems)
+            {
+                var eq = item.Equipment;
+                var decision = item.Decision;
+                var statusReason = GetStatusReason(eq.Id);
+                var waiverDraft = GetWaiverDraft(eq);
+                var nowUtc = DateTimeOffset.UtcNow;
+                var activeWaivers = eq.Waivers.Where(wv => wv.ExpiresAtUtc > nowUtc).ToList();
+
+                <div class="doc-card u-cursor-default">
+                    <div class="doc-card-head">
+                        <div class="u-row-wrap-xs">
+                            <span class="badge @GatePassUiHelpers.GetClearanceBadgeClass(decision.Status)">@GatePassUiHelpers.FormatClearance(decision.Status)</span>
+                            <span class="badge @GetEquipmentStatusBadge(eq.Status)">@eq.Status</span>
+                            @if (decision.UsedTemporaryWaiver)
+                            {
+                                <span class="badge badge-draft">Waiver Active</span>
+                            }
+                        </div>
+                        <span class="version-badge">badge v@(eq.BadgeVersion)</span>
+                    </div>
+
+                    <h3 class="doc-card-title u-mb-xxs">@eq.Label</h3>
+                    <div class="muted u-text-xs">
+                        Org: <strong>@eq.ContractorOrgId</strong> &middot; @eq.AssetCategory &middot; SN: <code>@eq.SerialNumber</code>
+                    </div>
+
+                    @if (eq.AssignedProfileCodes.Count > 0)
+                    {
+                        <div class="tag-list">
+                            @foreach (var profileCode in eq.AssignedProfileCodes)
+                            {
+                                <span class="tag">@profileCode</span>
+                            }
+                        </div>
+                    }
+
+                    @if (decision.Deficiencies.Count > 0)
+                    {
+                        <div class="alert alert-error u-p-sm u-m-0 u-text-xs">
+                            <div>
+                                @foreach (var def in decision.Deficiencies)
+                                {
+                                    <div><strong>@def.RuleCode:</strong> @def.Reason</div>
+                                }
+                            </div>
+                        </div>
+                    }
+                    else if (decision.Warnings.Count > 0)
+                    {
+                        <div class="u-warn-box">
+                            @foreach (var warn in decision.Warnings)
+                            {
+                                <div><strong>@warn.RuleCode:</strong> @warn.Message</div>
+                            }
+                        </div>
+                    }
+
+                    @if (activeWaivers.Count > 0)
+                    {
+                        <div class="u-subcard u-text-xs">
+                            <strong>Active Waivers:</strong>
+                            @foreach (var wv in activeWaivers)
+                            {
+                                <div>
+                                    <code>@wv.RuleCode</code> until @wv.ExpiresAtUtc.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture)
+                                    &mdash; @wv.Justification
+                                </div>
+                            }
+                        </div>
+                    }
+
+                    @if (CanReviewCompliance || CanManageHost)
+                    {
+                        <div class="u-mt-auto-div">
+                            <input class="input"
+                                   aria-label="Status reason for @eq.Label"
+                                   placeholder="Status change reason..."
+                                   value="@statusReason"
+                                   @onchange="e => StatusReasons[eq.Id] = e.Value?.ToString() ?? string.Empty" />
+
+                            <div class="header-actions">
+                                @if (CanReviewCompliance)
+                                {
+                                    @if (eq.Status == EquipmentStatus.Operational)
+                                    {
+                                        <button type="button"
+                                                class="btn btn-sm btn-danger"
+                                                @onclick="() => OnChangeStatus.InvokeAsync((eq, EquipmentStatus.MaintenanceHold))"
+                                                disabled="@IsBusy">
+                                            Suspend (Hold)
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <button type="button"
+                                                class="btn btn-sm btn-primary"
+                                                @onclick="() => OnChangeStatus.InvokeAsync((eq, EquipmentStatus.Operational))"
+                                                disabled="@IsBusy">
+                                            Reinstate
+                                        </button>
+                                    }
+                                }
+
+                                @if (CanManageHost)
+                                {
+                                    <button type="button"
+                                            class="btn btn-sm"
+                                            @onclick="() => OnToggleWaiver.InvokeAsync(eq.Id)">
+                                        @(ExpandedWaiverIds.Contains(eq.Id) ? "Close Waiver" : "Grant Emergency Waiver")
+                                    </button>
+                                }
+                            </div>
+
+                            @if (CanManageHost && ExpandedWaiverIds.Contains(eq.Id))
+                            {
+                                <div class="u-subcard-stack">
+                                    <div class="u-text-xs u-bold">Emergency Waiver (&le; 72h) for @eq.Label</div>
+                                    <div>
+                                        <label class="form-label" for="eq-waiver-rule-@eq.Id">Rule Code</label>
+                                        <input id="eq-waiver-rule-@eq.Id"
+                                               class="input"
+                                               list="all-rule-codes"
+                                               @bind="waiverDraft.RuleCode"
+                                               placeholder="e.g., LADDER-OPS-CERT" />
+                                    </div>
+                                    <div>
+                                        <label class="form-label" for="eq-waiver-hours-@eq.Id">Duration (Hours, max 72)</label>
+                                        <input id="eq-waiver-hours-@eq.Id"
+                                               type="number"
+                                               class="input"
+                                               @bind="waiverDraft.DurationHours" />
+                                    </div>
+                                    <div>
+                                        <label class="form-label" for="eq-waiver-just-@eq.Id">Justification</label>
+                                        <input id="eq-waiver-just-@eq.Id"
+                                               class="input"
+                                               @bind="waiverDraft.Justification"
+                                               placeholder="Written emergency justification..." />
+                                    </div>
+                                    <div>
+                                        <button type="button"
+                                                class="btn btn-sm btn-primary"
+                                                @onclick="() => OnGrantWaiver.InvokeAsync(eq)"
+                                                disabled="@IsBusy">
+                                            Submit Equipment Waiver
+                                        </button>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string TenantId { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public IReadOnlyList<HostContractors.EquipmentRosterItem> EquipmentItems { get; set; } = [];
+    [Parameter, EditorRequired] public Dictionary<Guid, string> StatusReasons { get; set; } = [];
+    [Parameter, EditorRequired] public Dictionary<Guid, HostContractors.WaiverDraft> Waivers { get; set; } = [];
+    [Parameter, EditorRequired] public HashSet<Guid> ExpandedWaiverIds { get; set; } = [];
+    [Parameter] public bool CanReviewCompliance { get; set; }
+    [Parameter] public bool CanManageHost { get; set; }
+    [Parameter] public bool IsBusy { get; set; }
+    [Parameter] public EventCallback<(EquipmentView Equipment, EquipmentStatus Status)> OnChangeStatus { get; set; }
+    [Parameter] public EventCallback<Guid> OnToggleWaiver { get; set; }
+    [Parameter] public EventCallback<EquipmentView> OnGrantWaiver { get; set; }
+
+    private string GetStatusReason(Guid id)
+    {
+        if (!StatusReasons.TryGetValue(id, out var reason))
+        {
+            reason = "Equipment compliance update";
+            StatusReasons[id] = reason;
+        }
+        return reason;
+    }
+
+    private HostContractors.WaiverDraft GetWaiverDraft(EquipmentView eq)
+    {
+        if (!Waivers.TryGetValue(eq.Id, out var draft))
+        {
+            draft = new HostContractors.WaiverDraft();
+            Waivers[eq.Id] = draft;
+        }
+        return draft;
+    }
+
+    private static string GetEquipmentStatusBadge(EquipmentStatus status) => status switch
+    {
+        EquipmentStatus.Operational => "badge-published",
+        EquipmentStatus.MaintenanceHold => "badge-draft",
+        _ => "badge-overdue"
+    };
+}

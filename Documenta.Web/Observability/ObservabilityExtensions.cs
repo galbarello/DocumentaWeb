@@ -191,7 +191,7 @@ internal static class ObservabilityExtensions
                                 status,
                                 sw.Elapsed.TotalMilliseconds);
                         }
-                        else
+                        else if (logger.IsEnabled(LogLevel.Information))
                         {
                             logger.LogInformation(
                                 "HTTP {Method} {Path} responded {StatusCode} in {ElapsedMs:0.0}ms",
