@@ -10,6 +10,7 @@ using Documenta.Infrastructure.Domain;
 using Documenta.Infrastructure.Storage;
 using Documenta.Infrastructure.Storage.Blobs;
 using Documenta.Web;
+using Documenta.Web.Ai;
 using Documenta.Web.Auth;
 using Documenta.Web.Components.Layout;
 using Documenta.Web.Components.Pages;
@@ -187,11 +188,14 @@ public class GatePassPhase4UiTests
             new Repository<GateCheckAggregate>(eventStore));
         gateCheckHandlers.RegisterOn(bus);
 
-        var clearanceEvaluator = new ClearanceEvaluator(gatePassStore);
+        var clearanceEvaluator = new ClearanceEvaluator(gatePassStore, docReadStore);
         var keyStore = new InMemoryTenantSigningKeyStore();
         var tokenService = new GateQrTokenService(keyStore, gatePassStore, clearanceEvaluator);
         var gateCheckService = new GateCheckService(bus, gatePassStore, clearanceEvaluator, tokenService, eventStore);
         var blobStorage = new InMemoryBlobStorage(new BlobStorageOptions());
+        var preVerifyStore = new InMemoryDocumentPreVerificationStore();
+        var preVerifier = new LocalHeuristicPreVerifier();
+        var preVerifyCoordinator = new CredentialPreVerificationCoordinator(gatePassStore, blobStorage, preVerifier, preVerifyStore);
         var seeder = new GatePassSampleSeeder(bus, gatePassStore);
 
         var resolvedTenantActor = tenantActor ?? HostAdminActor;
@@ -217,6 +221,9 @@ public class GatePassPhase4UiTests
         ctx.Services.AddSingleton(gateCheckService);
         ctx.Services.AddSingleton(new GateQrRenderer());
         ctx.Services.AddSingleton<IBlobStorage>(blobStorage);
+        ctx.Services.AddSingleton<IDocumentPreVerificationStore>(preVerifyStore);
+        ctx.Services.AddSingleton<IDocumentPreVerifier>(preVerifier);
+        ctx.Services.AddSingleton(preVerifyCoordinator);
         ctx.Services.AddSingleton(new SampleDataSeeder(bus));
         ctx.Services.AddSingleton(seeder);
         ctx.Services.AddSingleton(new StorageRuntimeInfo("InMemory", false));

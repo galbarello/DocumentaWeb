@@ -7,6 +7,7 @@ using Documenta.Infrastructure.Domain;
 using Documenta.Infrastructure.Storage;
 using Documenta.Infrastructure.Storage.Blobs;
 using Documenta.Web;
+using Documenta.Web.Ai;
 using Documenta.Web.Auth;
 using Documenta.Web.Components;
 using Documenta.Web.Exports;
@@ -44,6 +45,7 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddOpenApi();
 builder.Services.AddHttpClient("DocumentaWebhooks");
+builder.Services.AddHttpClient("DocumentaAi");
 builder.Services.AddScoped<IUiLocalizer, UiLocalizer>();
 
 var authOptions = builder.Configuration.GetSection(AuthOptions.SectionName).Get<AuthOptions>() ?? new AuthOptions();
@@ -89,6 +91,8 @@ if (usesMongo)
     builder.Services.AddSingleton<ITenantDirectory>(sp => sp.GetRequiredService<MongoTenantDirectory>());
     builder.Services.AddSingleton(sp => new MongoWebhookStore(sp.GetRequiredService<IMongoDatabase>()));
     builder.Services.AddSingleton<IWebhookStore>(sp => sp.GetRequiredService<MongoWebhookStore>());
+    builder.Services.AddSingleton(sp => new MongoDocumentPreVerificationStore(sp.GetRequiredService<IMongoDatabase>()));
+    builder.Services.AddSingleton<IDocumentPreVerificationStore>(sp => sp.GetRequiredService<MongoDocumentPreVerificationStore>());
     builder.Services.AddHostedService<MongoIndexInitializer>();
 }
 else
@@ -101,6 +105,7 @@ else
     builder.Services.AddSingleton<IExpiryAlertStore, InMemoryExpiryAlertStore>();
     builder.Services.AddSingleton<ITenantDirectory>(_ => new InMemoryTenantDirectory(authOptions));
     builder.Services.AddSingleton<IWebhookStore, InMemoryWebhookStore>();
+    builder.Services.AddSingleton<IDocumentPreVerificationStore, InMemoryDocumentPreVerificationStore>();
 }
 
 var blobOptions = builder.Configuration.GetSection(BlobStorageOptions.SectionName).Get<BlobStorageOptions>() ?? new BlobStorageOptions();
@@ -216,6 +221,12 @@ var notificationOptions = builder.Configuration.GetSection(NotificationOptions.S
 builder.Services.AddSingleton(notificationOptions);
 builder.Services.AddSingleton<INotificationDispatcher, CompositeNotificationDispatcher>();
 builder.Services.AddSingleton<AuditExportService>();
+
+var aiPreVerifyOptions = builder.Configuration.GetSection(AiPreVerificationOptions.SectionName).Get<AiPreVerificationOptions>() ?? new AiPreVerificationOptions();
+builder.Services.AddSingleton(aiPreVerifyOptions);
+builder.Services.AddSingleton<LocalHeuristicPreVerifier>();
+builder.Services.AddSingleton<IDocumentPreVerifier, PluggableDocumentPreVerifier>();
+builder.Services.AddSingleton<CredentialPreVerificationCoordinator>();
 
 var expiryAlertOptions = builder.Configuration.GetSection(ExpiryAlertOptions.SectionName).Get<ExpiryAlertOptions>() ?? new ExpiryAlertOptions();
 builder.Services.AddSingleton(expiryAlertOptions);
@@ -453,6 +464,7 @@ apiV1.MapGatePassApiV1(ApiAuthSchemes);
 apiV1.MapGatePassPhase3ApiV1(ApiAuthSchemes);
 apiV1.MapIdentityApiV1(ApiAuthSchemes);
 apiV1.MapCommercialApiV1(ApiAuthSchemes);
+apiV1.MapPhase7ApiV1(ApiAuthSchemes);
 app.MapOidcChallengeEndpoint(authOptions);
 
 // Health & readiness probes

@@ -13,6 +13,7 @@ public sealed class MongoGatePassReadStore(IMongoDatabase database) : IGatePassR
     private readonly IMongoCollection<CredentialDoc> _credentials = database.GetCollection<CredentialDoc>("gp_credentials");
     private readonly IMongoCollection<GateLogDoc> _gateLogs = database.GetCollection<GateLogDoc>("gp_gate_logs");
     private readonly IMongoCollection<MusterDoc> _muster = database.GetCollection<MusterDoc>("gp_muster");
+    private readonly IMongoCollection<EquipmentCheckDoc> _equipmentChecks = database.GetCollection<EquipmentCheckDoc>("gp_equipment_checks");
 
     public event Action? Changed;
 
@@ -78,6 +79,22 @@ public sealed class MongoGatePassReadStore(IMongoDatabase database) : IGatePassR
                 AllowedSiteIds, ContractStartUtc, ContractEndUtc, Version, UpdatedAtUtc);
     }
 
+    [BsonIgnoreExtraElements]
+    private sealed class PolicyAckSubDoc
+    {
+        [BsonGuidRepresentation(GuidRepresentation.Standard)]
+        public Guid PolicyDocumentId { get; set; }
+        public int PolicyVersion { get; set; }
+        public string PolicyTitle { get; set; } = string.Empty;
+        public string AcknowledgedByActorId { get; set; } = string.Empty;
+        public string AcknowledgedByDisplayName { get; set; } = string.Empty;
+        public DateTimeOffset AcknowledgedAtUtc { get; set; }
+
+        public PolicyAcknowledgement ToModel() =>
+            new(PolicyDocumentId, PolicyVersion, PolicyTitle, AcknowledgedByActorId, AcknowledgedByDisplayName, AcknowledgedAtUtc);
+    }
+
+    [BsonIgnoreExtraElements]
     private sealed class WorkerDoc
     {
         [BsonId, BsonGuidRepresentation(GuidRepresentation.Standard)]
@@ -91,15 +108,17 @@ public sealed class MongoGatePassReadStore(IMongoDatabase database) : IGatePassR
         public int BadgeVersion { get; set; }
         public List<string> AssignedProfileCodes { get; set; } = [];
         public List<WaiverSubDoc> Waivers { get; set; } = [];
+        public List<PolicyAckSubDoc> PolicyAcknowledgements { get; set; } = [];
         public int Version { get; set; }
         public DateTimeOffset UpdatedAtUtc { get; set; }
 
         public WorkerView ToView() =>
             new(Id, TenantId, ContractorOrgId, FullName, DocumentNumber, PhotoStorageKey,
                 Status, BadgeVersion, AssignedProfileCodes, Waivers.Select(w => w.ToModel()).ToList(),
-                Version, UpdatedAtUtc);
+                Version, UpdatedAtUtc, PolicyAcknowledgements.Select(a => a.ToModel()).ToList());
     }
 
+    [BsonIgnoreExtraElements]
     private sealed class EquipmentDoc
     {
         [BsonId, BsonGuidRepresentation(GuidRepresentation.Standard)]
@@ -113,13 +132,49 @@ public sealed class MongoGatePassReadStore(IMongoDatabase database) : IGatePassR
         public int BadgeVersion { get; set; }
         public List<string> AssignedProfileCodes { get; set; } = [];
         public List<WaiverSubDoc> Waivers { get; set; } = [];
+        public DateTimeOffset? LastPreUseCheckUtc { get; set; }
+        public bool? LastPreUseCheckPassed { get; set; }
         public int Version { get; set; }
         public DateTimeOffset UpdatedAtUtc { get; set; }
 
         public EquipmentView ToView() =>
             new(Id, TenantId, ContractorOrgId, AssetCategory, SerialNumber, Label,
                 Status, BadgeVersion, AssignedProfileCodes, Waivers.Select(w => w.ToModel()).ToList(),
-                Version, UpdatedAtUtc);
+                Version, UpdatedAtUtc, LastPreUseCheckUtc, LastPreUseCheckPassed);
+    }
+
+    [BsonIgnoreExtraElements]
+    private sealed class ChecklistItemSubDoc
+    {
+        public string Code { get; set; } = string.Empty;
+        public string Label { get; set; } = string.Empty;
+        public bool Passed { get; set; }
+        public bool IsCritical { get; set; }
+        public string? Notes { get; set; }
+
+        public ChecklistItemAnswer ToModel() => new(Code, Label, Passed, IsCritical, Notes);
+    }
+
+    [BsonIgnoreExtraElements]
+    private sealed class EquipmentCheckDoc
+    {
+        [BsonId, BsonGuidRepresentation(GuidRepresentation.Standard)]
+        public Guid CheckId { get; set; }
+        [BsonGuidRepresentation(GuidRepresentation.Standard)]
+        public Guid EquipmentId { get; set; }
+        public string TenantId { get; set; } = string.Empty;
+        public string ContractorOrgId { get; set; } = string.Empty;
+        public bool AllPassed { get; set; }
+        public bool CriticalFailureDetected { get; set; }
+        public EquipmentStatus ResultingStatus { get; set; }
+        public List<ChecklistItemSubDoc> Items { get; set; } = [];
+        public string InspectedByActorId { get; set; } = string.Empty;
+        public string InspectedByDisplayName { get; set; } = string.Empty;
+        public DateTimeOffset InspectedAtUtc { get; set; }
+
+        public EquipmentPreUseCheckView ToView() =>
+            new(CheckId, EquipmentId, TenantId, ContractorOrgId, AllPassed, CriticalFailureDetected, ResultingStatus,
+                Items.Select(i => i.ToModel()).ToList(), InspectedByActorId, InspectedByDisplayName, InspectedAtUtc);
     }
 
     private sealed class CredentialDoc
@@ -327,6 +382,15 @@ public sealed class MongoGatePassReadStore(IMongoDatabase database) : IGatePassR
                     .Ascending(x => x.SiteId),
                 new CreateIndexOptions { Name = "ix_gp_muster_tenant_onsite" }),
             cancellationToken: ct).ConfigureAwait(false);
+
+        await _equipmentChecks.Indexes.CreateOneAsync(
+            new CreateIndexModel<EquipmentCheckDoc>(
+                Builders<EquipmentCheckDoc>.IndexKeys
+                    .Ascending(x => x.TenantId)
+                    .Ascending(x => x.EquipmentId)
+                    .Descending(x => x.InspectedAtUtc),
+                new CreateIndexOptions { Name = "ix_gp_equipment_checks_tenant_equip_time" }),
+            cancellationToken: ct).ConfigureAwait(false);
     }
 
     public async Task ResetAsync(CancellationToken ct = default)
@@ -338,6 +402,7 @@ public sealed class MongoGatePassReadStore(IMongoDatabase database) : IGatePassR
         await _credentials.DeleteManyAsync(FilterDefinition<CredentialDoc>.Empty, ct).ConfigureAwait(false);
         await _gateLogs.DeleteManyAsync(FilterDefinition<GateLogDoc>.Empty, ct).ConfigureAwait(false);
         await _muster.DeleteManyAsync(FilterDefinition<MusterDoc>.Empty, ct).ConfigureAwait(false);
+        await _equipmentChecks.DeleteManyAsync(FilterDefinition<EquipmentCheckDoc>.Empty, ct).ConfigureAwait(false);
         Changed?.Invoke();
     }
 
@@ -483,6 +548,26 @@ public sealed class MongoGatePassReadStore(IMongoDatabase database) : IGatePassR
                 }
                 break;
 
+            case WorkerPolicyAcknowledgedEvent e:
+                var workerAck = await _workers.Find(x => x.Id == e.WorkerId).FirstOrDefaultAsync(ct).ConfigureAwait(false);
+                if (workerAck is not null)
+                {
+                    workerAck.PolicyAcknowledgements.RemoveAll(a => a.PolicyDocumentId == e.PolicyDocumentId);
+                    workerAck.PolicyAcknowledgements.Add(new PolicyAckSubDoc
+                    {
+                        PolicyDocumentId = e.PolicyDocumentId,
+                        PolicyVersion = e.PolicyVersion,
+                        PolicyTitle = e.PolicyTitle,
+                        AcknowledgedByActorId = e.ActorId,
+                        AcknowledgedByDisplayName = e.ActorDisplayName,
+                        AcknowledgedAtUtc = e.OccurredAtUtc
+                    });
+                    workerAck.Version = e.Version;
+                    workerAck.UpdatedAtUtc = e.OccurredAtUtc;
+                    await _workers.ReplaceOneAsync(x => x.Id == e.WorkerId, workerAck, upsert, ct).ConfigureAwait(false);
+                }
+                break;
+
             case EquipmentRegisteredEvent e:
                 await _equipment.ReplaceOneAsync(
                     x => x.Id == e.EquipmentId,
@@ -541,6 +626,43 @@ public sealed class MongoGatePassReadStore(IMongoDatabase database) : IGatePassR
                     eq.UpdatedAtUtc = e.OccurredAtUtc;
                     await _equipment.ReplaceOneAsync(x => x.Id == e.EquipmentId, eq, upsert, ct).ConfigureAwait(false);
                 }
+                break;
+
+            case EquipmentPreUseCheckRecordedEvent e:
+                await _equipmentChecks.ReplaceOneAsync(
+                    x => x.CheckId == e.CheckId,
+                    new EquipmentCheckDoc
+                    {
+                        CheckId = e.CheckId,
+                        EquipmentId = e.EquipmentId,
+                        TenantId = e.TenantId.Trim().ToLowerInvariant(),
+                        ContractorOrgId = e.ContractorOrgId.Trim().ToLowerInvariant(),
+                        AllPassed = e.AllPassed,
+                        CriticalFailureDetected = e.CriticalFailureDetected,
+                        ResultingStatus = e.ResultingStatus,
+                        Items = e.Items.Select(i => new ChecklistItemSubDoc
+                        {
+                            Code = i.Code,
+                            Label = i.Label,
+                            Passed = i.Passed,
+                            IsCritical = i.IsCritical,
+                            Notes = i.Notes
+                        }).ToList(),
+                        InspectedByActorId = e.ActorId,
+                        InspectedByDisplayName = e.ActorDisplayName,
+                        InspectedAtUtc = e.OccurredAtUtc
+                    }, upsert, ct).ConfigureAwait(false);
+
+                await _equipment.UpdateOneAsync(
+                    x => x.Id == e.EquipmentId,
+                    Builders<EquipmentDoc>.Update
+                        .Set(x => x.Status, e.ResultingStatus)
+                        .Set(x => x.BadgeVersion, e.BadgeVersion)
+                        .Set(x => x.LastPreUseCheckUtc, e.OccurredAtUtc)
+                        .Set(x => x.LastPreUseCheckPassed, e.AllPassed)
+                        .Set(x => x.Version, e.Version)
+                        .Set(x => x.UpdatedAtUtc, e.OccurredAtUtc),
+                    cancellationToken: ct).ConfigureAwait(false);
                 break;
 
             case CredentialSubmittedEvent e:
@@ -930,6 +1052,22 @@ public sealed class MongoGatePassReadStore(IMongoDatabase database) : IGatePassR
         var docs = await _muster
             .Find(filter)
             .SortByDescending(x => x.CheckedInAtUtc)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+        return docs.Select(d => d.ToView()).ToList();
+    }
+
+    public async Task<IReadOnlyList<EquipmentPreUseCheckView>> GetEquipmentPreUseChecksAsync(
+        string tenantId,
+        Guid equipmentId,
+        int limit = 50,
+        CancellationToken ct = default)
+    {
+        var normTenant = tenantId.Trim().ToLowerInvariant();
+        var docs = await _equipmentChecks
+            .Find(x => x.TenantId == normTenant && x.EquipmentId == equipmentId)
+            .SortByDescending(x => x.InspectedAtUtc)
+            .Limit(limit > 0 ? limit : 50)
             .ToListAsync(ct)
             .ConfigureAwait(false);
         return docs.Select(d => d.ToView()).ToList();

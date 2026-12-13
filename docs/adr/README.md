@@ -21,6 +21,7 @@ This directory captures the architectural and engineering decisions made while m
 | [ADR-0013](0013-expiry-alerts-and-security-hardening.md) | Proactive Expiry Alert Worker (30/14/7/1 Days), Security Headers, and Cross-Tenant Penetration Verification | Accepted | 2026-12-12 |
 | [ADR-0014](0014-opentelemetry-and-grafana-lgtm-observability.md) | OpenTelemetry Instrumentation & Grafana LGTM Observability Stack | Accepted | 2026-12-12 |
 | [ADR-0015](0015-commercial-readiness-identity-webhooks-exports-i18n.md) | Commercial Readiness — Persistent Identity/OIDC, HMAC Webhooks/SMTP, Signed Audit Bundles & Bilingual Localization | Accepted | 2026-12-13 |
+| [ADR-0016](0016-ai-preverification-policy-gating-and-equipment-checklists.md) | AI Document Pre-Verification, Policy Read-Acknowledgement Gating & Daily Equipment Pre-Use Checklists | Accepted | 2026-12-13 |
 
 ## Adding a New ADR
 

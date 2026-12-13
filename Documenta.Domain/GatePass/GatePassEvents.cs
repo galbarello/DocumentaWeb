@@ -224,3 +224,62 @@ public sealed class GateAccessCheckedEvent : GatePassEvent
     public override string ToString() =>
         $"Gate {Direction} {Outcome} for {SubjectScope?.ToString() ?? "Unknown"}:{SubjectId} at {SiteId}/{GateId} (scan {ScanId:N})";
 }
+
+// --- Policy Read-Acknowledgement & Equipment Pre-Use Safety Checklists (Phase 7) ---
+public sealed record PolicyAcknowledgement(
+    Guid PolicyDocumentId,
+    int PolicyVersion,
+    string PolicyTitle,
+    string AcknowledgedByActorId,
+    string AcknowledgedByDisplayName,
+    DateTimeOffset AcknowledgedAtUtc);
+
+public sealed class WorkerPolicyAcknowledgedEvent : GatePassEvent
+{
+    public Guid WorkerId { get; init; }
+    public Guid PolicyDocumentId { get; init; }
+    public int PolicyVersion { get; init; }
+    public string PolicyTitle { get; init; } = string.Empty;
+
+    public override string ToString() =>
+        $"Worker acknowledged Host Policy '{PolicyTitle}' (v{PolicyVersion})";
+}
+
+public sealed record ChecklistItemAnswer(
+    string Code,
+    string Label,
+    bool Passed,
+    bool IsCritical,
+    string? Notes = null);
+
+public sealed record EquipmentPreUseCheckView(
+    Guid CheckId,
+    Guid EquipmentId,
+    string TenantId,
+    string ContractorOrgId,
+    bool AllPassed,
+    bool CriticalFailureDetected,
+    EquipmentStatus ResultingStatus,
+    IReadOnlyList<ChecklistItemAnswer> Items,
+    string InspectedByActorId,
+    string InspectedByDisplayName,
+    DateTimeOffset InspectedAtUtc);
+
+public sealed class EquipmentPreUseCheckRecordedEvent : GatePassEvent
+{
+    public Guid CheckId { get; init; }
+    public Guid EquipmentId { get; init; }
+    public string ContractorOrgId { get; init; } = string.Empty;
+    public bool AllPassed { get; init; }
+    public bool CriticalFailureDetected { get; init; }
+    public EquipmentStatus ResultingStatus { get; init; }
+    public int BadgeVersion { get; init; }
+    public IReadOnlyList<ChecklistItemAnswer> Items { get; init; } = [];
+
+    public override string ToString() =>
+        CriticalFailureDetected
+            ? $"Equipment pre-use checklist FAILED critically — placed on MaintenanceHold (badge v{BadgeVersion})"
+            : AllPassed
+                ? "Equipment pre-use checklist PASSED"
+                : "Equipment pre-use checklist completed with non-critical observations";
+}

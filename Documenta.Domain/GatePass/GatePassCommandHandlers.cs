@@ -27,9 +27,11 @@ public sealed class GatePassCommandHandlers(
         bus.RegisterHandler<RegisterWorkerCommand>(HandleAsync);
         bus.RegisterHandler<ChangeWorkerStatusCommand>(HandleAsync);
         bus.RegisterHandler<GrantWorkerWaiverCommand>(HandleAsync);
+        bus.RegisterHandler<AcknowledgeWorkerPolicyCommand>(HandleAsync);
         bus.RegisterHandler<RegisterEquipmentCommand>(HandleAsync);
         bus.RegisterHandler<ChangeEquipmentStatusCommand>(HandleAsync);
         bus.RegisterHandler<GrantEquipmentWaiverCommand>(HandleAsync);
+        bus.RegisterHandler<RecordEquipmentPreUseCheckCommand>(HandleAsync);
         bus.RegisterHandler<SubmitCredentialCommand>(HandleAsync);
         bus.RegisterHandler<ApproveCredentialCommand>(HandleAsync);
         bus.RegisterHandler<RejectCredentialCommand>(HandleAsync);
@@ -153,6 +155,15 @@ public sealed class GatePassCommandHandlers(
             cmd.WorkerId.ToString(), agg.ContractorOrgId, null, DateTimeOffset.UtcNow), ct).ConfigureAwait(false);
     }
 
+    public async Task HandleAsync(AcknowledgeWorkerPolicyCommand cmd, CancellationToken ct = default)
+    {
+        var agg = await workerRepo.GetByIdAsync(cmd.WorkerId, ct).ConfigureAwait(false);
+        EnsureAggregateTenant(agg.TenantId, cmd.TenantId);
+        EnsureCanSubmitEvidence(cmd.Actor, cmd.TenantId, agg.ContractorOrgId, RuleSubjectScope.Worker);
+        agg.AcknowledgePolicy(cmd.PolicyDocumentId, cmd.PolicyVersion, cmd.PolicyTitle, cmd.Actor);
+        await workerRepo.SaveAsync(agg, cmd.ExpectedVersion, ct).ConfigureAwait(false);
+    }
+
     public async Task HandleAsync(RegisterEquipmentCommand cmd, CancellationToken ct = default)
     {
         EnsureHostAdminOrContractorAdmin(cmd.Actor, cmd.TenantId, cmd.ContractorOrgId);
@@ -184,6 +195,31 @@ public sealed class GatePassCommandHandlers(
         EnsureAggregateTenant(agg.TenantId, cmd.TenantId);
         agg.GrantTemporaryWaiver(cmd.RuleCode, cmd.ExpiresAtUtc, cmd.Justification, cmd.Actor);
         await equipmentRepo.SaveAsync(agg, cmd.ExpectedVersion, ct).ConfigureAwait(false);
+    }
+
+    public async Task HandleAsync(RecordEquipmentPreUseCheckCommand cmd, CancellationToken ct = default)
+    {
+        var agg = await equipmentRepo.GetByIdAsync(cmd.EquipmentId, ct).ConfigureAwait(false);
+        EnsureAggregateTenant(agg.TenantId, cmd.TenantId);
+        EnsureCanInspectEquipment(cmd.Actor, cmd.TenantId, agg.ContractorOrgId);
+        var previousStatus = agg.Status;
+        agg.RecordPreUseCheck(cmd.CheckId, cmd.Items, cmd.Actor);
+        await equipmentRepo.SaveAsync(agg, cmd.ExpectedVersion, ct).ConfigureAwait(false);
+
+        if (agg.Status == EquipmentStatus.MaintenanceHold && previousStatus != EquipmentStatus.MaintenanceHold)
+        {
+            var failedCritical = string.Join(", ", cmd.Items.Where(i => i.IsCritical && !i.Passed).Select(i => i.Label));
+            await _notifications.DispatchAsync(new NotificationPayload(
+                Guid.NewGuid(),
+                cmd.TenantId,
+                NotificationEventType.GateAccessDenied,
+                $"Equipment MaintenanceHold Triggered ({agg.Label})",
+                $"Critical pre-use safety failure on {agg.Label} ({agg.SerialNumber}) reported by {cmd.Actor.DisplayName}: {failedCritical}. Active QR badge invalidated (v{agg.BadgeVersion}).",
+                agg.Id.ToString(),
+                agg.ContractorOrgId,
+                null,
+                DateTimeOffset.UtcNow), ct).ConfigureAwait(false);
+        }
     }
 
     public async Task HandleAsync(SubmitCredentialCommand cmd, CancellationToken ct = default)
@@ -315,6 +351,31 @@ public sealed class GatePassCommandHandlers(
             "Actor '{0}' is not authorized to submit {1} compliance credentials for contractor org '{2}' in tenant '{3}'.",
             actor.ActorId,
             scope,
+            contractorOrgId,
+            tenantId);
+    }
+
+    private static void EnsureCanInspectEquipment(TenantActorContext actor, string tenantId, string contractorOrgId)
+    {
+        if (actor.CanManageHostTenant(tenantId)
+            || actor.CanReviewCompliance(tenantId)
+            || actor.CanScanAtGate(tenantId)
+            || actor.CanManageContractorOrg(tenantId, contractorOrgId))
+        {
+            return;
+        }
+
+        if (actor.HasRole(GatePassRole.ContractorWorker)
+            && string.Equals(actor.ContractorOrgId, contractorOrgId, StringComparison.OrdinalIgnoreCase)
+            && actor.CanAccessTenant(tenantId))
+        {
+            return;
+        }
+
+        throw DomainError.Named(
+            "tenant-forbidden",
+            "Actor '{0}' is not authorized to record pre-use equipment inspections for contractor org '{1}' in tenant '{2}'.",
+            actor.ActorId,
             contractorOrgId,
             tenantId);
     }

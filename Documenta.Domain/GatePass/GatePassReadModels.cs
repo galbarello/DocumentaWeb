@@ -39,7 +39,8 @@ public sealed record WorkerView(
     IReadOnlyList<string> AssignedProfileCodes,
     IReadOnlyList<TemporaryWaiver> Waivers,
     int Version,
-    DateTimeOffset UpdatedAtUtc);
+    DateTimeOffset UpdatedAtUtc,
+    IReadOnlyList<PolicyAcknowledgement>? PolicyAcknowledgements = null);
 
 public sealed record EquipmentView(
     Guid Id,
@@ -53,7 +54,9 @@ public sealed record EquipmentView(
     IReadOnlyList<string> AssignedProfileCodes,
     IReadOnlyList<TemporaryWaiver> Waivers,
     int Version,
-    DateTimeOffset UpdatedAtUtc);
+    DateTimeOffset UpdatedAtUtc,
+    DateTimeOffset? LastPreUseCheckUtc = null,
+    bool? LastPreUseCheckPassed = null);
 
 public sealed record ComplianceCredentialView(
     Guid Id,
@@ -209,6 +212,12 @@ public interface IGatePassReadStore
         string? siteId = null,
         RuleSubjectScope? subjectScope = null,
         CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<EquipmentPreUseCheckView>> GetEquipmentPreUseChecksAsync(
+        string tenantId,
+        Guid equipmentId,
+        int limit = 50,
+        CancellationToken cancellationToken = default);
 }
 
 public sealed class InMemoryGatePassReadStore : IGatePassReadStore
@@ -223,6 +232,7 @@ public sealed class InMemoryGatePassReadStore : IGatePassReadStore
     private readonly Dictionary<Guid, ComplianceCredentialView> _credentials = [];
     private readonly Dictionary<(string TenantId, Guid ScanId), GateLogEntryView> _gateLogs = [];
     private readonly Dictionary<(string TenantId, string SiteId, RuleSubjectScope Scope, string SubjectId), MusterState> _muster = [];
+    private readonly List<EquipmentPreUseCheckView> _equipmentChecks = [];
 
     public event Action? Changed;
 
@@ -237,6 +247,7 @@ public sealed class InMemoryGatePassReadStore : IGatePassReadStore
             _credentials.Clear();
             _gateLogs.Clear();
             _muster.Clear();
+            _equipmentChecks.Clear();
         }
 
         Changed?.Invoke();
@@ -306,6 +317,22 @@ public sealed class InMemoryGatePassReadStore : IGatePassReadStore
                     _workers[e.WorkerId] = w with { Waivers = waivers, Version = e.Version, UpdatedAtUtc = e.OccurredAtUtc };
                     break;
 
+                case WorkerPolicyAcknowledgedEvent e when _workers.TryGetValue(e.WorkerId, out var w):
+                    var existingAcks = w.PolicyAcknowledgements ?? [];
+                    var acks = existingAcks
+                        .Where(a => a.PolicyDocumentId != e.PolicyDocumentId)
+                        .Append(new PolicyAcknowledgement(
+                            e.PolicyDocumentId, e.PolicyVersion, e.PolicyTitle, e.ActorId, e.ActorDisplayName, e.OccurredAtUtc))
+                        .OrderByDescending(a => a.AcknowledgedAtUtc)
+                        .ToList();
+                    _workers[e.WorkerId] = w with
+                    {
+                        PolicyAcknowledgements = acks,
+                        Version = e.Version,
+                        UpdatedAtUtc = e.OccurredAtUtc
+                    };
+                    break;
+
                 case EquipmentRegisteredEvent e:
                     _equipment[e.EquipmentId] = new EquipmentView(
                         e.EquipmentId, e.TenantId, e.ContractorOrgId, e.AssetCategory, e.SerialNumber, e.Label,
@@ -326,6 +353,34 @@ public sealed class InMemoryGatePassReadStore : IGatePassReadStore
                         .Append(new TemporaryWaiver(e.RuleCode, e.ExpiresAtUtc, e.Justification, e.ActorId, e.ActorDisplayName, e.OccurredAtUtc))
                         .ToList();
                     _equipment[e.EquipmentId] = eq with { Waivers = eqWaivers, Version = e.Version, UpdatedAtUtc = e.OccurredAtUtc };
+                    break;
+
+                case EquipmentPreUseCheckRecordedEvent e:
+                    _equipmentChecks.RemoveAll(c => c.CheckId == e.CheckId);
+                    _equipmentChecks.Add(new EquipmentPreUseCheckView(
+                        e.CheckId,
+                        e.EquipmentId,
+                        e.TenantId,
+                        e.ContractorOrgId,
+                        e.AllPassed,
+                        e.CriticalFailureDetected,
+                        e.ResultingStatus,
+                        e.Items,
+                        e.ActorId,
+                        e.ActorDisplayName,
+                        e.OccurredAtUtc));
+                    if (_equipment.TryGetValue(e.EquipmentId, out var checkedEq))
+                    {
+                        _equipment[e.EquipmentId] = checkedEq with
+                        {
+                            Status = e.ResultingStatus,
+                            BadgeVersion = e.BadgeVersion,
+                            LastPreUseCheckUtc = e.OccurredAtUtc,
+                            LastPreUseCheckPassed = e.AllPassed,
+                            Version = e.Version,
+                            UpdatedAtUtc = e.OccurredAtUtc
+                        };
+                    }
                     break;
 
                 case CredentialSubmittedEvent e:
@@ -712,6 +767,24 @@ public sealed class InMemoryGatePassReadStore : IGatePassReadStore
             return Task.FromResult(list);
         }
     }
+
+    public Task<IReadOnlyList<EquipmentPreUseCheckView>> GetEquipmentPreUseChecksAsync(
+        string tenantId,
+        Guid equipmentId,
+        int limit = 50,
+        CancellationToken ct = default)
+    {
+        var normTenant = tenantId.Trim().ToLowerInvariant();
+        lock (_lock)
+        {
+            IReadOnlyList<EquipmentPreUseCheckView> list = _equipmentChecks
+                .Where(c => string.Equals(c.TenantId, normTenant, StringComparison.OrdinalIgnoreCase) && c.EquipmentId == equipmentId)
+                .OrderByDescending(c => c.InspectedAtUtc)
+                .Take(limit > 0 ? limit : 50)
+                .ToList();
+            return Task.FromResult(list);
+        }
+    }
 }
 
 public sealed class GatePassReadModelProjector(IGatePassReadStore readStore)
@@ -729,10 +802,12 @@ public sealed class GatePassReadModelProjector(IGatePassReadStore readStore)
         bus.RegisterHandler<WorkerProfilesAssignedEvent>((e, ct) => readStore.ApplyEventAsync(e, ct));
         bus.RegisterHandler<WorkerStatusChangedEvent>((e, ct) => readStore.ApplyEventAsync(e, ct));
         bus.RegisterHandler<WorkerWaiverGrantedEvent>((e, ct) => readStore.ApplyEventAsync(e, ct));
+        bus.RegisterHandler<WorkerPolicyAcknowledgedEvent>((e, ct) => readStore.ApplyEventAsync(e, ct));
         bus.RegisterHandler<EquipmentRegisteredEvent>((e, ct) => readStore.ApplyEventAsync(e, ct));
         bus.RegisterHandler<EquipmentProfilesAssignedEvent>((e, ct) => readStore.ApplyEventAsync(e, ct));
         bus.RegisterHandler<EquipmentStatusChangedEvent>((e, ct) => readStore.ApplyEventAsync(e, ct));
         bus.RegisterHandler<EquipmentWaiverGrantedEvent>((e, ct) => readStore.ApplyEventAsync(e, ct));
+        bus.RegisterHandler<EquipmentPreUseCheckRecordedEvent>((e, ct) => readStore.ApplyEventAsync(e, ct));
         bus.RegisterHandler<CredentialSubmittedEvent>((e, ct) => readStore.ApplyEventAsync(e, ct));
         bus.RegisterHandler<CredentialApprovedEvent>((e, ct) => readStore.ApplyEventAsync(e, ct));
         bus.RegisterHandler<CredentialRejectedEvent>((e, ct) => readStore.ApplyEventAsync(e, ct));
