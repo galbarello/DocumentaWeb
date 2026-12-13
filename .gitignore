@@ -484,3 +484,6 @@ $RECYCLE.BIN/
 # Local Docker environment secrets
 .env
 .env.local
+
+# Raw performance stress-test artifacts (baseline.json and reports remain tracked)
+perf/results/

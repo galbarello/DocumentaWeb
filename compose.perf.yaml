@@ -1,0 +1,50 @@
+# Performance & stress testing overlay matching production resource limits (compose.prod.yaml).
+# Usage:
+#   ./perf/scripts/run-perf-suite.sh
+# Or manually:
+#   docker compose -f compose.yaml -f compose.perf.yaml up -d --build --wait
+#   docker compose -f compose.yaml -f compose.perf.yaml --profile perf run --rm k6 run /scripts/03-mixed-capacity-breakpoint.js
+services:
+  mongo:
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+
+  minio:
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+
+  web:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Auth__EnableDemoSignIn: "false"
+      Auth__Jwt__AccessTokenMinutes: "60"
+      Auth__Jwt__SigningKey: "perf-benchmark-only-signing-key-not-for-production-use-0123456789"
+      Logging__LogLevel__Default: "Warning"
+      Logging__LogLevel__Documenta.Http: "Information"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+
+  k6:
+    image: grafana/k6:0.54.0
+    profiles:
+      - perf
+    depends_on:
+      web:
+        condition: service_healthy
+    environment:
+      BASE_URL: "http://web:8080"
+      FIXTURE_PATH: "/results/fixture.json"
+    volumes:
+      - ./perf/k6:/scripts:ro
+      - ./perf/results:/results
+    networks:
+      - documenta-net
