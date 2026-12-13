@@ -29,6 +29,11 @@ internal sealed class MongoIndexInitializer(
             await signingKeyStore.EnsureIndexesAsync(cancellationToken).ConfigureAwait(false);
         }
 
+        if (services.GetService<MongoExpiryAlertStore>() is { } expiryAlertStore)
+        {
+            await expiryAlertStore.EnsureIndexesAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         logger.LogInformation("MongoDB indexes are ready.");
     }
 

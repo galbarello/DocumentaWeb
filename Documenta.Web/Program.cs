@@ -68,6 +68,8 @@ if (usesMongo)
     builder.Services.AddSingleton<IGatePassReadStore>(sp => sp.GetRequiredService<MongoGatePassReadStore>());
     builder.Services.AddSingleton(sp => new MongoTenantSigningKeyStore(sp.GetRequiredService<IMongoDatabase>()));
     builder.Services.AddSingleton<ITenantSigningKeyStore>(sp => sp.GetRequiredService<MongoTenantSigningKeyStore>());
+    builder.Services.AddSingleton(sp => new MongoExpiryAlertStore(sp.GetRequiredService<IMongoDatabase>()));
+    builder.Services.AddSingleton<IExpiryAlertStore>(sp => sp.GetRequiredService<MongoExpiryAlertStore>());
     builder.Services.AddHostedService<MongoIndexInitializer>();
 }
 else
@@ -77,6 +79,7 @@ else
     builder.Services.AddSingleton<IRefreshTokenStore, InMemoryRefreshTokenStore>();
     builder.Services.AddSingleton<IGatePassReadStore, InMemoryGatePassReadStore>();
     builder.Services.AddSingleton<ITenantSigningKeyStore, InMemoryTenantSigningKeyStore>();
+    builder.Services.AddSingleton<IExpiryAlertStore, InMemoryExpiryAlertStore>();
 }
 
 var blobOptions = builder.Configuration.GetSection(BlobStorageOptions.SectionName).Get<BlobStorageOptions>() ?? new BlobStorageOptions();
@@ -171,9 +174,13 @@ builder.Services.AddSingleton<GateQrTokenService>();
 builder.Services.AddSingleton<GateCheckCommandHandlers>();
 builder.Services.AddSingleton<GateCheckService>();
 builder.Services.AddSingleton<GateQrRenderer>();
+var expiryAlertOptions = builder.Configuration.GetSection(ExpiryAlertOptions.SectionName).Get<ExpiryAlertOptions>() ?? new ExpiryAlertOptions();
+builder.Services.AddSingleton(expiryAlertOptions);
+builder.Services.AddSingleton<ExpiryAlertEvaluator>();
 builder.Services.AddSingleton<SampleDataSeeder>();
 builder.Services.AddSingleton<GatePassSampleSeeder>();
 builder.Services.AddHostedService<DocumentProjectionInitializer>();
+builder.Services.AddHostedService<ExpiryAlertBackgroundService>();
 
 var app = builder.Build();
 
@@ -187,6 +194,20 @@ if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
 }
+
+// Baseline HTTP security headers (preserve camera=(self) for PWA QR scanner & evidence upload)
+app.Use(async (context, next) =>
+{
+    context.Response.OnStarting(() =>
+    {
+        context.Response.Headers.TryAdd("X-Content-Type-Options", "nosniff");
+        context.Response.Headers.TryAdd("X-Frame-Options", "DENY");
+        context.Response.Headers.TryAdd("Referrer-Policy", "no-referrer");
+        context.Response.Headers.TryAdd("Permissions-Policy", "camera=(self), geolocation=(), microphone=()");
+        return Task.CompletedTask;
+    });
+    await next();
+});
 
 app.UseAuthentication();
 app.UseAuthorization();

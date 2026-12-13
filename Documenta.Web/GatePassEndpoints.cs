@@ -417,6 +417,48 @@ internal static class GatePassEndpoints
                 credentialId, tenantId, req.ExpectedVersion ?? current.Version, req.Reason, actor), ct);
             return Results.Ok(await readStore.GetCredentialByIdAsync(tenantId, credentialId, ct));
         })).DisableAntiforgery();
+
+        // --- Proactive Expiry Alerts (30 / 14 / 7 / 1 Days + Expired) ---
+        tenants.MapGet("/alerts/expiry", (
+            string tenantId,
+            string? contractorOrgId,
+            ExpiryAlertBucket? bucket,
+            bool? includeAcknowledged,
+            HttpContext http,
+            IExpiryAlertStore alertStore,
+            CancellationToken ct) => ExecuteAsync(async () =>
+        {
+            var actor = http.User.ToTenantActorContext();
+            TenantAuthorizationGuard.EnsureTenantAccess(actor, tenantId);
+            var effectiveOrg = ResolveEffectiveContractorOrgFilter(actor, tenantId, contractorOrgId);
+            var alerts = await alertStore.GetAlertsAsync(
+                tenantId, effectiveOrg, bucket, includeAcknowledged ?? false, ct);
+            return Results.Ok(alerts);
+        }));
+
+        tenants.MapPost("/alerts/expiry/sweep", (
+            string tenantId,
+            HttpContext http,
+            ExpiryAlertEvaluator evaluator,
+            CancellationToken ct) => ExecuteAsync(async () =>
+        {
+            var actor = http.User.ToTenantActorContext();
+            TenantAuthorizationGuard.EnsureComplianceReviewer(actor, tenantId);
+            var result = await evaluator.SweepTenantAsync(tenantId, ct: ct);
+            return Results.Ok(result);
+        })).DisableAntiforgery();
+
+        tenants.MapPost("/alerts/expiry/{alertId:guid}/acknowledge", (
+            string tenantId,
+            Guid alertId,
+            HttpContext http,
+            ExpiryAlertEvaluator evaluator,
+            CancellationToken ct) => ExecuteAsync(async () =>
+        {
+            var actor = http.User.ToTenantActorContext();
+            var updated = await evaluator.AcknowledgeAsync(tenantId, alertId, actor, ct);
+            return Results.Ok(updated);
+        })).DisableAntiforgery();
     }
 
     private static async Task<int> ResolveProfileVersionAsync(
@@ -483,6 +525,10 @@ internal static class GatePassEndpoints
         catch (DomainError ex) when (ex.Name == "tenant-forbidden")
         {
             return Results.Json(new { Code = ex.Name, Error = ex.Message }, statusCode: StatusCodes.Status403Forbidden);
+        }
+        catch (DomainError ex) when (ex.Name == "alert-not-found")
+        {
+            return Results.NotFound(new { Code = ex.Name, Error = ex.Message });
         }
         catch (DomainError ex) when (ex.Name is "four-eyes-violation" or "clearance-denied")
         {

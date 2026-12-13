@@ -86,6 +86,8 @@ public class BlazorUiTests
             new Repository<ComplianceCredentialAggregate>(store));
         gatePassHandlers.RegisterOn(bus);
         var clearanceEvaluator = new ClearanceEvaluator(gatePassStore);
+        var expiryAlertStore = new InMemoryExpiryAlertStore();
+        var expiryAlertEvaluator = new ExpiryAlertEvaluator(gatePassStore, expiryAlertStore);
 
         var actor = currentActor ?? ActorContext.System;
         ctx.Services.AddSingleton<IBus>(bus);
@@ -95,6 +97,8 @@ public class BlazorUiTests
         ctx.Services.AddSingleton(readStore);
         ctx.Services.AddSingleton<IDocumentReadStore>(readStore);
         ctx.Services.AddSingleton<IGatePassReadStore>(gatePassStore);
+        ctx.Services.AddSingleton<IExpiryAlertStore>(expiryAlertStore);
+        ctx.Services.AddSingleton(expiryAlertEvaluator);
         ctx.Services.AddSingleton(clearanceEvaluator);
         ctx.Services.AddSingleton(timeTravel);
         ctx.Services.AddSingleton(new DocumentDiffService(timeTravel));

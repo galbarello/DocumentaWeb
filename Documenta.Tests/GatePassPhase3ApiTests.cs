@@ -143,6 +143,8 @@ public class GatePassPhase3ApiTests
         builder.Services.AddSingleton<IEventStore>(eventStore);
         builder.Services.AddSingleton<IGatePassReadStore>(readStore);
         builder.Services.AddSingleton<ITenantSigningKeyStore>(keyStore);
+        builder.Services.AddSingleton<IExpiryAlertStore, InMemoryExpiryAlertStore>();
+        builder.Services.AddSingleton<ExpiryAlertEvaluator>();
         builder.Services.AddSingleton(typeof(IRepository<>), typeof(Repository<>));
         builder.Services.AddSingleton<ClearanceEvaluator>();
         builder.Services.AddSingleton<GateQrTokenService>();
