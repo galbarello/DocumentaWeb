@@ -78,8 +78,10 @@ public sealed class GateCheckService(
     IGatePassReadStore readStore,
     ClearanceEvaluator clearanceEvaluator,
     GateQrTokenService tokenService,
-    IEventStore eventStore)
+    IEventStore eventStore,
+    INotificationDispatcher? notifications = null)
 {
+    private readonly INotificationDispatcher _notifications = notifications ?? NullNotificationDispatcher.Instance;
     public Task<GateScanResponse> ScanAsync(
         string tenantId,
         GateScanRequest request,
@@ -379,6 +381,20 @@ public sealed class GateCheckService(
             new KeyValuePair<string, object?>("tenant_id", normTenant),
             new KeyValuePair<string, object?>("mode", "online"),
             new KeyValuePair<string, object?>("outcome", outcome));
+
+        if (!isGranted)
+        {
+            await _notifications.DispatchAsync(new NotificationPayload(
+                Guid.NewGuid(),
+                normTenant,
+                NotificationEventType.GateAccessDenied,
+                $"Gate Access Denied ({normSite}/{request.GateId})",
+                $"{resolvedLabel} was denied {request.Direction} at {normSite}/{request.GateId}: {string.Join("; ", evalDeficiencies.Select(d => d.Reason))}",
+                verifiedGuid.ToString(),
+                resolvedOrg,
+                new Dictionary<string, string> { ["siteId"] = normSite, ["gateId"] = request.GateId.Trim() },
+                now), ct).ConfigureAwait(false);
+        }
 
         return response;
     }

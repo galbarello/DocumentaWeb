@@ -1,0 +1,257 @@
+@page "/host/users"
+@inject ITenantDirectory Directory
+@inject InvitationService Invitations
+@inject ICurrentActorService ActorService
+
+<PageTitle>Users & Invitations — Documenta GatePass</PageTitle>
+
+@if (!CanManageUsers)
+{
+    <div class="empty-state">
+        <h2>Host Administrator Access Required</h2>
+        <p class="muted">Only Host Administrators or Platform Administrators can manage users and send onboarding invitations.</p>
+        <a class="btn btn-primary" href="/login">Sign In as HostAdmin</a>
+    </div>
+}
+else
+{
+    <div class="page-header">
+        <div>
+            <h1>Users &amp; Onboarding Invitations</h1>
+            <p class="muted">Tenant <strong>@_tenantId</strong> &middot; Generate single-use contractor or staff onboarding links and manage account status.</p>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_feedback))
+    {
+        <div class="alert alert-success" role="status">
+            <span>@_feedback</span>
+            <button type="button" class="btn-icon" @onclick="() => _feedback = null">✕</button>
+        </div>
+    }
+
+    @if (!string.IsNullOrEmpty(_createdInvitePath))
+    {
+        <div class="panel" style="margin-bottom: 16px; border-color: var(--success-border);">
+            <strong>Single-Use Onboarding Link (shown once):</strong>
+            <div style="margin-top: 6px; font-family: var(--font-mono); font-size: 13px; word-break: break-all;">
+                <a href="@_createdInvitePath">@_createdInvitePath</a>
+            </div>
+        </div>
+    }
+
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="alert alert-error" role="alert">@_error</div>
+    }
+
+    <div class="panel" style="margin-bottom: 18px;">
+        <div class="panel-header">
+            <h2 style="margin: 0; font-size: 15px;">Create Onboarding Invitation</h2>
+        </div>
+        <div class="doc-grid" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));">
+            <div class="form-group">
+                <label class="form-label" for="inv-email">Email</label>
+                <input id="inv-email" class="input" @bind="_email" placeholder="safety@contractor.com" />
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="inv-name">Full Name</label>
+                <input id="inv-name" class="input" @bind="_displayName" placeholder="Laura Silva" />
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="inv-role">Role</label>
+                <select id="inv-role" class="select" @bind="_selectedRole">
+                    <option value="@GatePassRole.ContractorAdmin">ContractorAdmin</option>
+                    <option value="@GatePassRole.ContractorWorker">ContractorWorker</option>
+                    <option value="@GatePassRole.GateController">GateController</option>
+                    <option value="@GatePassRole.HostComplianceReviewer">HostComplianceReviewer</option>
+                    <option value="@GatePassRole.HostAdmin">HostAdmin</option>
+                    <option value="@GatePassRole.Auditor">Auditor</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="inv-org">Contractor Org ID (required for contractors)</label>
+                <input id="inv-org" class="input" @bind="_contractorOrgId" placeholder="apex-contractors" />
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="inv-site">Assigned Site ID (optional)</label>
+                <input id="inv-site" class="input" @bind="_assignedSiteId" placeholder="plant-north" />
+            </div>
+        </div>
+        <button type="button" class="btn btn-primary" @onclick="CreateInvitationAsync" disabled="@_busy">
+            @(_busy ? "Creating..." : "+ Generate Single-Use Invite Link")
+        </button>
+    </div>
+
+    <div class="panel" style="margin-bottom: 18px;">
+        <div class="panel-header">
+            <h2 style="margin: 0; font-size: 15px;">Registered Accounts (@_users.Count)</h2>
+        </div>
+        <div class="doc-grid">
+            @foreach (var user in _users)
+            {
+                <div class="doc-card" style="cursor: default;">
+                    <div class="doc-card-head">
+                        <span class="badge @(user.IsActive ? "badge-published" : "badge-overdue")">@(user.IsActive ? "Active" : "Deactivated")</span>
+                        <span class="version-badge">@user.Username</span>
+                    </div>
+                    <h3 class="doc-card-title" style="margin-bottom: 4px;">@user.DisplayName</h3>
+                    <div class="muted" style="font-size: 12px; margin-bottom: 8px;">
+                        Roles: <strong>@string.Join(", ", user.GatePassRoles)</strong>
+                        @if (!string.IsNullOrWhiteSpace(user.ContractorOrgId))
+                        {
+                            <span> &middot; Org: <code>@user.ContractorOrgId</code></span>
+                        }
+                    </div>
+                    @if (!string.Equals(user.Username, ActorService.TenantActor.ActorId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        <button type="button" class="btn btn-sm" @onclick="() => ToggleUserActiveAsync(user)" disabled="@_busy">
+                            @(user.IsActive ? "Deactivate" : "Reactivate")
+                        </button>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="panel">
+        <div class="panel-header">
+            <h2 style="margin: 0; font-size: 15px;">Invitations (@_invitations.Count)</h2>
+        </div>
+        @if (_invitations.Count == 0)
+        {
+            <p class="muted" style="margin: 0;">No invitations issued yet.</p>
+        }
+        else
+        {
+            <div style="display: grid; gap: 8px;">
+                @foreach (var inv in _invitations)
+                {
+                    <div class="doc-card" style="cursor: default; padding: 12px 14px;">
+                        <div class="doc-card-head" style="margin-bottom: 4px;">
+                            <div>
+                                <strong>@inv.TargetDisplayName</strong> <span class="muted">(@inv.Email)</span>
+                            </div>
+                            <span class="badge @(inv.IsUsable(DateTimeOffset.UtcNow) ? "badge-inreview" : inv.RedeemedAtUtc is not null ? "badge-published" : "badge-archived")">
+                                @(inv.IsRevoked ? "Revoked" : inv.RedeemedAtUtc is not null ? $"Redeemed ({inv.RedeemedByUsername})" : inv.ExpiresAtUtc <= DateTimeOffset.UtcNow ? "Expired" : "Pending")
+                            </span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+                            <span class="muted" style="font-size: 12px;">
+                                Roles: @string.Join(", ", inv.GatePassRoles) &middot; Expires @inv.ExpiresAtUtc.ToString("yyyy-MM-dd HH:mm") UTC
+                            </span>
+                            @if (inv.IsUsable(DateTimeOffset.UtcNow))
+                            {
+                                <button type="button" class="btn btn-sm" @onclick="() => RevokeInviteAsync(inv.Id)" disabled="@_busy">Revoke</button>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private string _tenantId = GatePassSampleSeeder.DefaultTenantId;
+    private IReadOnlyList<ManagedUserAccount> _users = [];
+    private IReadOnlyList<UserInvitation> _invitations = [];
+
+    private string _email = string.Empty;
+    private string _displayName = string.Empty;
+    private GatePassRole _selectedRole = GatePassRole.ContractorAdmin;
+    private string _contractorOrgId = string.Empty;
+    private string _assignedSiteId = string.Empty;
+
+    private bool _busy;
+    private string? _feedback;
+    private string? _error;
+    private string? _createdInvitePath;
+
+    private bool CanManageUsers =>
+        ActorService.IsAuthenticated && ActorService.TenantActor.CanManageHostTenant(_tenantId);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ActorService.RefreshAsync();
+        _tenantId = ActorService.TenantActor.TenantId
+            ?? ActorService.TenantActor.AuthorizedTenantIds.FirstOrDefault()
+            ?? GatePassSampleSeeder.DefaultTenantId;
+
+        if (CanManageUsers)
+        {
+            await RefreshAsync();
+        }
+    }
+
+    private async Task RefreshAsync()
+    {
+        _users = await Directory.GetUsersForTenantAsync(_tenantId);
+        _invitations = await Directory.GetInvitationsForTenantAsync(_tenantId);
+    }
+
+    private async Task CreateInvitationAsync()
+    {
+        _error = null;
+        _feedback = null;
+        _createdInvitePath = null;
+        _busy = true;
+        try
+        {
+            var created = await Invitations.CreateAsync(
+                _tenantId,
+                _email,
+                _displayName,
+                [_selectedRole],
+                string.IsNullOrWhiteSpace(_contractorOrgId) ? null : _contractorOrgId,
+                string.IsNullOrWhiteSpace(_assignedSiteId) ? null : _assignedSiteId,
+                72,
+                ActorService.TenantActor);
+
+            _createdInvitePath = created.InvitePath;
+            _feedback = $"Created single-use invitation for {created.Invitation.TargetDisplayName}.";
+            _email = string.Empty;
+            _displayName = string.Empty;
+            await RefreshAsync();
+        }
+        catch (DomainError ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ToggleUserActiveAsync(ManagedUserAccount user)
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            await Directory.SetUserActiveAsync(_tenantId, user.Username, !user.IsActive);
+            _feedback = $"{user.Username} is now {(!user.IsActive ? "Active" : "Deactivated")}.";
+            await RefreshAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task RevokeInviteAsync(Guid id)
+    {
+        _busy = true;
+        try
+        {
+            await Directory.RevokeInvitationAsync(_tenantId, id);
+            _feedback = "Invitation revoked.";
+            await RefreshAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

@@ -13,14 +13,18 @@ public sealed record AuthenticatedUser(
 public sealed class UserDirectory
 {
     private readonly IReadOnlyList<LocalUserAccount> _accounts;
+    private readonly ITenantDirectory? _tenantDirectory;
     private readonly ConcurrentDictionary<string, string> _derivedHashes = new(StringComparer.OrdinalIgnoreCase);
 
     public bool DemoSignInEnabled { get; }
+    public bool OidcEnabled { get; }
 
-    public UserDirectory(AuthOptions options)
+    public UserDirectory(AuthOptions options, ITenantDirectory? tenantDirectory = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         DemoSignInEnabled = options.EnableDemoSignIn;
+        OidcEnabled = options.Oidc.Enabled && !string.IsNullOrWhiteSpace(options.Oidc.Authority);
+        _tenantDirectory = tenantDirectory;
         _accounts = options.Users.Count > 0 ? options.Users : AuthOptions.DefaultDemoUsers;
     }
 
@@ -35,6 +39,21 @@ public sealed class UserDirectory
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password))
         {
             return null;
+        }
+
+        if (_tenantDirectory is not null)
+        {
+            var managed = _tenantDirectory.FindUserAsync(username).GetAwaiter().GetResult();
+            if (managed is not null)
+            {
+                if (!managed.IsActive || string.IsNullOrEmpty(managed.PasswordHash)
+                    || !Pbkdf2PasswordHasher.VerifyPassword(managed.PasswordHash, password))
+                {
+                    return null;
+                }
+
+                return ToAuthenticatedUser(managed);
+            }
         }
 
         var match = _accounts.FirstOrDefault(u =>
@@ -75,6 +94,15 @@ public sealed class UserDirectory
         if (string.IsNullOrWhiteSpace(actorId))
         {
             return null;
+        }
+
+        if (_tenantDirectory is not null)
+        {
+            var managed = _tenantDirectory.FindUserAsync(actorId).GetAwaiter().GetResult();
+            if (managed is not null)
+            {
+                return managed.IsActive ? ToAuthenticatedUser(managed) : null;
+            }
         }
 
         var match = _accounts.FirstOrDefault(u =>
@@ -162,6 +190,23 @@ public sealed class UserDirectory
     }
 
     private static AuthenticatedUser ToAuthenticatedUser(LocalUserAccount account)
+    {
+        var actorId = account.Username.Trim().ToLowerInvariant();
+        var actor = new ActorContext(actorId, account.DisplayName, account.Role);
+        var roles = new HashSet<GatePassRole>(account.GatePassRoles);
+        var tenantActor = new TenantActorContext(
+            actorId,
+            account.DisplayName,
+            account.TenantId,
+            account.ContractorOrgId,
+            account.AssignedSiteId,
+            account.AuthorizedTenantIds.ToList(),
+            roles);
+
+        return new AuthenticatedUser(actor, tenantActor);
+    }
+
+    public static AuthenticatedUser ToAuthenticatedUser(ManagedUserAccount account)
     {
         var actorId = account.Username.Trim().ToLowerInvariant();
         var actor = new ActorContext(actorId, account.DisplayName, account.Role);

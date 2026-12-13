@@ -13,6 +13,7 @@ using Documenta.Web;
 using Documenta.Web.Auth;
 using Documenta.Web.Components.Layout;
 using Documenta.Web.Components.Pages;
+using Documenta.Web.Localization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
 using NUnit.Framework;
@@ -220,6 +221,7 @@ public class GatePassPhase4UiTests
         ctx.Services.AddSingleton(seeder);
         ctx.Services.AddSingleton(new StorageRuntimeInfo("InMemory", false));
         ctx.Services.AddSingleton<ICurrentActorService>(actorService);
+        ctx.Services.AddSingleton<IUiLocalizer, UiLocalizer>();
         ctx.Services.AddSingleton(new UserDirectory(new AuthOptions()));
 
         return new TestHarness(

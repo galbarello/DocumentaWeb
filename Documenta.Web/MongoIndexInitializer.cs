@@ -34,6 +34,18 @@ internal sealed class MongoIndexInitializer(
             await expiryAlertStore.EnsureIndexesAsync(cancellationToken).ConfigureAwait(false);
         }
 
+        if (services.GetService<MongoTenantDirectory>() is { } tenantDirectory)
+        {
+            await tenantDirectory.EnsureIndexesAsync(cancellationToken).ConfigureAwait(false);
+            var authOptions = services.GetRequiredService<AuthOptions>();
+            await tenantDirectory.SeedFromOptionsIfEmptyAsync(authOptions, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (services.GetService<MongoWebhookStore>() is { } webhookStore)
+        {
+            await webhookStore.EnsureIndexesAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         logger.LogInformation("MongoDB indexes are ready.");
     }
 

@@ -43,6 +43,15 @@
             <button type="submit" class="btn btn-primary" style="width: 100%;">Sign In</button>
         </form>
 
+        @if (Directory.OidcEnabled)
+        {
+            <div style="margin-top: 10px;">
+                <a class="btn" style="width: 100%; text-align: center;" href="/auth/oidc-login?returnUrl=@Uri.EscapeDataString(_returnUrl)">
+                    Sign In with Enterprise SSO (OIDC)
+                </a>
+            </div>
+        }
+
         @if (_demoAccounts.Count > 0)
         {
             <div class="demo-section">
