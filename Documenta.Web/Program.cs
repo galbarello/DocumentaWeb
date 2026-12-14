@@ -59,6 +59,8 @@ apiV1.MapCommercialApiV1(ServiceCollectionExtensions.ApiAuthSchemes);
 apiV1.MapPhase7ApiV1(ServiceCollectionExtensions.ApiAuthSchemes);
 apiV1.MapByoaiApiV1(ServiceCollectionExtensions.ApiAuthSchemes);
 apiV1.MapLatamApiV1(ServiceCollectionExtensions.ApiAuthSchemes);
+apiV1.MapLatamL2ApiV1(ServiceCollectionExtensions.ApiAuthSchemes);
+app.MapWhatsAppWebhook();
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
