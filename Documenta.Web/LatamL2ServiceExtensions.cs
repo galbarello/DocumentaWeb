@@ -13,11 +13,13 @@ internal static class LatamL2ServiceExtensions
         {
             builder.Services.AddSingleton<IWhatsAppContactStore>(sp => new MongoWhatsAppContactStore(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
             builder.Services.AddSingleton<IWhatsAppMessageDeduper>(sp => new MongoWhatsAppMessageDeduper(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
+            builder.Services.AddSingleton<IWhatsAppSessionStore>(sp => new MongoWhatsAppSessionStore(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
         }
         else
         {
             builder.Services.AddSingleton<IWhatsAppContactStore, InMemoryWhatsAppContactStore>();
             builder.Services.AddSingleton<IWhatsAppMessageDeduper, InMemoryWhatsAppMessageDeduper>();
+            builder.Services.AddSingleton<IWhatsAppSessionStore, InMemoryWhatsAppSessionStore>();
         }
 
         builder.Services.AddHttpClient("DocumentaWhatsAppMedia")
@@ -38,6 +40,8 @@ internal static class LatamL2ServiceExtensions
                     sp.GetRequiredService<Documenta.Infrastructure.Storage.Blobs.BlobStorageOptions>().MaxFileSizeBytes,
                     cfg.GetSection("WhatsApp:MediaHostSuffixes").Get<string[]>());
         });
+        builder.Services.AddSingleton<WhatsAppConversationEngine>();
+        builder.Services.AddSingleton<WhatsAppNotificationBridge>();
         builder.Services.AddSingleton<WhatsAppIngestService>();
         builder.Services.AddHostedService<WhatsAppIngestWorker>();
 

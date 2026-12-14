@@ -15,6 +15,14 @@ public enum WhatsAppIntent { Help, Status, Qr, DueDates, Unknown }
 public interface IWhatsAppSender
 {
     Task SendTextAsync(string toPhone, string text, CancellationToken ct = default);
+
+    Task SendTemplateAsync(
+        string toPhone,
+        string templateName,
+        string languageCode,
+        IReadOnlyList<string> bodyParameters,
+        CancellationToken ct = default) =>
+        SendTextAsync(toPhone, $"[template:{templateName}:{languageCode}] {string.Join(" | ", bodyParameters)}", ct);
 }
 
 public sealed class LoggingWhatsAppSender(ILogger<LoggingWhatsAppSender> logger) : IWhatsAppSender
@@ -24,6 +32,20 @@ public sealed class LoggingWhatsAppSender(ILogger<LoggingWhatsAppSender> logger)
         if (logger.IsEnabled(LogLevel.Information))
         {
             logger.LogInformation("WhatsApp outbound (not configured, logged only) to {Phone}: {Length} chars", toPhone, text.Length);
+        }
+        return Task.CompletedTask;
+    }
+
+    public Task SendTemplateAsync(
+        string toPhone,
+        string templateName,
+        string languageCode,
+        IReadOnlyList<string> bodyParameters,
+        CancellationToken ct = default)
+    {
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation("WhatsApp template outbound (logged only) to {Phone}: {Template} ({Language})", toPhone, templateName, languageCode);
         }
         return Task.CompletedTask;
     }
@@ -45,6 +67,87 @@ public sealed class CloudApiWhatsAppSender(HttpClient http, string phoneNumberId
         req.Content = new StringContent(payload, Encoding.UTF8, "application/json");
         using var resp = await http.SendAsync(req, ct).ConfigureAwait(false);
         resp.EnsureSuccessStatusCode();
+    }
+
+    public async Task SendTemplateAsync(
+        string toPhone,
+        string templateName,
+        string languageCode,
+        IReadOnlyList<string> bodyParameters,
+        CancellationToken ct = default)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Post, $"https://graph.facebook.com/v21.0/{phoneNumberId}/messages");
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        var payload = JsonSerializer.Serialize(new
+        {
+            messaging_product = "whatsapp",
+            to = toPhone,
+            type = "template",
+            template = new
+            {
+                name = templateName,
+                language = new { code = languageCode },
+                components = new[]
+                {
+                    new
+                    {
+                        type = "body",
+                        parameters = bodyParameters.Select(p => new { type = "text", text = p }).ToArray()
+                    }
+                }
+            }
+        });
+        req.Content = new StringContent(payload, Encoding.UTF8, "application/json");
+        using var resp = await http.SendAsync(req, ct).ConfigureAwait(false);
+        resp.EnsureSuccessStatusCode();
+    }
+}
+
+/// <summary>
+/// Dispatches proactive WhatsApp template alerts on reviewer rejections (24h window safe).
+/// Degrades gracefully to structured logging when an approved template name is not configured.
+/// </summary>
+public sealed class WhatsAppNotificationBridge(
+    WhatsAppContactDirectory directory,
+    IWhatsAppSender sender,
+    IConfiguration configuration,
+    ILogger<WhatsAppNotificationBridge> logger)
+{
+    public async Task NotifyRejectionAsync(NotificationPayload payload, CancellationToken ct = default)
+    {
+        if (payload.EventType != NotificationEventType.CredentialRejected
+            || string.IsNullOrWhiteSpace(payload.ContractorOrgId))
+        {
+            return;
+        }
+
+        var links = await directory.FindActiveForOrgAsync(payload.TenantId, payload.ContractorOrgId, ct).ConfigureAwait(false);
+        if (links.Count == 0)
+        {
+            return;
+        }
+
+        var templateName = configuration["WhatsApp:Templates:CredentialRejected"];
+        foreach (var link in links)
+        {
+            if (!string.IsNullOrWhiteSpace(link.WorkerId)
+                && !string.Equals(link.WorkerId, payload.SubjectId, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(templateName))
+            {
+                if (logger.IsEnabled(LogLevel.Information))
+                {
+                    logger.LogInformation("WhatsApp rejection template not configured; skipping proactive alert for org {Org}", link.ContractorOrgId);
+                }
+                continue;
+            }
+
+            var lang = link.Locale switch { "pt" => "pt_BR", "en" => "en_US", _ => "es" };
+            await sender.SendTemplateAsync(link.Phone, templateName, lang, [payload.Title, payload.Message], ct).ConfigureAwait(false);
+        }
     }
 }
 

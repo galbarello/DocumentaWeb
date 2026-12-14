@@ -22,6 +22,8 @@ public interface IWhatsAppContactStore
     Task SaveAsync(WhatsAppContactLink link, CancellationToken ct = default);
 
     Task<WhatsAppContactLink?> FindAsync(string normalizedPhone, CancellationToken ct = default);
+
+    Task<IReadOnlyList<WhatsAppContactLink>> FindActiveByOrgAsync(string tenantId, string contractorOrgId, CancellationToken ct = default);
 }
 
 public sealed class InMemoryWhatsAppContactStore : IWhatsAppContactStore
@@ -36,6 +38,16 @@ public sealed class InMemoryWhatsAppContactStore : IWhatsAppContactStore
 
     public Task<WhatsAppContactLink?> FindAsync(string normalizedPhone, CancellationToken ct = default) =>
         Task.FromResult(_links.TryGetValue(normalizedPhone, out var l) ? l : null);
+
+    public Task<IReadOnlyList<WhatsAppContactLink>> FindActiveByOrgAsync(string tenantId, string contractorOrgId, CancellationToken ct = default)
+    {
+        IReadOnlyList<WhatsAppContactLink> list = _links.Values
+            .Where(l => !l.Revoked
+                && string.Equals(l.TenantId, tenantId, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(l.ContractorOrgId, contractorOrgId, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        return Task.FromResult(list);
+    }
 }
 
 public sealed class MongoWhatsAppContactStore(IMongoDatabase database) : IWhatsAppContactStore
@@ -76,6 +88,16 @@ public sealed class MongoWhatsAppContactStore(IMongoDatabase database) : IWhatsA
             ? null
             : new WhatsAppContactLink(doc.Phone, doc.TenantId, doc.ContractorOrgId, doc.Locale, doc.Revoked, doc.WorkerId);
     }
+
+    public async Task<IReadOnlyList<WhatsAppContactLink>> FindActiveByOrgAsync(string tenantId, string contractorOrgId, CancellationToken ct = default)
+    {
+        var docs = await _collection
+            .Find(d => !d.Revoked && d.TenantId == tenantId && d.ContractorOrgId == contractorOrgId)
+            .ToListAsync(ct).ConfigureAwait(false);
+        return docs
+            .Select(doc => new WhatsAppContactLink(doc.Phone, doc.TenantId, doc.ContractorOrgId, doc.Locale, doc.Revoked, doc.WorkerId))
+            .ToList();
+    }
 }
 
 /// <summary>Phone to contractor directory backed by <see cref="IWhatsAppContactStore"/> (Mongo in production).</summary>
@@ -109,6 +131,9 @@ public sealed class WhatsAppContactDirectory(IWhatsAppContactStore store)
         var link = await FindAsync(phone, ct).ConfigureAwait(false);
         return link is { Revoked: false } ? link : null;
     }
+
+    public Task<IReadOnlyList<WhatsAppContactLink>> FindActiveForOrgAsync(string tenantId, string contractorOrgId, CancellationToken ct = default) =>
+        store.FindActiveByOrgAsync(tenantId, contractorOrgId, ct);
 
     /// <summary>Revokes a link that belongs to the given tenant and contractor org. Returns false when not found.</summary>
     public async Task<bool> RevokeAsync(string phone, string tenantId, string contractorOrgId, CancellationToken ct = default)

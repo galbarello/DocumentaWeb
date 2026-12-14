@@ -33,7 +33,8 @@ public sealed class CompositeNotificationDispatcher(
     IWebhookStore webhookStore,
     IHttpClientFactory httpClientFactory,
     NotificationOptions options,
-    ILogger<CompositeNotificationDispatcher> logger) : INotificationDispatcher
+    ILogger<CompositeNotificationDispatcher> logger,
+    WhatsAppNotificationBridge? whatsAppBridge = null) : INotificationDispatcher
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -75,6 +76,21 @@ public sealed class CompositeNotificationDispatcher(
         if (options.Smtp.Enabled && !string.IsNullOrWhiteSpace(options.Smtp.Host) && options.Smtp.AlertRecipients.Count > 0)
         {
             await SendSmtpBestEffortAsync(payload, ct).ConfigureAwait(false);
+        }
+
+        if (whatsAppBridge is not null)
+        {
+            try
+            {
+                await whatsAppBridge.NotifyRejectionAsync(payload, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                if (logger.IsEnabled(LogLevel.Warning))
+                {
+                    logger.LogWarning(ex, "WhatsApp proactive rejection notification failed for tenant {TenantId}", payload.TenantId);
+                }
+            }
         }
     }
 

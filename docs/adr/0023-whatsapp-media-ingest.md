@@ -21,6 +21,16 @@ arrives from Meta's CDN through a webhook that must answer fast and tolerate ret
    `IMalwareScanner` is a seam (no-op by default); see ADR-0024.
 5. **Abuse control.** Per-phone sliding window (`WhatsApp:MaxMediaPerHour`, default 10).
 6. **Observability.** Counter `documenta.whatsapp.media{outcome}`; message content is never logged.
+7. **Conversational Submit (PR B).**
+   - Validated media is stored immediately via `IBlobStorage.PutEvidenceAsync` and tracked in `IWhatsAppSessionStore`
+     (Mongo `gp_whatsapp_sessions` with TTL index on `ExpiresAtUtc`, 30-minute timeout; in-memory fallback).
+   - Zero-token hint detection (`WhatsAppPrompts.InspectDocument`) pre-selects `F931`, `F30`, `F30-1`, or `No Repetición`
+     rules plus billing period/expiry; single pending rules auto-select; worker/equipment rules support numbered picks or
+     typed document/serial numbers (`WorkerId`-locked links skip subject selection and enforce `ContractorWorker` scope).
+   - Submissions run under `WhatsAppActorFactory.CreateActor(link)` (`whatsapp:<sha256-12>`), trigger
+     `CredentialPreVerificationCoordinator`, and reply with localized (`es`/`pt`/`en`) pre-check findings.
+   - Reviewer rejections dispatch proactive 24h-safe template alerts via `WhatsAppNotificationBridge` when
+     `WhatsApp:Templates:CredentialRejected` is configured, degrading cleanly to logs otherwise.
 
 ## Consequences
 - Webhook replies are asynchronous; tests poll the sender.
