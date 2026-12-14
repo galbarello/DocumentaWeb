@@ -83,6 +83,12 @@ public static class DocumentaTelemetry
             unit: "{token}",
             description: "Estimated LLM tokens saved via Tier-0 local short-circuit, SHA-256 content cache, PDF text compaction, and quota guards.");
 
+    public static readonly Counter<long> WhatsAppMedia =
+        Meter.CreateCounter<long>(
+            name: "documenta.whatsapp.media",
+            unit: "{message}",
+            description: "Inbound WhatsApp media messages by outcome (accepted, rejected-*, duplicate, rate-limited).");
+
     public static void RecordException(Activity? activity, Exception ex)
     {
         if (activity is null)

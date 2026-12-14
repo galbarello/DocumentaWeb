@@ -28,6 +28,8 @@ This directory captures the architectural and engineering decisions made while m
 | [ADR-0020](0020-latam-country-packs-monthly-compliance-and-trilingual-i18n.md) | LATAM Country Compliance Packs, Monthly Rolling Engine, Payment-Clearance API & Trilingual i18n | Accepted | 2026-12-13 |
 | [ADR-0021](0021-ai-and-factory-token-expenditure-optimization.md) | Runtime BYOAI & Multi-Agent Factory Token Expenditure Optimization (≥ 30% Target) | Accepted | 2026-12-14 |
 | [ADR-0022](0022-latam-phase-l2-southern-cone-clause-registry-whatsapp.md) | LATAM L2: Statutory Clause Analyzer, Registry Connectors, WhatsApp Concierge | Accepted | 2026-12-14 |
+| [ADR-0023](0023-whatsapp-media-ingest.md) | WhatsApp Media Ingest — Security Model and Conversational Submit | Accepted | 2026-12-14 |
+| [ADR-0024](0024-malware-scanning-later-phase.md) | Malware Scanning for Inbound Evidence (Later Phase) | Proposed | 2026-12-14 |
 
 ## Adding a New ADR
 

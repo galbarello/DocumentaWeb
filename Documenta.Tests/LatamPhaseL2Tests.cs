@@ -162,11 +162,27 @@ public class LatamPhaseL2Tests
         await PostSignedAsync(client, "5491155550000", "text", "hola");
         await PostSignedAsync(client, "5491155550000", "document", null);
         await PostSignedAsync(client, "5491100000000", "text", "estado");
-        Assert.That(sender.Sent, Has.Count.EqualTo(4));
-        Assert.That(sender.Sent[0].Text, Does.Contain("HABILITADO").Or.Contain("RETENIDO"));
-        Assert.That(sender.Sent[1].Text, Does.Contain("Documenta GatePass"));
-        Assert.That(sender.Sent[2].Text, Does.Contain("portal"));
-        Assert.That(sender.Sent[3].Text, Does.Contain("no está vinculado"));
+        var sent = await sender.WaitForAsync(4);
+        Assert.That(sent[0].Text, Does.Contain("HABILITADO").Or.Contain("RETENIDO"));
+        Assert.That(sent[1].Text, Does.Contain("Documenta GatePass"));
+        Assert.That(sent[2].Text, Does.Contain("Archivo no aceptado"));
+        Assert.That(sent[3].Text, Does.Contain("no está vinculado"));
+
+        // A phone already linked to one contractor cannot be re-linked to another without revoking first
+        using var conflict = await client.SendAsync(AuthReq(HttpMethod.Post,
+            "/api/v1/tenants/acme-plant/contractors/solo-mendez/whatsapp-link", admin, new { phone = "+54 9 11 5555 0000" }));
+        Assert.That(conflict.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+
+        using var revokeCross = await client.SendAsync(AuthReq(HttpMethod.Delete,
+            "/api/v1/tenants/acme-plant/contractors/apex-contractors/whatsapp-link/5491155550000", contractor));
+        Assert.That(revokeCross.StatusCode, Is.AnyOf(HttpStatusCode.NoContent, HttpStatusCode.Forbidden));
+
+        using var revoke = await client.SendAsync(AuthReq(HttpMethod.Delete,
+            "/api/v1/tenants/acme-plant/contractors/apex-contractors/whatsapp-link/5491155550000", admin));
+        Assert.That(revoke.StatusCode, Is.AnyOf(HttpStatusCode.NoContent, HttpStatusCode.NotFound));
+        await PostSignedAsync(client, "5491155550000", "text", "estado");
+        sent = await sender.WaitForAsync(5);
+        Assert.That(sent[4].Text, Does.Contain("no está vinculado"));
     }
 
     private static async Task PostSignedAsync(HttpClient client, string from, string type, string? text)
@@ -185,12 +201,37 @@ public class LatamPhaseL2Tests
 
     private sealed class CaptureSender : IWhatsAppSender
     {
-        public List<(string To, string Text)> Sent { get; } = [];
+        private readonly List<(string To, string Text)> _sent = [];
 
         public Task SendTextAsync(string toPhone, string text, CancellationToken ct = default)
         {
-            Sent.Add((toPhone, text));
+            lock (_sent)
+            {
+                _sent.Add((toPhone, text));
+            }
+
             return Task.CompletedTask;
+        }
+
+        public async Task<List<(string To, string Text)>> WaitForAsync(int count)
+        {
+            for (var i = 0; i < 100; i++)
+            {
+                lock (_sent)
+                {
+                    if (_sent.Count >= count)
+                    {
+                        return [.. _sent];
+                    }
+                }
+
+                await Task.Delay(50);
+            }
+
+            lock (_sent)
+            {
+                return [.. _sent];
+            }
         }
     }
 
