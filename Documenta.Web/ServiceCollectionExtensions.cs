@@ -45,6 +45,9 @@ internal static class ServiceCollectionExtensions
         builder.Services.AddOpenApi();
         builder.Services.AddHttpClient("DocumentaWebhooks");
         builder.Services.AddHttpClient("DocumentaAi");
+        builder.Services.AddHttpClient("DocumentaRegistry");
+        builder.Services.AddHttpClient("DocumentaWhatsApp");
+        builder.AddLatamL2Services();
         builder.Services.AddScoped<IUiLocalizer, UiLocalizer>();
 
         var authOptions = builder.Configuration.GetSection(AuthOptions.SectionName).Get<AuthOptions>() ?? new AuthOptions();

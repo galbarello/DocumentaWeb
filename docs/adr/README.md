@@ -27,6 +27,7 @@ This directory captures the architectural and engineering decisions made while m
 | [ADR-0019](0019-performance-baseline-and-throughput-optimization.md) | Performance Baseline, Throughput/Efficiency Optimizations & Horizontal Auto-Scaling | Accepted | 2026-12-13 |
 | [ADR-0020](0020-latam-country-packs-monthly-compliance-and-trilingual-i18n.md) | LATAM Country Compliance Packs, Monthly Rolling Engine, Payment-Clearance API & Trilingual i18n | Accepted | 2026-12-13 |
 | [ADR-0021](0021-ai-and-factory-token-expenditure-optimization.md) | Runtime BYOAI & Multi-Agent Factory Token Expenditure Optimization (≥ 30% Target) | Accepted | 2026-12-14 |
+| [ADR-0022](0022-latam-phase-l2-southern-cone-clause-registry-whatsapp.md) | LATAM L2: Statutory Clause Analyzer, Registry Connectors, WhatsApp Concierge | Accepted | 2026-12-14 |
 
 ## Adding a New ADR
 
