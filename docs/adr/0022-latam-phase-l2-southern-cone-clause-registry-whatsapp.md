@@ -27,6 +27,12 @@ contractor channel where they already work (WhatsApp), and a seam for government
   is a follow-up.
 - Real ARCA/SII/DT integrations require a customer/vendor gateway and credentials (not included).
 
+## Addendum (follow-ups, PR after #22)
+- Phone links now persist via `IWhatsAppContactStore` (Mongo collection `gp_whatsapp_contacts` when `ConnectionStrings:MongoDb` is set; in-memory otherwise).
+- `CredentialPreVerificationCoordinator` runs `StatutoryClauseAnalyzer` for `AR-` / `CL-` rules and appends findings to `Mismatches`.
+  The host tax ID comes from `Latam:HostTaxIds:{tenantId}`; when unset the host check is skipped. Billing period comes from the credential.
+- Still open: WhatsApp media download/ingest (needs rule/subject selection UX).
+
 ## Configuration
 `WhatsApp:AppSecret`, `WhatsApp:VerifyToken`, `WhatsApp:PhoneNumberId`, `WhatsApp:AccessToken`, `WhatsApp:PortalUrl`,
 `Registry:AR:Endpoint`, `Registry:CL:Endpoint` (+ `ApiKey`).

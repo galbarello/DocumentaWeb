@@ -88,7 +88,8 @@ internal static class LatamL2Endpoints
             string contractorOrgId,
             WhatsAppLinkRequest req,
             HttpContext http,
-            WhatsAppContactDirectory directory) => GatePassEndpoints.ExecuteAsync(() =>
+            WhatsAppContactDirectory directory,
+            CancellationToken ct) => GatePassEndpoints.ExecuteAsync(async () =>
         {
             var actor = http.User.ToTenantActorContext();
             TenantAuthorizationGuard.EnsureTenantAccess(actor, tenantId);
@@ -99,11 +100,11 @@ internal static class LatamL2Endpoints
 
             if (WhatsAppContactDirectory.NormalizePhone(req.Phone).Length < 8)
             {
-                return Task.FromResult(Results.BadRequest(new { error = "A valid international phone number is required." }));
+                return Results.BadRequest(new { error = "A valid international phone number is required." });
             }
 
-            var link = directory.Link(req.Phone, tenantId, contractorOrgId, req.Locale);
-            return Task.FromResult(Results.Ok(link));
+            var link = await directory.LinkAsync(req.Phone, tenantId, contractorOrgId, req.Locale, ct).ConfigureAwait(false);
+            return Results.Ok(link);
         })).RequireAuthorization(auth).DisableAntiforgery();
     }
 
@@ -160,7 +161,7 @@ internal static class LatamL2Endpoints
         string portalUrl,
         CancellationToken ct)
     {
-        var link = directory.Find(from);
+        var link = await directory.FindAsync(from, ct).ConfigureAwait(false);
         if (link is null)
         {
             return WhatsAppConcierge.NotLinkedText("es");
