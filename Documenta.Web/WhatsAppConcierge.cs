@@ -5,6 +5,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Documenta.Domain.GatePass;
+using MongoDB.Bson.Serialization.Attributes;
+using MongoDB.Driver;
 
 namespace Documenta.Web;
 
@@ -12,24 +14,71 @@ public enum WhatsAppIntent { Help, Status, Qr, DueDates, Unknown }
 
 public sealed record WhatsAppContactLink(string Phone, string TenantId, string ContractorOrgId, string Locale);
 
-/// <summary>Phone to contractor directory (in-memory; links are re-created via API on restart).</summary>
-public sealed class WhatsAppContactDirectory
+/// <summary>Persistence seam for phone to contractor links.</summary>
+public interface IWhatsAppContactStore
+{
+    Task SaveAsync(WhatsAppContactLink link, CancellationToken ct = default);
+
+    Task<WhatsAppContactLink?> FindAsync(string normalizedPhone, CancellationToken ct = default);
+}
+
+public sealed class InMemoryWhatsAppContactStore : IWhatsAppContactStore
 {
     private readonly ConcurrentDictionary<string, WhatsAppContactLink> _links = new(StringComparer.Ordinal);
 
+    public Task SaveAsync(WhatsAppContactLink link, CancellationToken ct = default)
+    {
+        _links[link.Phone] = link;
+        return Task.CompletedTask;
+    }
+
+    public Task<WhatsAppContactLink?> FindAsync(string normalizedPhone, CancellationToken ct = default) =>
+        Task.FromResult(_links.TryGetValue(normalizedPhone, out var l) ? l : null);
+}
+
+public sealed class MongoWhatsAppContactStore(IMongoDatabase database) : IWhatsAppContactStore
+{
+    private readonly IMongoCollection<ContactDoc> _collection = database.GetCollection<ContactDoc>("gp_whatsapp_contacts");
+
+    [BsonIgnoreExtraElements]
+    private sealed class ContactDoc
+    {
+        [BsonId]
+        public string Phone { get; set; } = string.Empty;
+        public string TenantId { get; set; } = string.Empty;
+        public string ContractorOrgId { get; set; } = string.Empty;
+        public string Locale { get; set; } = "es";
+    }
+
+    public Task SaveAsync(WhatsAppContactLink link, CancellationToken ct = default) =>
+        _collection.ReplaceOneAsync(
+            d => d.Phone == link.Phone,
+            new ContactDoc { Phone = link.Phone, TenantId = link.TenantId, ContractorOrgId = link.ContractorOrgId, Locale = link.Locale },
+            new ReplaceOptions { IsUpsert = true },
+            ct);
+
+    public async Task<WhatsAppContactLink?> FindAsync(string normalizedPhone, CancellationToken ct = default)
+    {
+        var doc = await _collection.Find(d => d.Phone == normalizedPhone).FirstOrDefaultAsync(ct).ConfigureAwait(false);
+        return doc is null ? null : new WhatsAppContactLink(doc.Phone, doc.TenantId, doc.ContractorOrgId, doc.Locale);
+    }
+}
+
+/// <summary>Phone to contractor directory backed by <see cref="IWhatsAppContactStore"/> (Mongo in production).</summary>
+public sealed class WhatsAppContactDirectory(IWhatsAppContactStore store)
+{
     public static string NormalizePhone(string? phone) =>
         new((phone ?? string.Empty).Where(char.IsDigit).ToArray());
 
-    public WhatsAppContactLink Link(string phone, string tenantId, string contractorOrgId, string? locale)
+    public async Task<WhatsAppContactLink> LinkAsync(string phone, string tenantId, string contractorOrgId, string? locale, CancellationToken ct = default)
     {
-        var normalized = NormalizePhone(phone);
-        var link = new WhatsAppContactLink(normalized, tenantId, contractorOrgId, NormalizeLocale(locale));
-        _links[normalized] = link;
+        var link = new WhatsAppContactLink(NormalizePhone(phone), tenantId, contractorOrgId, NormalizeLocale(locale));
+        await store.SaveAsync(link, ct).ConfigureAwait(false);
         return link;
     }
 
-    public WhatsAppContactLink? Find(string phone) =>
-        _links.TryGetValue(NormalizePhone(phone), out var l) ? l : null;
+    public Task<WhatsAppContactLink?> FindAsync(string phone, CancellationToken ct = default) =>
+        store.FindAsync(NormalizePhone(phone), ct);
 
     public static string NormalizeLocale(string? locale)
     {

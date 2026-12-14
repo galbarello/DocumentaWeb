@@ -9,6 +9,14 @@ internal static class LatamL2ServiceExtensions
     public static void AddLatamL2Services(this WebApplicationBuilder builder)
     {
         builder.Services.AddSingleton<WhatsAppContactDirectory>();
+        if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("MongoDb")))
+        {
+            builder.Services.AddSingleton<IWhatsAppContactStore>(sp => new MongoWhatsAppContactStore(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
+        }
+        else
+        {
+            builder.Services.AddSingleton<IWhatsAppContactStore, InMemoryWhatsAppContactStore>();
+        }
 
         builder.Services.AddSingleton<IEnumerable<IGovernmentRegistryValidator>>(sp =>
         {

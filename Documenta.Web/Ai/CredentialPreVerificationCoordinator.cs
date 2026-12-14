@@ -8,7 +8,8 @@ public sealed class CredentialPreVerificationCoordinator(
     IGatePassReadStore readStore,
     IBlobStorage blobStorage,
     IDocumentPreVerifier verifier,
-    IDocumentPreVerificationStore preVerificationStore)
+    IDocumentPreVerificationStore preVerificationStore,
+    IConfiguration? configuration = null)
 {
     private const int MaxAnalyzedBytes = 4 * 1024 * 1024;
 
@@ -64,7 +65,45 @@ public sealed class CredentialPreVerificationCoordinator(
             ContentSha256Hex: credential.Sha256Hex);
 
         var result = await verifier.AnalyzeAsync(request, ct).ConfigureAwait(false);
+        result = ApplyStatutoryClauseChecks(result, credential, contentBytes);
         await preVerificationStore.SaveAsync(result, ct).ConfigureAwait(false);
         return result;
+    }
+
+    /// <summary>
+    /// AR-/CL- rules: deterministic clause, host CUIT/RUT and billing-period checks (zero LLM tokens).
+    /// Host tax ID comes from <c>Latam:HostTaxIds:{tenantId}</c>; when unset the host check is skipped.
+    /// </summary>
+    private DocumentPreVerificationResult ApplyStatutoryClauseChecks(
+        DocumentPreVerificationResult result,
+        ComplianceCredentialView credential,
+        byte[] contentBytes)
+    {
+        var rule = credential.RuleCode ?? string.Empty;
+        var cc = rule.Length >= 3 && rule[2] == '-' ? rule[..2].ToUpperInvariant() : string.Empty;
+        if (cc is not ("AR" or "CL") || contentBytes.Length == 0)
+        {
+            return result;
+        }
+
+        var text = PdfTextExtractor.ExtractText(contentBytes, credential.ContentType);
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return result;
+        }
+
+        var hostTaxId = configuration?[$"Latam:HostTaxIds:{credential.TenantId}"];
+        var report = StatutoryClauseAnalyzer.Analyze(cc, text, hostTaxId, credential.BillingPeriod, rule);
+        if (report.IsClean)
+        {
+            return result;
+        }
+
+        var mismatches = result.Mismatches.Concat(report.Findings).ToList();
+        return result with
+        {
+            Mismatches = mismatches,
+            Summary = $"{result.Summary} Statutory check flagged {report.Findings.Count} issue(s)."
+        };
     }
 }
