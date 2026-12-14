@@ -130,6 +130,8 @@ validate_compose() {
   docker compose -f compose.yaml -f compose.ai.yaml config --quiet
   docker compose -f compose.yaml -f compose.perf.yaml config --quiet
   docker compose -f compose.yaml -f compose.scale.yaml config --quiet
+  docker compose -f compose.yaml -f compose.ci.yaml config --quiet
+  docker compose --env-file .env.runner.example -f compose.runner.yaml config --quiet
 }
 
 if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then

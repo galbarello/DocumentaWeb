@@ -1,0 +1,31 @@
+# Isolated self-hosted GitHub Actions runner stack for DocumentaWeb ($0 cloud Actions minutes).
+# Setup:
+#   cp .env.runner.example .env.runner   # set GH_RUNNER_PAT (repo-scoped Fine-Grained PAT)
+#   docker compose --env-file .env.runner -f compose.runner.yaml up -d --build
+name: documenta-runner
+
+services:
+  github-runner:
+    image: documenta-actions-runner:local
+    build:
+      context: .
+      dockerfile: deploy/runner/Dockerfile
+    restart: unless-stopped
+    environment:
+      GH_REPO: ${GH_REPO:-galbarello/DocumentaWeb}
+      GH_RUNNER_PAT: ${GH_RUNNER_PAT:?Set GH_RUNNER_PAT in .env.runner}
+      RUNNER_NAME: ${RUNNER_NAME:-documenta-local-mac}
+      RUNNER_LABELS: ${RUNNER_LABELS:-self-hosted,documenta-local}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - runner_nuget_cache:/home/runner/.nuget/packages
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "${RUNNER_CPUS:-4.0}"
+          memory: ${RUNNER_MEMORY:-6G}
+
+volumes:
+  runner_nuget_cache:

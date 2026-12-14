@@ -1,0 +1,40 @@
+# Ephemeral CI overlay for MongoDB 8.0 integration tests and chiseled container smoke gates.
+# Binds dynamic 127.0.0.1 host ports so CI runs never collide with a running local dev stack.
+# Usage:
+#   docker compose -p documenta-ci -f compose.yaml -f compose.ci.yaml up -d --wait
+services:
+  mongo:
+    restart: "no"
+    ports:
+      - "127.0.0.1::27017"
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+      start_period: 2s
+
+  minio:
+    restart: "no"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/minio/health/live"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+      start_period: 2s
+
+  web:
+    image: documenta-web:ci-local
+    restart: "no"
+    ports: !override
+      - "127.0.0.1::8080"
+    healthcheck:
+      test: ["CMD", "dotnet", "Documenta.Web.dll", "--healthcheck"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+      start_period: 3s
+
+  console:
+    image: documenta-console:ci-local
+    restart: "no"
