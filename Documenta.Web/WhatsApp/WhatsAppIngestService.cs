@@ -15,7 +15,8 @@ public sealed class WhatsAppIngestService(
     IWhatsAppMessageDeduper deduper,
     WhatsAppRateLimiter limiter,
     IWhatsAppSender sender,
-    IConfiguration configuration)
+    IConfiguration configuration,
+    WhatsAppConversationEngine? conversation = null)
 {
     public async Task HandleAsync(InboundWhatsAppMessage msg, CancellationToken ct = default)
     {
@@ -71,15 +72,29 @@ public sealed class WhatsAppIngestService(
         return await OnMediaAcceptedAsync(link, msg, fetched, ct).ConfigureAwait(false);
     }
 
-    /// <summary>Hook for the conversational submit flow; the intake-only release just confirms validation.</summary>
-    private Task<string> OnMediaAcceptedAsync(WhatsAppContactLink link, InboundWhatsAppMessage msg, MediaFetchResult media, CancellationToken ct)
+    /// <summary>Starts the conversational submit flow when wired; falls back to portal link otherwise.</summary>
+    private async Task<string> OnMediaAcceptedAsync(WhatsAppContactLink link, InboundWhatsAppMessage msg, MediaFetchResult media, CancellationToken ct)
     {
+        if (conversation is not null)
+        {
+            return await conversation.StartFromMediaAsync(link, msg, media, ct: ct).ConfigureAwait(false);
+        }
+
         var portal = configuration["WhatsApp:PortalUrl"] ?? "https://app.documenta.example/contractor";
-        return Task.FromResult(WhatsAppConcierge.MediaReceivedText(link.Locale, portal));
+        return WhatsAppConcierge.MediaReceivedText(link.Locale, portal);
     }
 
     private async Task<string> HandleTextAsync(WhatsAppContactLink link, string? text, CancellationToken ct)
     {
+        if (conversation is not null)
+        {
+            var activeSession = await conversation.GetSessionAsync(link.Phone, ct).ConfigureAwait(false);
+            if (activeSession is not null)
+            {
+                return await conversation.ContinueFromTextAsync(link, activeSession, text, ct: ct).ConfigureAwait(false);
+            }
+        }
+
         var portal = configuration["WhatsApp:PortalUrl"] ?? "https://app.documenta.example/contractor";
         switch (WhatsAppConcierge.Route(text))
         {
@@ -108,16 +123,23 @@ public sealed class WhatsAppIngestWorker(
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        await foreach (var msg in queue.Reader.ReadAllAsync(stoppingToken).ConfigureAwait(false))
+        try
         {
-            try
+            await foreach (var msg in queue.Reader.ReadAllAsync(stoppingToken).ConfigureAwait(false))
             {
-                await service.HandleAsync(msg, stoppingToken).ConfigureAwait(false);
+                try
+                {
+                    await service.HandleAsync(msg, stoppingToken).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    logger.LogError(ex, "WhatsApp ingest failed for message {MessageId}", msg.MessageId);
+                }
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogError(ex, "WhatsApp ingest failed for message {MessageId}", msg.MessageId);
-            }
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // Graceful host shutdown.
         }
     }
 }
