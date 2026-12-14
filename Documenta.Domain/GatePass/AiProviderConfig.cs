@@ -28,7 +28,8 @@ public sealed record TenantAiProviderConfig(
     string? CustomInstructions,
     string UpdatedByActorId,
     string UpdatedByDisplayName,
-    DateTimeOffset UpdatedAtUtc);
+    DateTimeOffset UpdatedAtUtc,
+    long MonthlyTokenBudget = 0);
 
 /// <summary>
 /// Safe API/UI projection of tenant AI configuration — never exposes raw or encrypted API keys.
@@ -48,7 +49,8 @@ public sealed record TenantAiProviderConfigView(
     bool IsTenantOverride,
     bool PlatformAirGapLocked,
     string? UpdatedByDisplayName,
-    DateTimeOffset? UpdatedAtUtc);
+    DateTimeOffset? UpdatedAtUtc,
+    long MonthlyTokenBudget = 0);
 
 public interface ITenantAiConfigStore
 {
@@ -114,6 +116,7 @@ public sealed class MongoTenantAiConfigStore(IMongoDatabase database) : ITenantA
         public string UpdatedByActorId { get; set; } = string.Empty;
         public string UpdatedByDisplayName { get; set; } = string.Empty;
         public DateTimeOffset UpdatedAtUtc { get; set; }
+        public long MonthlyTokenBudget { get; set; }
 
         public TenantAiProviderConfig ToModel() =>
             new(
@@ -130,7 +133,8 @@ public sealed class MongoTenantAiConfigStore(IMongoDatabase database) : ITenantA
                 CustomInstructions,
                 UpdatedByActorId,
                 UpdatedByDisplayName,
-                UpdatedAtUtc);
+                UpdatedAtUtc,
+                MonthlyTokenBudget);
     }
 
     public async Task EnsureIndexesAsync(CancellationToken ct = default)
@@ -168,7 +172,8 @@ public sealed class MongoTenantAiConfigStore(IMongoDatabase database) : ITenantA
             CustomInstructions = config.CustomInstructions,
             UpdatedByActorId = config.UpdatedByActorId,
             UpdatedByDisplayName = config.UpdatedByDisplayName,
-            UpdatedAtUtc = config.UpdatedAtUtc
+            UpdatedAtUtc = config.UpdatedAtUtc,
+            MonthlyTokenBudget = config.MonthlyTokenBudget
         };
 
         await _collection.ReplaceOneAsync(

@@ -59,5 +59,20 @@ internal static class ByoaiEndpoints
             var result = await verifier.TestConnectionAsync(tenantId, ct).ConfigureAwait(false);
             return Results.Ok(result);
         })).DisableAntiforgery();
+
+        tenants.MapGet("/usage", (
+            string tenantId,
+            string? period,
+            HttpContext http,
+            TenantAiConfigService aiConfigService,
+            AiTokenOptimizer optimizer,
+            CancellationToken ct) => GatePassEndpoints.ExecuteAsync(async () =>
+        {
+            var actor = http.User.ToTenantActorContext();
+            TenantAuthorizationGuard.EnsureComplianceReviewer(actor, tenantId);
+            var eff = await aiConfigService.ResolveEffectiveAsync(tenantId, ct).ConfigureAwait(false);
+            var usage = optimizer.GetMonthlyUsage(tenantId, eff.MonthlyTokenBudget, period);
+            return Results.Ok(usage);
+        }));
     }
 }

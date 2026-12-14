@@ -13,7 +13,7 @@ Use this runbook to coordinate multiple specialist agents safely on a single fea
 ## Pipeline Stages
 
 1. **Intake & Branching**
-   - Read `AGENTS.md`, `docs/PRD.md`, and relevant ADRs in `docs/adr/`.
+   - Read `AGENTS.md` and run `python3 scripts/context-digest.py` (read only specific ADRs relevant to the slice rather than all `docs/adr/*`).
    - Create a fresh feature branch off `origin/master` (`git fetch origin && git checkout -b feat/<slug> origin/master`). Never work on `master`.
 2. **Slice Planning (Architect Role)**
    - Consult `.agents/agents/architect.md` to partition the request into 2–5 independent vertical slices with clear file ownership so parallel workers do not collide:
@@ -21,11 +21,11 @@ Use this runbook to coordinate multiple specialist agents safely on a single fea
      - Slice B (UI): `Documenta.Web/`
      - Slice C (Tests): `Documenta.Tests/`
      - Slice D (Ops/Docs): `Dockerfile`, `compose*.yaml`, `docs/adr/`, `DEPLOYMENT.md`
-3. **Parallel Execution**
-   - Delegate independent slices to specialist subagents (via `define_subagent`/`invoke_subagent`, or `run_workflow` for larger fan-outs) using the prompts in `.agents/agents/`.
-   - Give every worker explicit file boundaries, acceptance criteria, and the exact verification commands to run.
+3. **Parallel Execution (Model-Tiered)**
+   - Delegate independent slices to specialist subagents using `Model: "flash"` for mechanical/UI/test slices and `Model: "inherit"` for complex CQRS invariants, embedding the relevant `context-digest.py` signature block in each brief so workers do not re-read large files.
+   - Give every worker explicit file boundaries, acceptance criteria, and `./scripts/checks.sh --fast <TestFilter>` for inner-loop verification.
 4. **Deterministic Quality Gate**
-   - Run `./scripts/checks.sh` from the repository root (`dotnet restore`, `dotnet build -c Release`, `dotnet test -c Release`, `docker compose config`).
+   - Run `./scripts/checks.sh --quiet` from the repository root (`< 250 bytes` on pass, full diagnostics only on failure).
    - If UI or Dockerfile files changed, also activate the `docker-release-check` skill and run live browser verification.
 5. **Parallel Specialist Review**
    - Spawn a read-only `qa-security` reviewer (`.agents/agents/qa-security.md`) and `architect` reviewer (`.agents/agents/architect.md`) against `git diff origin/master...HEAD`.

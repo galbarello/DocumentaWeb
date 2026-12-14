@@ -1,3 +1,4 @@
+using Documenta.Infrastructure.Localization;
 using Documenta.Infrastructure.Normalization;
 using System.Globalization;
 using System.Text;
@@ -17,7 +18,8 @@ public sealed record DocumentPreVerificationRequest(
     byte[] ContentBytes,
     string? SubmittedPolicyNumber,
     DateTimeOffset? SubmittedExpiresAtUtc,
-    string? ExpectedSubjectLabel);
+    string? ExpectedSubjectLabel,
+    string? ContentSha256Hex = null);
 
 public sealed record DocumentPreVerificationResult(
     Guid CredentialId,
@@ -30,7 +32,11 @@ public sealed record DocumentPreVerificationResult(
     double ConfidenceScore,
     IReadOnlyList<string> Mismatches,
     string Summary,
-    DateTimeOffset AnalyzedAtUtc);
+    DateTimeOffset AnalyzedAtUtc,
+    int PromptTokens = 0,
+    int CompletionTokens = 0,
+    int EstimatedTokensSaved = 0,
+    string OptimizationApplied = "none");
 
 public interface IDocumentPreVerifier
 {
@@ -84,6 +90,7 @@ public sealed class MongoDocumentPreVerificationStore(IMongoDatabase database) :
 {
     private readonly IMongoCollection<PreVerifyDoc> _collection = database.GetCollection<PreVerifyDoc>("gp_preverifications");
 
+    [BsonIgnoreExtraElements]
     private sealed class PreVerifyDoc
     {
         [BsonId, BsonGuidRepresentation(GuidRepresentation.Standard)]
@@ -98,10 +105,15 @@ public sealed class MongoDocumentPreVerificationStore(IMongoDatabase database) :
         public List<string> Mismatches { get; set; } = [];
         public string Summary { get; set; } = string.Empty;
         public DateTimeOffset AnalyzedAtUtc { get; set; }
+        public int PromptTokens { get; set; }
+        public int CompletionTokens { get; set; }
+        public int EstimatedTokensSaved { get; set; }
+        public string OptimizationApplied { get; set; } = "none";
 
         public DocumentPreVerificationResult ToModel() =>
             new(CredentialId, TenantId, Provider, ExtractedPolicyNumber, ExtractedTaxId, ExtractedExpiresAtUtc,
-                DetectedKeywords, ConfidenceScore, Mismatches, Summary, AnalyzedAtUtc);
+                DetectedKeywords, ConfidenceScore, Mismatches, Summary, AnalyzedAtUtc,
+                PromptTokens, CompletionTokens, EstimatedTokensSaved, OptimizationApplied ?? "none");
     }
 
     public async Task EnsureIndexesAsync(CancellationToken ct = default)
@@ -127,7 +139,11 @@ public sealed class MongoDocumentPreVerificationStore(IMongoDatabase database) :
             ConfidenceScore = result.ConfidenceScore,
             Mismatches = [.. result.Mismatches],
             Summary = result.Summary,
-            AnalyzedAtUtc = result.AnalyzedAtUtc
+            AnalyzedAtUtc = result.AnalyzedAtUtc,
+            PromptTokens = result.PromptTokens,
+            CompletionTokens = result.CompletionTokens,
+            EstimatedTokensSaved = result.EstimatedTokensSaved,
+            OptimizationApplied = result.OptimizationApplied
         };
 
         await _collection.ReplaceOneAsync(
@@ -162,13 +178,15 @@ public sealed partial class LocalHeuristicPreVerifier : IDocumentPreVerifier
     [
         "work at height", "altura", "general liability", "responsabilidad civil",
         "automated ladder", "escalera", "load test", "prueba de carga",
-        "insurance", "poliza", "póliza", "art", "certificate", "certificado", "operational"
+        "insurance", "poliza", "póliza", "apolice", "apólice", "art", "certificate", "certificado", "operational",
+        "no repetición", "no repeticion", "f.931", "f931", "f30-1", "f30", "ley 20.123", "subcontratación",
+        "mutual", "pila", "repse", "32-d", "sctr", "fgts", "cnd", "esocial", "nr-35", "aso", "vtv", "rto", "sin multas"
     ];
 
-    [GeneratedRegex(@"\b(?:POL|CERT|LT|ART|INS)-[A-Z0-9-]{3,24}\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(?:POL|CERT|LT|ART|INS|F931|F30|REPSE|SCTR|PILA|CND)-[A-Z0-9-]{3,24}\b", RegexOptions.IgnoreCase)]
     private static partial Regex PolicyCodeRegex();
 
-    [GeneratedRegex(@"\b(?:TAX-[0-9-]{5,20}|(?:20|23|27|30|33)-\d{8}-\d)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(?:TAX-[0-9-]{5,20}|(?:20|23|27|30|33)-?\d{8}-?\d|\d{1,2}\.\d{3}\.\d{3}-[\dkK]|\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}|\d{3}\.\d{3}\.\d{3}-\d{2}|(?:10|15|17|20)\d{9})\b", RegexOptions.IgnoreCase)]
     private static partial Regex TaxIdRegex();
 
     [GeneratedRegex(@"\b(20\d{2})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\b")]
@@ -187,7 +205,7 @@ public sealed partial class LocalHeuristicPreVerifier : IDocumentPreVerifier
         var extractedPolicy = policyMatch.Success ? policyMatch.Value.ToUpperInvariant() : null;
 
         var taxMatch = TaxIdRegex().Match(text);
-        var extractedTaxId = taxMatch.Success ? taxMatch.Value.ToUpperInvariant() : null;
+        var extractedTaxId = NormalizeMatchedTaxId(taxMatch.Success ? taxMatch.Value : null);
 
         var detectedDates = new List<DateTimeOffset>();
         foreach (Match m in IsoDateRegex().Matches(text))
@@ -280,6 +298,31 @@ public sealed partial class LocalHeuristicPreVerifier : IDocumentPreVerifier
         }
 
         return mismatches;
+    }
+
+    private static string? NormalizeMatchedTaxId(string? candidate)
+    {
+        if (string.IsNullOrWhiteSpace(candidate))
+        {
+            return null;
+        }
+
+        var upper = candidate.Trim().ToUpperInvariant();
+        if (upper.StartsWith("TAX-", StringComparison.Ordinal))
+        {
+            return upper;
+        }
+
+        foreach (var cc in LatamTaxIdValidator.SupportedCountries)
+        {
+            var res = LatamTaxIdValidator.Validate(cc, upper);
+            if (res.IsValid)
+            {
+                return res.Formatted;
+            }
+        }
+
+        return upper;
     }
 
     private static string ExtractPrintableText(byte[] bytes)

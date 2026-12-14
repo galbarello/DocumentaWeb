@@ -10,7 +10,11 @@ public sealed partial class PluggableDocumentPreVerifier
     private static string BuildSystemPrompt(EffectiveAiSettings settings) =>
         string.IsNullOrWhiteSpace(settings.CustomInstructions)
             ? BaseExtractionPrompt
-            : $"{BaseExtractionPrompt}\nTenant-specific compliance instructions: {settings.CustomInstructions}";
+            : $"{BaseExtractionPrompt}\nTenant rules: {settings.CustomInstructions}";
+
+    private int ResolvedMaxTextChars => Math.Clamp(platformOptions.MaxExtractedTextChars, 512, 16384);
+    private int ResolvedMaxOutputTokens => Math.Clamp(platformOptions.MaxOutputTokens, 96, 1024);
+    private int ResolvedTextFirstPdfMinChars => Math.Max(60, platformOptions.TextFirstPdfMinChars);
 
     private async Task<DocumentPreVerificationResult> AnalyzeWithOllamaAsync(
         DocumentPreVerificationRequest request,
@@ -24,11 +28,14 @@ public sealed partial class PluggableDocumentPreVerifier
             : $"{baseUrl}/api/chat";
 
         var isImage = settings.AllowVision && PdfTextExtractor.IsImageContentType(request.ContentType) && request.ContentBytes.Length > 0;
-        var extractedText = isImage ? string.Empty : PdfTextExtractor.ExtractText(request.ContentBytes, request.ContentType);
+        var compactText = isImage
+            ? string.Empty
+            : PdfTextExtractor.ExtractCompactForLlm(request.ContentBytes, request.ContentType, ResolvedMaxTextChars);
 
+        var sysPrompt = BuildSystemPrompt(settings);
         var userText = isImage
-            ? $"Inspect this compliance certificate image ({request.FileName}, rule {request.RuleCode}) and extract the required JSON fields."
-            : $"File: {request.FileName} ({request.ContentType})\nRule: {request.RuleCode}\nExtracted document text:\n{extractedText}";
+            ? $"Certificate image ({request.FileName}, rule {request.RuleCode}). Extract JSON."
+            : $"File:{request.FileName} Rule:{request.RuleCode}\n{compactText}";
 
         object userMessage = isImage
             ? new { role = "user", content = userText, images = new[] { Convert.ToBase64String(request.ContentBytes) } }
@@ -39,10 +46,10 @@ public sealed partial class PluggableDocumentPreVerifier
             model,
             stream = false,
             format = OllamaJsonSchema,
-            options = new { temperature = 0.0 },
+            options = new { temperature = 0.0, num_predict = ResolvedMaxOutputTokens },
             messages = new object[]
             {
-                new { role = "system", content = BuildSystemPrompt(settings) },
+                new { role = "system", content = sysPrompt },
                 userMessage
             }
         };
@@ -63,7 +70,17 @@ public sealed partial class PluggableDocumentPreVerifier
 
         using var doc = JsonDocument.Parse(body);
         var text = doc.RootElement.GetProperty("message").GetProperty("content").GetString();
-        return ParseLlmJsonResult(request, $"ollama:{model}", text);
+        var usage = AiTokenOptimizer.ParseOpenAiOrOllamaUsage(
+            doc.RootElement,
+            fallbackPromptChars: sysPrompt.Length + userText.Length,
+            fallbackCompletionChars: text?.Length ?? 64);
+
+        return FinalizeExternalResult(
+            request,
+            $"ollama:{model}",
+            text,
+            usage,
+            usedPdfTextCompaction: !isImage && compactText.Length >= ResolvedTextFirstPdfMinChars);
     }
 
     private async Task<DocumentPreVerificationResult> AnalyzeWithOpenAiAsync(
@@ -73,50 +90,42 @@ public sealed partial class PluggableDocumentPreVerifier
         CancellationToken ct)
     {
         var model = string.IsNullOrWhiteSpace(settings.Model) ? "gpt-4o-mini" : settings.Model.Trim();
-        var baseUrl = settings.Endpoint!.Trim().TrimEnd('/');
-
-        string url;
-        if (isAzure)
-        {
-            var deployment = Uri.EscapeDataString(settings.AzureDeployment!.Trim());
-            var apiVersion = Uri.EscapeDataString(string.IsNullOrWhiteSpace(settings.AzureApiVersion) ? "2024-10-21" : settings.AzureApiVersion.Trim());
-            url = $"{baseUrl}/openai/deployments/{deployment}/chat/completions?api-version={apiVersion}";
-        }
-        else
-        {
-            url = baseUrl.EndsWith("/chat/completions", StringComparison.OrdinalIgnoreCase)
-                ? baseUrl
-                : baseUrl.EndsWith("/v1", StringComparison.OrdinalIgnoreCase)
-                    ? $"{baseUrl}/chat/completions"
-                    : $"{baseUrl}/v1/chat/completions";
-        }
+        var url = BuildOpenAiEndpointUrl(settings, isAzure);
+        var sysPrompt = BuildSystemPrompt(settings);
 
         var isImage = settings.AllowVision && PdfTextExtractor.IsImageContentType(request.ContentType) && request.ContentBytes.Length > 0;
         object userContent;
+        int promptCharEstimate;
+
         if (isImage)
         {
             var mime = string.IsNullOrWhiteSpace(request.ContentType) ? "image/jpeg" : request.ContentType.Trim();
             var dataUrl = $"data:{mime};base64,{Convert.ToBase64String(request.ContentBytes)}";
+            var caption = $"Certificate image ({request.FileName}, rule {request.RuleCode}). Return JSON.";
             userContent = new object[]
             {
-                new { type = "text", text = $"Inspect this compliance certificate image ({request.FileName}, rule {request.RuleCode}) and return the JSON extraction." },
-                new { type = "image_url", image_url = new { url = dataUrl } }
+                new { type = "text", text = caption },
+                new { type = "image_url", image_url = new { url = dataUrl, detail = "low" } }
             };
+            promptCharEstimate = sysPrompt.Length + caption.Length + 340;
         }
         else
         {
-            var extractedText = PdfTextExtractor.ExtractText(request.ContentBytes, request.ContentType);
-            userContent = $"File: {request.FileName} ({request.ContentType})\nRule: {request.RuleCode}\nContent:\n{extractedText}";
+            var compactText = PdfTextExtractor.ExtractCompactForLlm(request.ContentBytes, request.ContentType, ResolvedMaxTextChars);
+            var textBody = $"File:{request.FileName} Rule:{request.RuleCode}\n{compactText}";
+            userContent = textBody;
+            promptCharEstimate = sysPrompt.Length + textBody.Length;
         }
 
         var payload = new
         {
             model,
             temperature = 0.0,
+            max_tokens = ResolvedMaxOutputTokens,
             response_format = new { type = "json_object" },
             messages = new object[]
             {
-                new { role = "system", content = BuildSystemPrompt(settings) },
+                new { role = "system", content = sysPrompt },
                 new { role = "user", content = userContent }
             }
         };
@@ -126,18 +135,7 @@ public sealed partial class PluggableDocumentPreVerifier
         {
             Content = new StringContent(JsonSerializer.Serialize(payload, JsonOptions), Encoding.UTF8, "application/json")
         };
-
-        if (!string.IsNullOrWhiteSpace(settings.ApiKey))
-        {
-            if (isAzure)
-            {
-                httpRequest.Headers.TryAddWithoutValidation("api-key", settings.ApiKey.Trim());
-            }
-            else
-            {
-                httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.ApiKey.Trim());
-            }
-        }
+        AttachOpenAiAuthHeader(httpRequest, settings.ApiKey, isAzure);
 
         using var response = await client.SendAsync(httpRequest, ct).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
@@ -150,8 +148,15 @@ public sealed partial class PluggableDocumentPreVerifier
             .GetProperty("content")
             .GetString();
 
+        var usage = AiTokenOptimizer.ParseOpenAiOrOllamaUsage(doc.RootElement, promptCharEstimate, text?.Length ?? 64);
         var providerTag = isAzure ? $"azure-openai:{settings.AzureDeployment}" : $"openai-compatible:{model}";
-        return ParseLlmJsonResult(request, providerTag, text);
+
+        return FinalizeExternalResult(
+            request,
+            providerTag,
+            text,
+            usage,
+            usedPdfTextCompaction: !isImage && PdfTextExtractor.IsPdf(request.ContentBytes, request.ContentType));
     }
 
     private async Task<DocumentPreVerificationResult> AnalyzeWithGeminiAsync(
@@ -165,24 +170,50 @@ public sealed partial class PluggableDocumentPreVerifier
             : settings.Endpoint.Trim().TrimEnd('/');
 
         var url = $"{baseUrl}/v1beta/models/{Uri.EscapeDataString(model)}:generateContent?key={Uri.EscapeDataString(settings.ApiKey!.Trim())}";
+        var sysPrompt = BuildSystemPrompt(settings);
 
-        var parts = new List<object> { new { text = BuildSystemPrompt(settings) } };
-        if (request.ContentBytes.Length > 0)
+        var isImage = PdfTextExtractor.IsImageContentType(request.ContentType);
+        var isPdf = !isImage && PdfTextExtractor.IsPdf(request.ContentBytes, request.ContentType);
+        var compactText = isPdf
+            ? PdfTextExtractor.ExtractCompactForLlm(request.ContentBytes, request.ContentType, ResolvedMaxTextChars)
+            : string.Empty;
+        var useTextFirstPdf = isPdf && compactText.Length >= ResolvedTextFirstPdfMinChars;
+
+        var parts = new List<object>();
+        int promptCharEstimate;
+
+        if (useTextFirstPdf)
         {
-            parts.Add(new
+            var combined = $"{sysPrompt}\nFile:{request.FileName} Rule:{request.RuleCode}\n{compactText}";
+            parts.Add(new { text = combined });
+            promptCharEstimate = combined.Length;
+        }
+        else
+        {
+            parts.Add(new { text = sysPrompt });
+            promptCharEstimate = sysPrompt.Length + 1024;
+            if (request.ContentBytes.Length > 0)
             {
-                inline_data = new
+                parts.Add(new
                 {
-                    mime_type = string.IsNullOrWhiteSpace(request.ContentType) ? "application/pdf" : request.ContentType,
-                    data = Convert.ToBase64String(request.ContentBytes)
-                }
-            });
+                    inline_data = new
+                    {
+                        mime_type = string.IsNullOrWhiteSpace(request.ContentType) ? "application/pdf" : request.ContentType,
+                        data = Convert.ToBase64String(request.ContentBytes)
+                    }
+                });
+            }
         }
 
         var payload = new
         {
             contents = new[] { new { parts } },
-            generationConfig = new { responseMimeType = "application/json", temperature = 0.0 }
+            generationConfig = new
+            {
+                responseMimeType = "application/json",
+                temperature = 0.0,
+                maxOutputTokens = ResolvedMaxOutputTokens
+            }
         };
 
         var client = CreateClient(settings);
@@ -203,7 +234,8 @@ public sealed partial class PluggableDocumentPreVerifier
             .GetProperty("text")
             .GetString();
 
-        return ParseLlmJsonResult(request, $"gemini:{model}", text);
+        var usage = AiTokenOptimizer.ParseGeminiUsage(doc.RootElement, promptCharEstimate, text?.Length ?? 64);
+        return FinalizeExternalResult(request, $"gemini:{model}", text, usage, usedPdfTextCompaction: useTextFirstPdf);
     }
 
     private async Task<DocumentPreVerificationResult> AnalyzeWithAnthropicAsync(
@@ -219,8 +251,17 @@ public sealed partial class PluggableDocumentPreVerifier
             ? baseUrl
             : $"{baseUrl}/v1/messages";
 
+        var sysPrompt = BuildSystemPrompt(settings);
         var blocks = new List<object>();
-        if (request.ContentBytes.Length > 0 && settings.AllowVision && PdfTextExtractor.IsImageContentType(request.ContentType))
+        var isImage = request.ContentBytes.Length > 0 && settings.AllowVision && PdfTextExtractor.IsImageContentType(request.ContentType);
+        var isPdf = !isImage && request.ContentBytes.Length > 0 && PdfTextExtractor.IsPdf(request.ContentBytes, request.ContentType);
+        var compactText = !isImage
+            ? PdfTextExtractor.ExtractCompactForLlm(request.ContentBytes, request.ContentType, ResolvedMaxTextChars)
+            : string.Empty;
+        var useTextFirstPdf = isPdf && compactText.Length >= ResolvedTextFirstPdfMinChars;
+        int promptCharEstimate;
+
+        if (isImage)
         {
             blocks.Add(new
             {
@@ -232,9 +273,10 @@ public sealed partial class PluggableDocumentPreVerifier
                     data = Convert.ToBase64String(request.ContentBytes)
                 }
             });
-            blocks.Add(new { type = "text", text = $"File: {request.FileName}, Rule: {request.RuleCode}. Return ONLY the requested JSON." });
+            blocks.Add(new { type = "text", text = $"File:{request.FileName} Rule:{request.RuleCode}. Return ONLY JSON." });
+            promptCharEstimate = sysPrompt.Length + 1100;
         }
-        else if (request.ContentBytes.Length > 0 && PdfTextExtractor.IsPdf(request.ContentBytes, request.ContentType))
+        else if (isPdf && !useTextFirstPdf)
         {
             blocks.Add(new
             {
@@ -246,20 +288,22 @@ public sealed partial class PluggableDocumentPreVerifier
                     data = Convert.ToBase64String(request.ContentBytes)
                 }
             });
-            blocks.Add(new { type = "text", text = $"File: {request.FileName}, Rule: {request.RuleCode}. Return ONLY the requested JSON." });
+            blocks.Add(new { type = "text", text = $"File:{request.FileName} Rule:{request.RuleCode}. Return ONLY JSON." });
+            promptCharEstimate = sysPrompt.Length + 1400;
         }
         else
         {
-            var extractedText = PdfTextExtractor.ExtractText(request.ContentBytes, request.ContentType);
-            blocks.Add(new { type = "text", text = $"File: {request.FileName}, Rule: {request.RuleCode}\nContent:\n{extractedText}" });
+            var textPayload = $"File:{request.FileName} Rule:{request.RuleCode}\n{compactText}";
+            blocks.Add(new { type = "text", text = textPayload });
+            promptCharEstimate = sysPrompt.Length + textPayload.Length;
         }
 
         var payload = new
         {
             model,
-            max_tokens = 512,
+            max_tokens = ResolvedMaxOutputTokens,
             temperature = 0.0,
-            system = BuildSystemPrompt(settings),
+            system = sysPrompt,
             messages = new[] { new { role = "user", content = blocks } }
         };
 
@@ -277,7 +321,43 @@ public sealed partial class PluggableDocumentPreVerifier
 
         using var doc = JsonDocument.Parse(body);
         var text = doc.RootElement.GetProperty("content")[0].GetProperty("text").GetString();
-        return ParseLlmJsonResult(request, $"anthropic:{model}", text);
+        var usage = AiTokenOptimizer.ParseAnthropicUsage(doc.RootElement, promptCharEstimate, text?.Length ?? 64);
+
+        return FinalizeExternalResult(request, $"anthropic:{model}", text, usage, usedPdfTextCompaction: useTextFirstPdf);
+    }
+
+    private static string BuildOpenAiEndpointUrl(EffectiveAiSettings settings, bool isAzure)
+    {
+        var baseUrl = settings.Endpoint!.Trim().TrimEnd('/');
+        if (isAzure)
+        {
+            var deployment = Uri.EscapeDataString(settings.AzureDeployment!.Trim());
+            var apiVersion = Uri.EscapeDataString(string.IsNullOrWhiteSpace(settings.AzureApiVersion) ? "2024-10-21" : settings.AzureApiVersion.Trim());
+            return $"{baseUrl}/openai/deployments/{deployment}/chat/completions?api-version={apiVersion}";
+        }
+
+        return baseUrl.EndsWith("/chat/completions", StringComparison.OrdinalIgnoreCase)
+            ? baseUrl
+            : baseUrl.EndsWith("/v1", StringComparison.OrdinalIgnoreCase)
+                ? $"{baseUrl}/chat/completions"
+                : $"{baseUrl}/v1/chat/completions";
+    }
+
+    private static void AttachOpenAiAuthHeader(HttpRequestMessage httpRequest, string? apiKey, bool isAzure)
+    {
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            return;
+        }
+
+        if (isAzure)
+        {
+            httpRequest.Headers.TryAddWithoutValidation("api-key", apiKey.Trim());
+        }
+        else
+        {
+            httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey.Trim());
+        }
     }
 
     private HttpClient CreateClient(EffectiveAiSettings settings)
@@ -286,5 +366,4 @@ public sealed partial class PluggableDocumentPreVerifier
         client.Timeout = TimeSpan.FromSeconds(Math.Clamp(settings.TimeoutSeconds, 3, 120));
         return client;
     }
-
 }

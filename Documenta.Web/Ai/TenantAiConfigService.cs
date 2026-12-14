@@ -34,7 +34,10 @@ public sealed class TenantAiConfigService(
                 CustomInstructions: tenantOverride.CustomInstructions,
                 IsTenantOverride: true,
                 UpdatedByDisplayName: tenantOverride.UpdatedByDisplayName,
-                UpdatedAtUtc: tenantOverride.UpdatedAtUtc);
+                UpdatedAtUtc: tenantOverride.UpdatedAtUtc,
+                MonthlyTokenBudget: tenantOverride.MonthlyTokenBudget > 0
+                    ? tenantOverride.MonthlyTokenBudget
+                    : Math.Max(0, platformOptions.MonthlyTokenBudgetPerTenant));
         }
 
         var platformKey = string.IsNullOrWhiteSpace(platformOptions.ApiKey) ? null : platformOptions.ApiKey.Trim();
@@ -51,7 +54,8 @@ public sealed class TenantAiConfigService(
             CustomInstructions: null,
             IsTenantOverride: false,
             UpdatedByDisplayName: null,
-            UpdatedAtUtc: null);
+            UpdatedAtUtc: null,
+            MonthlyTokenBudget: Math.Max(0, platformOptions.MonthlyTokenBudgetPerTenant));
     }
 
     public async Task<TenantAiProviderConfigView> GetViewAsync(string tenantId, CancellationToken ct = default)
@@ -72,7 +76,8 @@ public sealed class TenantAiConfigService(
             IsTenantOverride: eff.IsTenantOverride,
             PlatformAirGapLocked: platformOptions.LockToLocalOnly,
             UpdatedByDisplayName: eff.UpdatedByDisplayName,
-            UpdatedAtUtc: eff.UpdatedAtUtc);
+            UpdatedAtUtc: eff.UpdatedAtUtc,
+            MonthlyTokenBudget: eff.MonthlyTokenBudget);
     }
 
     public async Task<TenantAiProviderConfigView> SaveTenantConfigAsync(
@@ -137,7 +142,8 @@ public sealed class TenantAiConfigService(
             CustomInstructions: string.IsNullOrWhiteSpace(request.CustomInstructions) ? null : request.CustomInstructions.Trim(),
             UpdatedByActorId: actor.ActorId,
             UpdatedByDisplayName: actor.DisplayName,
-            UpdatedAtUtc: DateTimeOffset.UtcNow);
+            UpdatedAtUtc: DateTimeOffset.UtcNow,
+            MonthlyTokenBudget: Math.Max(0, request.MonthlyTokenBudget));
 
         await configStore.SaveAsync(saved, ct).ConfigureAwait(false);
         return await GetViewAsync(tenantId, ct).ConfigureAwait(false);
