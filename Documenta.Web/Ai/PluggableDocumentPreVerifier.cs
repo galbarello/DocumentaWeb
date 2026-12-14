@@ -13,15 +13,17 @@ public sealed partial class PluggableDocumentPreVerifier(
     TenantAiConfigService configService,
     LocalHeuristicPreVerifier localFallback,
     IHttpClientFactory httpClientFactory,
-    ILogger<PluggableDocumentPreVerifier> logger) : IDocumentPreVerifier
+    ILogger<PluggableDocumentPreVerifier> logger,
+    AiTokenOptimizer? tokenOptimizer = null) : IDocumentPreVerifier
 {
+    private readonly AiTokenOptimizer _optimizer = tokenOptimizer ?? new AiTokenOptimizer();
+
     private const string BaseExtractionPrompt =
-        "You are a compliance document extraction assistant for industrial contractor access control (English and Spanish). "
-        + "Extract fields from the attached certificate/document and reply ONLY with valid JSON matching this schema: "
-        + "{\"policyNumber\": string|null, \"taxId\": string|null, \"expiresAtUtc\": \"YYYY-MM-DD\"|null, "
-        + "\"keywords\": string[], \"confidenceScore\": number, \"summary\": string}. "
-        + "Recognize insurance policy numbers (POL/ART/INS/CERT/Póliza), tax IDs (CUIT/RUT/EIN/TAX), and expiration dates (Valid Until / Vencimiento / Vigencia hasta). "
-        + "Never fabricate dates or policy numbers; return null if absent.";
+        "Extract compliance fields from this contractor document (EN/ES/PT-BR). "
+        + "Reply ONLY with JSON: {\"policyNumber\":string|null,\"taxId\":string|null,\"expiresAtUtc\":\"YYYY-MM-DD\"|null,"
+        + "\"keywords\":string[],\"confidenceScore\":number,\"summary\":string}. "
+        + "Match policy/folio (POL/ART/F931/F30/REPSE/Póliza/Apólice), tax ID (CUIT/RUT/CNPJ/CPF/RFC/NIT/RUC/EIN), "
+        + "and expiry (Valid Until/Vencimiento/Vigencia/Validade). Use null if absent; never invent values.";
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -40,6 +42,8 @@ public sealed partial class PluggableDocumentPreVerifier(
         required = new[] { "policyNumber", "taxId", "expiresAtUtc", "keywords", "confidenceScore", "summary" }
     };
 
+    public AiTokenOptimizer TokenOptimizer => _optimizer;
+
     public async Task<DocumentPreVerificationResult> AnalyzeAsync(
         DocumentPreVerificationRequest request,
         CancellationToken ct = default)
@@ -51,8 +55,10 @@ public sealed partial class PluggableDocumentPreVerifier(
         activity?.SetTag("credential.id", request.CredentialId.ToString());
 
         var settings = await configService.ResolveEffectiveAsync(request.TenantId, ct).ConfigureAwait(false);
+        var resolvedModel = settings.Model ?? TenantAiConfigService.DefaultModelFor(settings.Provider);
+        var providerKey = $"{settings.Provider}:{resolvedModel}";
         activity?.SetTag("ai.provider", settings.Provider.ToString());
-        activity?.SetTag("ai.model", settings.Model ?? TenantAiConfigService.DefaultModelFor(settings.Provider));
+        activity?.SetTag("ai.model", resolvedModel);
 
         if (!CanInvokeExternalProvider(settings))
         {
@@ -61,10 +67,25 @@ public sealed partial class PluggableDocumentPreVerifier(
             return localRes;
         }
 
+        var sha256Hex = AiTokenOptimizer.ResolveSha256Hex(request);
+        var preFlight = await TryOptimizeBeforeExternalCallAsync(request, settings, providerKey, sha256Hex, ct).ConfigureAwait(false);
+        if (preFlight is not null)
+        {
+            activity?.SetTag("ai.optimization", preFlight.OptimizationApplied);
+            RecordTelemetry(request.TenantId, preFlight.Provider, usedFallback: false, preFlight.Mismatches.Count, sw.Elapsed.TotalMilliseconds, activity);
+            return preFlight;
+        }
+
         try
         {
             AiEndpointSecurityGuard.ValidateProviderAndEndpoint(settings.Provider, settings.Endpoint, platformOptions);
             var result = await DispatchExternalAsync(request, settings, ct).ConfigureAwait(false);
+            if (platformOptions.EnableSha256ContentCache)
+            {
+                _optimizer.StoreInCache(request, providerKey, sha256Hex, result);
+            }
+
+            activity?.SetTag("ai.optimization", result.OptimizationApplied);
             RecordTelemetry(request.TenantId, settings.Provider.ToString(), usedFallback: false, result.Mismatches.Count, sw.Elapsed.TotalMilliseconds, activity);
             return result;
         }
@@ -83,6 +104,75 @@ public sealed partial class PluggableDocumentPreVerifier(
         }
     }
 
+    private async Task<DocumentPreVerificationResult?> TryOptimizeBeforeExternalCallAsync(
+        DocumentPreVerificationRequest request,
+        EffectiveAiSettings settings,
+        string providerKey,
+        string sha256Hex,
+        CancellationToken ct)
+    {
+        // 1. SHA-256 content-hash deduplication cache (0 LLM tokens)
+        if (platformOptions.EnableSha256ContentCache)
+        {
+            var ttl = TimeSpan.FromDays(Math.Clamp(platformOptions.CacheTtlDays, 1, 365));
+            if (_optimizer.TryGetCached(request, providerKey, sha256Hex, ttl, out var cached) && cached is not null)
+            {
+                return cached;
+            }
+        }
+
+        var baselineTokens = AiTokenOptimizer.EstimateUnoptimizedBaselineTokens(request.ContentBytes, request.ContentType);
+
+        // 2. Tier-0 deterministic local heuristic + LATAM validator short-circuit on clean digital text PDFs (0 LLM tokens)
+        if (platformOptions.EnableLocalTierZeroShortCircuit
+            && request.ContentBytes.Length > 0
+            && !PdfTextExtractor.IsImageContentType(request.ContentType))
+        {
+            var localCandidate = await AnalyzeLocallyWithPdfTextAsync(request, ct).ConfigureAwait(false);
+            if (QualifiesForTierZeroShortCircuit(request, localCandidate))
+            {
+                _optimizer.RecordSavedTokens(request.TenantId, baselineTokens, strategy: "tier0-local");
+                return localCandidate with
+                {
+                    EstimatedTokensSaved = baselineTokens,
+                    OptimizationApplied = "tier0-local"
+                };
+            }
+        }
+
+        // 3. Per-tenant monthly token budget circuit breaker (graceful local fallback when quota reached)
+        if (_optimizer.IsOverMonthlyBudget(request.TenantId, settings.MonthlyTokenBudget))
+        {
+            var budgetFallback = await AnalyzeLocallyWithPdfTextAsync(request, ct).ConfigureAwait(false);
+            _optimizer.RecordSavedTokens(request.TenantId, baselineTokens, strategy: "budget-fallback");
+            return budgetFallback with
+            {
+                EstimatedTokensSaved = baselineTokens,
+                OptimizationApplied = "budget-fallback"
+            };
+        }
+
+        return null;
+    }
+
+    private bool QualifiesForTierZeroShortCircuit(
+        DocumentPreVerificationRequest request,
+        DocumentPreVerificationResult localCandidate)
+    {
+        var threshold = Math.Clamp(platformOptions.LocalShortCircuitConfidenceThreshold, 0.50, 0.99);
+        if (localCandidate.ConfidenceScore < threshold || localCandidate.Mismatches.Count > 0)
+        {
+            return false;
+        }
+
+        var hasIdentifier = !string.IsNullOrWhiteSpace(localCandidate.ExtractedPolicyNumber)
+            || !string.IsNullOrWhiteSpace(localCandidate.ExtractedTaxId);
+        var satisfiesDeclaredExpiry = request.SubmittedExpiresAtUtc is null
+            || localCandidate.ExtractedExpiresAtUtc is not null;
+
+        return hasIdentifier && satisfiesDeclaredExpiry;
+    }
+
     public async Task<AiConnectionTestResult> TestConnectionAsync(
         string tenantId,
         CancellationToken ct = default)
@@ -92,7 +182,7 @@ public sealed partial class PluggableDocumentPreVerifier(
         var sw = Stopwatch.StartNew();
 
         var sampleBytes = Encoding.UTF8.GetBytes(
-            "%PDF-1.4\nCERTIFICATE OF WORK AT HEIGHT INSURANCE\nPolicy No: POL-TEST-2026\nCUIT: 30-71234567-9\nValid Until: 2028-12-31\n");
+            "%PDF-1.4\nCERTIFICATE OF WORK AT HEIGHT INSURANCE\nPolicy No: POL-TEST-2026\nCUIT: 20-30123456-3\nValid Until: 2028-12-31\n");
         var probeRequest = new DocumentPreVerificationRequest(
             CredentialId: Guid.NewGuid(),
             TenantId: tenantId,
@@ -142,6 +232,7 @@ public sealed partial class PluggableDocumentPreVerifier(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            _optimizer.InvalidateTenantCache(tenantId);
             return new AiConnectionTestResult(
                 Success: false,
                 Provider: settings.Provider.ToString(),
@@ -240,6 +331,36 @@ public sealed partial class PluggableDocumentPreVerifier(
         return trimmed.Trim();
     }
 
+    private DocumentPreVerificationResult FinalizeExternalResult(
+        DocumentPreVerificationRequest request,
+        string providerName,
+        string? jsonText,
+        ParsedLlmTokenUsage usage,
+        bool usedPdfTextCompaction)
+    {
+        var parsed = ParseLlmJsonResult(request, providerName, jsonText);
+        var baseline = AiTokenOptimizer.EstimateUnoptimizedBaselineTokens(request.ContentBytes, request.ContentType);
+        var actualConsumed = usage.PromptTokens + usage.CompletionTokens;
+        var saved = usedPdfTextCompaction ? Math.Max(0, baseline - actualConsumed) : 0;
+        var strategy = usedPdfTextCompaction ? "pdf-text-compact" : "none";
+
+        _optimizer.RecordExternalUsage(
+            request.TenantId,
+            providerName,
+            usage.PromptTokens,
+            usage.CompletionTokens,
+            saved,
+            strategy);
+
+        return parsed with
+        {
+            PromptTokens = usage.PromptTokens,
+            CompletionTokens = usage.CompletionTokens,
+            EstimatedTokensSaved = saved,
+            OptimizationApplied = strategy
+        };
+    }
+
     private static DocumentPreVerificationResult ParseLlmJsonResult(
         DocumentPreVerificationRequest request,
         string providerName,
@@ -307,4 +428,3 @@ public sealed partial class PluggableDocumentPreVerifier(
             AnalyzedAtUtc: DateTimeOffset.UtcNow);
     }
 }
-

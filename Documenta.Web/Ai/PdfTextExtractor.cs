@@ -9,6 +9,15 @@ namespace Documenta.Web.Ai;
 /// </summary>
 public static class PdfTextExtractor
 {
+    private static readonly string[] HighSignalTokens =
+    [
+        "policy", "póliza", "poliza", "apólice", "apolice", "certificado", "certificate", " art ", "art-",
+        "cuit", "cuil", "rut:", "rut ", "cnpj", "cpf", "rfc", "nit:", "ruc:", "tax id",
+        "valid until", "expires", "expiration", "vencimiento", "vigencia", "validade",
+        "no repetición", "no repeticion", "f.931", "f931", "f30", "pila",
+        "repse", "32-d", "sctr", "fgts", "cnd", "sin multas", "periodo", "período"
+    ];
+
     public static bool IsImageContentType(string? contentType) =>
         !string.IsNullOrWhiteSpace(contentType)
         && contentType.Trim().StartsWith("image/", StringComparison.OrdinalIgnoreCase);
@@ -42,16 +51,21 @@ public static class PdfTextExtractor
             {
                 using var document = PdfDocument.Open(bytes);
                 var sb = new StringBuilder();
-                foreach (var page in document.GetPages().Take(6))
+                foreach (var page in document.GetPages().Take(8))
                 {
-                    if (!string.IsNullOrWhiteSpace(page.Text))
+                    var words = page.GetWords();
+                    var pageText = words.Any()
+                        ? string.Join(' ', words.Select(w => w.Text))
+                        : page.Text;
+
+                    if (!string.IsNullOrWhiteSpace(pageText))
                     {
                         if (sb.Length > 0)
                         {
                             sb.AppendLine();
                         }
 
-                        sb.Append(page.Text);
+                        sb.Append(pageText);
                         if (sb.Length >= maxChars)
                         {
                             break;
@@ -72,6 +86,123 @@ public static class PdfTextExtractor
         }
 
         return ExtractPrintableUtf8(bytes, maxChars);
+    }
+
+    /// <summary>
+    /// Extracts compact, whitespace-normalized, deduplicated text optimized for minimal LLM input tokens.
+    /// Preserves the leading header block plus high-signal statutory lines when multi-page PDFs exceed <paramref name="maxChars"/>.
+    /// </summary>
+    public static string ExtractCompactForLlm(byte[] bytes, string? contentType, int maxChars = 3500)
+    {
+        var raw = ExtractText(bytes, contentType, maxChars: 65536);
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return string.Empty;
+        }
+
+        var lines = raw.Replace("\r\n", "\n", StringComparison.Ordinal)
+            .Replace('\r', '\n')
+            .Split('\n');
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var normalizedLines = new List<string>(lines.Length);
+        foreach (var line in lines)
+        {
+            var collapsed = CollapseHorizontalWhitespace(line);
+            if (collapsed.Length == 0)
+            {
+                continue;
+            }
+
+            // Deduplicate repeated boilerplate headers/footers (> 16 chars) across pages
+            if (collapsed.Length > 16 && !seen.Add(collapsed))
+            {
+                continue;
+            }
+
+            normalizedLines.Add(collapsed);
+        }
+
+        var joined = string.Join('\n', normalizedLines);
+        if (joined.Length <= maxChars)
+        {
+            return joined;
+        }
+
+        var headBudget = (int)(maxChars * 0.65);
+        var sb = new StringBuilder(maxChars + 64);
+        var idx = 0;
+        while (idx < normalizedLines.Count && sb.Length + normalizedLines[idx].Length + 1 <= headBudget)
+        {
+            if (sb.Length > 0)
+            {
+                sb.Append('\n');
+            }
+
+            sb.Append(normalizedLines[idx]);
+            idx++;
+        }
+
+        for (var i = idx; i < normalizedLines.Count && sb.Length < maxChars; i++)
+        {
+            var candidate = normalizedLines[i];
+            if (!IsHighSignalLine(candidate))
+            {
+                continue;
+            }
+
+            if (sb.Length + candidate.Length + 1 > maxChars)
+            {
+                break;
+            }
+
+            sb.Append('\n').Append(candidate);
+        }
+
+        return sb.Length > maxChars ? sb.ToString(0, maxChars) : sb.ToString();
+    }
+
+    private static bool IsHighSignalLine(string line)
+    {
+        foreach (var token in HighSignalTokens)
+        {
+            if (line.Contains(token, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static string CollapseHorizontalWhitespace(string input)
+    {
+        var trimmed = input.Trim();
+        if (trimmed.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        var sb = new StringBuilder(trimmed.Length);
+        var prevSpace = false;
+        foreach (var ch in trimmed)
+        {
+            if (char.IsWhiteSpace(ch))
+            {
+                if (!prevSpace)
+                {
+                    sb.Append(' ');
+                    prevSpace = true;
+                }
+            }
+            else
+            {
+                sb.Append(ch);
+                prevSpace = false;
+            }
+        }
+
+        return sb.ToString();
     }
 
     private static string ExtractPrintableUtf8(byte[] bytes, int maxChars)

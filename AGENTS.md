@@ -64,3 +64,14 @@ Specialist prompts live under `.agents/agents/` and reusable runbooks live under
 - `blazor-ui-feature` — Adding/updating Blazor views, CSS tokens, bUnit tests, and browser checks.
 - `docker-release-check` — Verifying chiseled Docker builds, Blazor static assets, health probes, and MongoDB restart persistence.
 - `pr-and-adr` — Authoring an ADR, running `./scripts/checks.sh`, pushing a feature branch, and opening a PR.
+
+---
+
+## 5. Token Efficiency & Context Discipline (Mandatory)
+
+To maintain **>= 30–50% lower engineering token expenditure** across sessions and subagents:
+
+1. **Session Scope:** Keep **1 PR per fresh conversation** (or run `/compact` between milestones) so rolling input context stays `< 35k` tokens instead of compounding across hundreds of turns.
+2. **Digest & Targeted Reads First:** Run `python3 scripts/context-digest.py --section <commands|readstore|endpoints|ai>` or `grep` + `read_file` with `StartLine`/`EndLine` instead of reading full files `> 200` lines.
+3. **Batch Edits & Quiet/Fast Gates:** Complete all related source + test edits before compiling. Use `./scripts/checks.sh --fast <TestFilter>` for `< 5s` synchronous inner-loop checks, and run `./scripts/checks.sh --quiet` (`< 250 bytes` stdout on pass) once as the pre-PR gate.
+4. **Subagent Model Tiering:** Route file discovery, mechanical edits, and boilerplate checks to `Model: "flash"` (or `"flash_lite"`), passing `context-digest.py` signatures directly in the brief; reserve `inherit`/`pro` for architecture, domain invariants, and security review.

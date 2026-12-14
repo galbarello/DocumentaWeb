@@ -71,6 +71,18 @@ public static class DocumentaTelemetry
             unit: "ms",
             description: "Duration of AI document pre-verification executions in milliseconds.");
 
+    public static readonly Counter<long> AiTokensConsumed =
+        Meter.CreateCounter<long>(
+            name: "documenta.ai.tokens.consumed",
+            unit: "{token}",
+            description: "Total LLM prompt and completion tokens consumed by external BYOAI providers.");
+
+    public static readonly Counter<long> AiTokensSaved =
+        Meter.CreateCounter<long>(
+            name: "documenta.ai.tokens.saved",
+            unit: "{token}",
+            description: "Estimated LLM tokens saved via Tier-0 local short-circuit, SHA-256 content cache, PDF text compaction, and quota guards.");
+
     public static void RecordException(Activity? activity, Exception ex)
     {
         if (activity is null)

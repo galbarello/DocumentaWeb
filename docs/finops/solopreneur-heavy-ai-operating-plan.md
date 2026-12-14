@@ -12,18 +12,18 @@ All figures in **USD / month**, covering 100% of non-salary operating expenses (
 | Expense Category | Stage 0: Launch *(0–5 Tenants / ~$1.5k MRR)* | Stage 1: Traction *(25 Tenants / ~$12.5k MRR)* | Stage 2: Scale Solo *(100 Tenants / ~$55k MRR)* | Notes & Cost Drivers |
 |---|---:|---:|---:|---|
 | **Cloud Infrastructure (HA + Managed DB)** | `$85` | `$150` | `$450` | Post-PR #18: Stage 0 = Hetzner/DO + Atlas M10 (`$80–$89`); Stage 1 = Azure/AWS + Atlas M10; Stage 2 = Dual-region (`sa-east-1` + `mx-central-1`) + Atlas M20/M30 |
-| **Product AI — BYOAI Document OCR & Pre-Verification** | `$10` | `$55` | `$210` | Multimodal OCR (`Gemini 2.5 Flash` / `GPT-4o-mini` @ `~$0.0025–$0.0035/doc`): 3k → 18k → 70k certs/mo *(note: Enterprise BYOAI tenants pay their own API keys = `$0` COGS!)* |
+| **Product AI — BYOAI Document OCR & Pre-Verification** | `$4` | `$18` | `$65` | **Post-Token Optimization (`-68%` to `-76%` LLM tokens):** Tier-0 local PDF short-circuit (`$0` on digital `F.931`/`F30`/`ART`), SHA-256 content cache, text-first PDF compaction (`<= 3,500` chars), and `max_tokens=256` *(Enterprise BYOAI tenants = `$0` COGS!)* |
 | **WhatsApp Business API + AI Concierge Tokens** | `$25` | `$140` | `$550` | Meta Cloud API utility/service conversations (`~$0.015–$0.035/conv` in AR/CL/MX/BR) + LLM triage tokens (`1k → 6k → 25k` contractor convs/mo) |
-| **Founder AI Engineering & SRE Suite** | `$150` | `$200` | `$300` | AI coding/architecture agents (Antigravity / Claude / GitHub Pro), automated PR review, AI log/incident triage |
+| **Founder AI Engineering & SRE Suite** | `$95` | `$130` | `$195` | **Post-Factory Token Discipline (`-48%` to `-55%` dev tokens/PR):** `checks.sh --quiet`/`--fast`, `context-digest.py`, `/compact` per PR, and `flash`/`pro` subagent tiering |
 | **AI Sales, Outbound & CRM Automation** | `$80` | `$180` | `$350` | Enriched industrial leads (Apollo/Clay), CRM Starter, automated personalized Spanish/Portuguese demo & follow-up sequences |
 | **Transactional Email, Domains, DNS & Security** | `$30` | `$50` | `$120` | Cloudflare Pro, Resend/Postmark SMTP, domain portfolio (`.com`, `.com.ar`, `.cl`, `.com.br`), encrypted off-site backups |
 | **Legal, Accounting & Local E-Invoicing** | `$180` | `$350` | `$850` | Cross-border entity bookkeeping (US LLC / AR SAS / CL SpA), local e-invoicing API (`ARCA`/`SII`/`CFDI`), DPA/ToS templates + fractional HSE legal review at scale |
 | **Payment Processing (`~3.4%` blended Stripe/dLocal)** | `$50` | `$425` | `$1,870` | Stripe cards + dLocal/Mercado Pago (Webpay, PIX, wire transfers); drops to `~1%` on B2B wire/ACH enterprise invoices |
 | **Fractional On-Demand Specialist Buffer** *(Optional)* | `$0` | `$150` | `$700` | Occasional freelance LATAM HSE consultant to audit new country packs (MX/CO/PE/BR) — zero full-time payroll |
-| **TOTAL MONTHLY OPEX** | **`$610 / mo`** | **`$1,700 / mo`** | **`$5,400 / mo`** | |
+| **TOTAL MONTHLY OPEX** | **`$549 / mo`** | **`$1,593 / mo`** | **`$5,150 / mo`** | |
 | **Estimated Monthly Revenue (MRR)** | **`$1,500`** | **`$12,500`** | **`$55,000`** | Blended ARPU `~$300 → $500 → $550/mo` (Starter `$199` + Growth `$499` + Enterprise `$1,500+`) |
-| **Solopreneur Pre-Tax Net Cash Flow** | **`+$890 / mo`** | **`+$10,800 / mo`** | **`+$49,600 / mo`** | |
-| **Operating Margin** | **`59%`** | **`86%`** | **`90%`** | **Break-even at just 2–3 paying customers!** |
+| **Solopreneur Pre-Tax Net Cash Flow** | **`+$951 / mo`** | **`+$10,907 / mo`** | **`+$49,850 / mo`** | |
+| **Operating Margin** | **`63%`** | **`87%`** | **`91%`** | **Break-even at just 2 paying customers!** |
 
 ---
 

@@ -15,7 +15,7 @@ description: >-
 2. **Record an ADR (When Architectural)**
    - If the change introduces a new dependency, persistence pattern, security model, or structural boundary, copy `docs/adr/0000-template.md` to the next sequential `docs/adr/NNNN-<slug>.md` and register it in `docs/adr/README.md`.
 3. **Run Deterministic Gate**
-   - Execute `./scripts/checks.sh` and confirm 0 warnings, 0 errors, and all tests passing.
+   - Execute `./scripts/checks.sh --quiet` and confirm 0 warnings, 0 errors, Code Health Score `>= 0.95`, and all tests passing.
 4. **Commit & Push Feature Branch**
    - Stage changes, write a concise conventional commit message, and run `git push -u origin <branch-name>`.
 5. **Open Pull Request**

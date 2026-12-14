@@ -260,6 +260,7 @@ internal static class ServiceCollectionExtensions
         builder.Services.AddSingleton(_ => AiSecretProtector.FromOptions(aiPreVerifyOptions, jwtSigningKeyBytes));
         builder.Services.AddSingleton<TenantAiConfigService>();
         builder.Services.AddSingleton<LocalHeuristicPreVerifier>();
+        builder.Services.AddSingleton<AiTokenOptimizer>();
         builder.Services.AddSingleton<PluggableDocumentPreVerifier>();
         builder.Services.AddSingleton<IDocumentPreVerifier>(sp => sp.GetRequiredService<PluggableDocumentPreVerifier>());
         builder.Services.AddSingleton<CredentialPreVerificationCoordinator>();

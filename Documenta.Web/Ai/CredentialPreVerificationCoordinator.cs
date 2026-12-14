@@ -60,7 +60,8 @@ public sealed class CredentialPreVerificationCoordinator(
             ContentBytes: contentBytes,
             SubmittedPolicyNumber: credential.PolicyNumber,
             SubmittedExpiresAtUtc: credential.ExpiresAtUtc,
-            ExpectedSubjectLabel: credential.SubjectId);
+            ExpectedSubjectLabel: credential.SubjectId,
+            ContentSha256Hex: credential.Sha256Hex);
 
         var result = await verifier.AnalyzeAsync(request, ct).ConfigureAwait(false);
         await preVerificationStore.SaveAsync(result, ct).ConfigureAwait(false);

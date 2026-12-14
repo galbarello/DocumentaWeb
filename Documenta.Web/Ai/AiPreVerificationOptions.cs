@@ -22,6 +22,14 @@ public sealed class AiPreVerificationOptions
     public bool AllowPrivateNetworkEndpoints { get; set; } = true;
     public bool AllowInsecureHttpEndpoints { get; set; }
     public List<string> AllowedHosts { get; set; } = [];
+    public bool EnableLocalTierZeroShortCircuit { get; set; } = true;
+    public double LocalShortCircuitConfidenceThreshold { get; set; } = 0.88;
+    public bool EnableSha256ContentCache { get; set; } = true;
+    public int CacheTtlDays { get; set; } = 30;
+    public int MaxExtractedTextChars { get; set; } = 3500;
+    public int MaxOutputTokens { get; set; } = 256;
+    public int TextFirstPdfMinChars { get; set; } = 120;
+    public long MonthlyTokenBudgetPerTenant { get; set; }
 
     public AiProviderKind ParseProviderKind() =>
         Enum.TryParse<AiProviderKind>(Provider?.Trim(), ignoreCase: true, out var parsed)
@@ -42,7 +50,8 @@ public sealed record EffectiveAiSettings(
     string? CustomInstructions,
     bool IsTenantOverride,
     string? UpdatedByDisplayName,
-    DateTimeOffset? UpdatedAtUtc);
+    DateTimeOffset? UpdatedAtUtc,
+    long MonthlyTokenBudget = 0);
 
 public sealed record UpdateTenantAiConfigRequest(
     AiProviderKind Provider,
@@ -54,7 +63,8 @@ public sealed record UpdateTenantAiConfigRequest(
     string? AzureApiVersion = null,
     int TimeoutSeconds = 30,
     bool AllowVision = true,
-    string? CustomInstructions = null);
+    string? CustomInstructions = null,
+    long MonthlyTokenBudget = 0);
 
 public sealed record AiConnectionTestResult(
     bool Success,
