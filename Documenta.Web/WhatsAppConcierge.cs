@@ -12,81 +12,6 @@ namespace Documenta.Web;
 
 public enum WhatsAppIntent { Help, Status, Qr, DueDates, Unknown }
 
-public sealed record WhatsAppContactLink(string Phone, string TenantId, string ContractorOrgId, string Locale);
-
-/// <summary>Persistence seam for phone to contractor links.</summary>
-public interface IWhatsAppContactStore
-{
-    Task SaveAsync(WhatsAppContactLink link, CancellationToken ct = default);
-
-    Task<WhatsAppContactLink?> FindAsync(string normalizedPhone, CancellationToken ct = default);
-}
-
-public sealed class InMemoryWhatsAppContactStore : IWhatsAppContactStore
-{
-    private readonly ConcurrentDictionary<string, WhatsAppContactLink> _links = new(StringComparer.Ordinal);
-
-    public Task SaveAsync(WhatsAppContactLink link, CancellationToken ct = default)
-    {
-        _links[link.Phone] = link;
-        return Task.CompletedTask;
-    }
-
-    public Task<WhatsAppContactLink?> FindAsync(string normalizedPhone, CancellationToken ct = default) =>
-        Task.FromResult(_links.TryGetValue(normalizedPhone, out var l) ? l : null);
-}
-
-public sealed class MongoWhatsAppContactStore(IMongoDatabase database) : IWhatsAppContactStore
-{
-    private readonly IMongoCollection<ContactDoc> _collection = database.GetCollection<ContactDoc>("gp_whatsapp_contacts");
-
-    [BsonIgnoreExtraElements]
-    private sealed class ContactDoc
-    {
-        [BsonId]
-        public string Phone { get; set; } = string.Empty;
-        public string TenantId { get; set; } = string.Empty;
-        public string ContractorOrgId { get; set; } = string.Empty;
-        public string Locale { get; set; } = "es";
-    }
-
-    public Task SaveAsync(WhatsAppContactLink link, CancellationToken ct = default) =>
-        _collection.ReplaceOneAsync(
-            d => d.Phone == link.Phone,
-            new ContactDoc { Phone = link.Phone, TenantId = link.TenantId, ContractorOrgId = link.ContractorOrgId, Locale = link.Locale },
-            new ReplaceOptions { IsUpsert = true },
-            ct);
-
-    public async Task<WhatsAppContactLink?> FindAsync(string normalizedPhone, CancellationToken ct = default)
-    {
-        var doc = await _collection.Find(d => d.Phone == normalizedPhone).FirstOrDefaultAsync(ct).ConfigureAwait(false);
-        return doc is null ? null : new WhatsAppContactLink(doc.Phone, doc.TenantId, doc.ContractorOrgId, doc.Locale);
-    }
-}
-
-/// <summary>Phone to contractor directory backed by <see cref="IWhatsAppContactStore"/> (Mongo in production).</summary>
-public sealed class WhatsAppContactDirectory(IWhatsAppContactStore store)
-{
-    public static string NormalizePhone(string? phone) =>
-        new((phone ?? string.Empty).Where(char.IsDigit).ToArray());
-
-    public async Task<WhatsAppContactLink> LinkAsync(string phone, string tenantId, string contractorOrgId, string? locale, CancellationToken ct = default)
-    {
-        var link = new WhatsAppContactLink(NormalizePhone(phone), tenantId, contractorOrgId, NormalizeLocale(locale));
-        await store.SaveAsync(link, ct).ConfigureAwait(false);
-        return link;
-    }
-
-    public Task<WhatsAppContactLink?> FindAsync(string phone, CancellationToken ct = default) =>
-        store.FindAsync(NormalizePhone(phone), ct);
-
-    public static string NormalizeLocale(string? locale)
-    {
-        var l = (locale ?? "es").Trim().ToLowerInvariant();
-        return l.StartsWith("pt", StringComparison.Ordinal) ? "pt" : l.StartsWith("en", StringComparison.Ordinal) ? "en" : "es";
-    }
-}
-
 public interface IWhatsAppSender
 {
     Task SendTextAsync(string toPhone, string text, CancellationToken ct = default);
@@ -232,6 +157,30 @@ public static class WhatsAppConcierge
 
         var label = locale switch { "pt" => "Pendente", "en" => "Pending", _ => "Pendiente" };
         return string.Create(CultureInfo.InvariantCulture, $"{label} {d.BillingPeriod}: {string.Join(", ", pending)}.");
+    }
+
+    public static string RateLimitedText(string locale) => locale switch
+    {
+        "pt" => "Muitos arquivos em pouco tempo. Tente novamente em uma hora.",
+        "en" => "Too many files in a short time. Please try again in an hour.",
+        _ => "Demasiados archivos en poco tiempo. Probá de nuevo en una hora."
+    };
+
+    public static string MediaRejectedText(string locale, string code)
+    {
+        var reason = code switch
+        {
+            "too-large" => locale switch { "pt" => "o arquivo é muito grande (máx. 10 MB)", "en" => "the file is too large (max 10 MB)", _ => "el archivo es muy grande (máx. 10 MB)" },
+            "unsupported-type" => locale switch { "pt" => "formato não suportado (use PDF, JPG, PNG ou WebP)", "en" => "unsupported format (use PDF, JPG, PNG or WebP)", _ => "formato no soportado (usá PDF, JPG, PNG o WebP)" },
+            "malware" => locale switch { "pt" => "o arquivo foi bloqueado por segurança", "en" => "the file was blocked for security reasons", _ => "el archivo fue bloqueado por seguridad" },
+            _ => locale switch { "pt" => "não foi possível baixar o arquivo; reenvie", "en" => "the file could not be downloaded; please resend", _ => "no pudimos descargar el archivo; reenvialo" }
+        };
+        return locale switch
+        {
+            "pt" => $"Arquivo não aceito: {reason}.",
+            "en" => $"File not accepted: {reason}.",
+            _ => $"Archivo no aceptado: {reason}."
+        };
     }
 
     private static bool ContainsAny(string text, params string[] needles) =>

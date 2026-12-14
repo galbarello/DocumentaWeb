@@ -12,11 +12,34 @@ internal static class LatamL2ServiceExtensions
         if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("MongoDb")))
         {
             builder.Services.AddSingleton<IWhatsAppContactStore>(sp => new MongoWhatsAppContactStore(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
+            builder.Services.AddSingleton<IWhatsAppMessageDeduper>(sp => new MongoWhatsAppMessageDeduper(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
         }
         else
         {
             builder.Services.AddSingleton<IWhatsAppContactStore, InMemoryWhatsAppContactStore>();
+            builder.Services.AddSingleton<IWhatsAppMessageDeduper, InMemoryWhatsAppMessageDeduper>();
         }
+
+        builder.Services.AddHttpClient("DocumentaWhatsAppMedia")
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        builder.Services.AddSingleton<WhatsAppIngestQueue>();
+        builder.Services.AddSingleton(sp => new WhatsAppRateLimiter(
+            sp.GetRequiredService<IConfiguration>().GetValue("WhatsApp:MaxMediaPerHour", 10)));
+        builder.Services.AddSingleton<IMalwareScanner, NoOpMalwareScanner>();
+        builder.Services.AddSingleton<IWhatsAppMediaSource>(sp =>
+        {
+            var cfg = sp.GetRequiredService<IConfiguration>();
+            var token = cfg["WhatsApp:AccessToken"];
+            return string.IsNullOrWhiteSpace(token)
+                ? new UnavailableMediaSource()
+                : new WhatsAppMediaDownloader(
+                    sp.GetRequiredService<IHttpClientFactory>().CreateClient("DocumentaWhatsAppMedia"),
+                    token,
+                    sp.GetRequiredService<Documenta.Infrastructure.Storage.Blobs.BlobStorageOptions>().MaxFileSizeBytes,
+                    cfg.GetSection("WhatsApp:MediaHostSuffixes").Get<string[]>());
+        });
+        builder.Services.AddSingleton<WhatsAppIngestService>();
+        builder.Services.AddHostedService<WhatsAppIngestWorker>();
 
         builder.Services.AddSingleton<IEnumerable<IGovernmentRegistryValidator>>(sp =>
         {

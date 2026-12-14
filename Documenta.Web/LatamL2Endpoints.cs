@@ -61,7 +61,7 @@ internal static class LatamL2Endpoints
 
     internal sealed record VerifyClauseRequest(string CountryCode, string Text, string? HostTaxId, string? ExpectedPeriod, string? RuleCode);
 
-    internal sealed record WhatsAppLinkRequest(string Phone, string? Locale);
+    internal sealed record WhatsAppLinkRequest(string Phone, string? Locale, string? WorkerId = null);
 
     private const int MaxClauseTextChars = 200_000;
 
@@ -103,8 +103,35 @@ internal static class LatamL2Endpoints
                 return Results.BadRequest(new { error = "A valid international phone number is required." });
             }
 
-            var link = await directory.LinkAsync(req.Phone, tenantId, contractorOrgId, req.Locale, ct).ConfigureAwait(false);
+            var existing = await directory.FindActiveAsync(req.Phone, ct).ConfigureAwait(false);
+            if (existing is not null
+                && (existing.TenantId != tenantId || existing.ContractorOrgId != contractorOrgId))
+            {
+                return Results.Conflict(new { error = "This phone is already linked to another contractor. Revoke that link first." });
+            }
+
+            var link = await directory.LinkAsync(req.Phone, tenantId, contractorOrgId, req.Locale, req.WorkerId, ct).ConfigureAwait(false);
             return Results.Ok(link);
+        })).RequireAuthorization(auth).DisableAntiforgery();
+
+        apiV1.MapDelete("/tenants/{tenantId}/contractors/{contractorOrgId}/whatsapp-link/{phone}", (
+            string tenantId,
+            string contractorOrgId,
+            string phone,
+            HttpContext http,
+            WhatsAppContactDirectory directory,
+            CancellationToken ct) => GatePassEndpoints.ExecuteAsync(async () =>
+        {
+            var actor = http.User.ToTenantActorContext();
+            TenantAuthorizationGuard.EnsureTenantAccess(actor, tenantId);
+            if (!GatePassEndpoints.IsHostWideReader(actor, tenantId))
+            {
+                GatePassEndpoints.EnsureContractorOwnsResource(actor, contractorOrgId);
+            }
+
+            return await directory.RevokeAsync(phone, tenantId, contractorOrgId, ct).ConfigureAwait(false)
+                ? Results.NoContent()
+                : Results.NotFound();
         })).RequireAuthorization(auth).DisableAntiforgery();
     }
 
@@ -122,9 +149,7 @@ internal static class LatamL2Endpoints
         app.MapPost("/webhooks/whatsapp", async (
             HttpContext http,
             IConfiguration cfg,
-            WhatsAppContactDirectory directory,
-            PaymentClearanceEvaluator evaluator,
-            IWhatsAppSender sender,
+            WhatsAppIngestQueue queue,
             CancellationToken ct) =>
         {
             var secret = cfg["WhatsApp:AppSecret"];
@@ -141,55 +166,22 @@ internal static class LatamL2Endpoints
                 return Results.StatusCode(StatusCodes.Status401Unauthorized);
             }
 
-            var portalUrl = cfg["WhatsApp:PortalUrl"] ?? "https://app.documenta.example/contractor";
-            foreach (var (from, type, text) in ParseMessages(body))
+            // Enqueue only; Meta expects a fast 200. A full queue returns 503 so Meta retries later.
+            foreach (var message in ParseMessages(body))
             {
-                var reply = await BuildReplyAsync(from, type, text, directory, evaluator, portalUrl, ct).ConfigureAwait(false);
-                await sender.SendTextAsync(from, reply, ct).ConfigureAwait(false);
+                if (!queue.TryEnqueue(message))
+                {
+                    return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+                }
             }
 
             return Results.Ok();
         }).AllowAnonymous().DisableAntiforgery();
     }
 
-    internal static async Task<string> BuildReplyAsync(
-        string from,
-        string type,
-        string? text,
-        WhatsAppContactDirectory directory,
-        PaymentClearanceEvaluator evaluator,
-        string portalUrl,
-        CancellationToken ct)
+    internal static List<InboundWhatsAppMessage> ParseMessages(byte[] body)
     {
-        var link = await directory.FindAsync(from, ct).ConfigureAwait(false);
-        if (link is null)
-        {
-            return WhatsAppConcierge.NotLinkedText("es");
-        }
-
-        if (type is "image" or "document")
-        {
-            return WhatsAppConcierge.MediaReceivedText(link.Locale, portalUrl);
-        }
-
-        switch (WhatsAppConcierge.Route(text))
-        {
-            case WhatsAppIntent.Qr:
-                return WhatsAppConcierge.QrText(link.Locale, portalUrl);
-            case WhatsAppIntent.Status:
-                return WhatsAppConcierge.StatusText(link.Locale,
-                    await evaluator.EvaluateAsync(link.TenantId, link.ContractorOrgId, ct: ct).ConfigureAwait(false));
-            case WhatsAppIntent.DueDates:
-                return WhatsAppConcierge.DueText(link.Locale,
-                    await evaluator.EvaluateAsync(link.TenantId, link.ContractorOrgId, ct: ct).ConfigureAwait(false));
-            default:
-                return WhatsAppConcierge.HelpText(link.Locale);
-        }
-    }
-
-    internal static List<(string From, string Type, string? Text)> ParseMessages(byte[] body)
-    {
-        var result = new List<(string, string, string?)>();
+        var result = new List<InboundWhatsAppMessage>();
         try
         {
             using var doc = JsonDocument.Parse(body);
@@ -198,30 +190,16 @@ internal static class LatamL2Endpoints
                 return result;
             }
 
-            foreach (var entry in entries.EnumerateArray())
+            foreach (var m in entries.EnumerateArray()
+                .Where(e => e.TryGetProperty("changes", out _))
+                .SelectMany(e => e.GetProperty("changes").EnumerateArray())
+                .Where(c => c.TryGetProperty("value", out var v) && v.TryGetProperty("messages", out _))
+                .SelectMany(c => c.GetProperty("value").GetProperty("messages").EnumerateArray()))
             {
-                if (!entry.TryGetProperty("changes", out var changes))
+                var parsed = ParseOne(m);
+                if (parsed is not null)
                 {
-                    continue;
-                }
-
-                foreach (var change in changes.EnumerateArray())
-                {
-                    if (!change.TryGetProperty("value", out var value) || !value.TryGetProperty("messages", out var msgs))
-                    {
-                        continue;
-                    }
-
-                    foreach (var m in msgs.EnumerateArray())
-                    {
-                        var from = m.TryGetProperty("from", out var f) ? f.GetString() : null;
-                        var type = m.TryGetProperty("type", out var t) ? t.GetString() ?? "text" : "text";
-                        string? text = m.TryGetProperty("text", out var tx) && tx.TryGetProperty("body", out var b) ? b.GetString() : null;
-                        if (!string.IsNullOrWhiteSpace(from))
-                        {
-                            result.Add((from, type, text));
-                        }
-                    }
+                    result.Add(parsed);
                 }
             }
         }
@@ -232,4 +210,30 @@ internal static class LatamL2Endpoints
 
         return result;
     }
+
+    private static InboundWhatsAppMessage? ParseOne(JsonElement m)
+    {
+        var from = Str(m, "from");
+        if (string.IsNullOrWhiteSpace(from))
+        {
+            return null;
+        }
+
+        var type = Str(m, "type") ?? "text";
+        var id = Str(m, "id") ?? Guid.NewGuid().ToString("N");
+        var text = m.TryGetProperty("text", out var tx) ? Str(tx, "body") : null;
+        string? mediaId = null, mime = null, fileName = null, caption = null;
+        if (type is "image" or "document" && m.TryGetProperty(type, out var media))
+        {
+            mediaId = Str(media, "id");
+            mime = Str(media, "mime_type");
+            fileName = Str(media, "filename");
+            caption = Str(media, "caption");
+        }
+
+        return new InboundWhatsAppMessage(id, from, type, text, mediaId, mime, fileName, caption);
+    }
+
+    private static string? Str(JsonElement e, string name) =>
+        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 }
