@@ -1,3 +1,5 @@
+@inject IUiLocalizer L
+
 <Router AppAssembly="typeof(Program).Assembly">
     <Found Context="routeData">
         <RouteView RouteData="routeData" DefaultLayout="typeof(MainLayout)" />
@@ -13,3 +15,17 @@
         </LayoutView>
     </NotFound>
 </Router>
+
+@code {
+    /// <summary>Locale resolved server-side from the cookie / Accept-Language and serialized into the circuit.</summary>
+    [Parameter]
+    public string? InitialLocale { get; set; }
+
+    protected override void OnInitialized()
+    {
+        if (!string.IsNullOrEmpty(InitialLocale))
+        {
+            L.SetLanguage(InitialLocale);
+        }
+    }
+}

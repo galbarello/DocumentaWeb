@@ -4,6 +4,7 @@
 @inject StorageRuntimeInfo StorageInfo
 @inject ICurrentActorService ActorService
 @inject IUiLocalizer L
+@inject NavigationManager Nav
 
 <div class="app-shell">
     <aside class="sidebar">
@@ -48,9 +49,12 @@
                 <span>@StorageInfo.Mode</span>
             </div>
             <div class="u-row">
-                <button type="button" class="btn-icon" @onclick="L.ToggleLanguage" title="Switch language (EN / ES / PT-BR)">
-                    @L.ShortCode
-                </button>
+                <select class="btn-icon" aria-label="@L.T("locale.switch")" title="@L.T("locale.switch")" @onchange="OnLocaleChanged">
+                    @foreach (var option in L.Supported)
+                    {
+                        <option value="@option.Code" selected="@(option.Code == L.Language)">@L.T("locale.name." + option.Code)</option>
+                    }
+                </select>
                 <button type="button" class="btn-icon" @onclick="ToggleThemeAsync" title="Toggle light/dark theme">
                     @(_theme == "dark" ? "☀ Light" : "☾ Dark")
                 </button>
@@ -79,6 +83,21 @@
     }
 
     private void OnLanguageChanged() => _ = InvokeAsync(StateHasChanged);
+
+    // Persist the choice in the documenta.lang cookie (and re-resolve <html lang>) via a full reload.
+    private void OnLocaleChanged(ChangeEventArgs e)
+    {
+        var code = e.Value?.ToString();
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            return;
+        }
+
+        var returnUrl = "/" + Nav.ToBaseRelativePath(Nav.Uri);
+        Nav.NavigateTo(
+            $"/set-language?lang={Uri.EscapeDataString(code)}&returnUrl={Uri.EscapeDataString(returnUrl)}",
+            forceLoad: true);
+    }
 
     public void Dispose()
     {
