@@ -15,14 +15,15 @@ All figures in **USD / month**, covering 100% of non-salary operating expenses (
 | **Product AI — BYOAI Document OCR & Pre-Verification** | `$4` | `$18` | `$65` | **Post-Token Optimization (`-68%` to `-76%` LLM tokens):** Tier-0 local PDF short-circuit (`$0` on digital `F.931`/`F30`/`ART`), SHA-256 content cache, text-first PDF compaction (`<= 3,500` chars), and `max_tokens=256` *(Enterprise BYOAI tenants = `$0` COGS!)* |
 | **WhatsApp Business API + AI Concierge Tokens** | `$25` | `$140` | `$550` | Meta Cloud API utility/service conversations (`~$0.015–$0.035/conv` in AR/CL/MX/BR) + LLM triage tokens (`1k → 6k → 25k` contractor convs/mo) |
 | **Founder AI Engineering & SRE Suite** | `$95` | `$130` | `$195` | **Post-Factory Token Discipline (`-48%` to `-55%` dev tokens/PR):** `checks.sh --quiet`/`--fast`, `context-digest.py`, `/compact` per PR, and `flash`/`pro` subagent tiering |
+| **Localization Pipeline (LLM translate + judge)** | `$3` | `$5` | `$8` | ADR-0026 pipeline for EN / PT-BR / ES-AR / ES-CL (+ MX/CO/PE deltas later): Gemini Flash translator, separate judge model, translation memory so only new/changed strings are billed. Full run ≈ `$1–3` (worst case `<$10`); one-time launch ≈ `$5–15` (Qwen/Gemini bake-off + first full run). Keys: Google AI Studio + OpenRouter (optional Alibaba Model Studio for Qwen-MT); prepaid/budget-capped. |
 | **AI Sales, Outbound & CRM Automation** | `$80` | `$180` | `$350` | Enriched industrial leads (Apollo/Clay), CRM Starter, automated personalized Spanish/Portuguese demo & follow-up sequences |
 | **Transactional Email, Domains, DNS & Security** | `$30` | `$50` | `$120` | Cloudflare Pro, Resend/Postmark SMTP, domain portfolio (`.com`, `.com.ar`, `.cl`, `.com.br`), encrypted off-site backups |
 | **Legal, Accounting & Local E-Invoicing** | `$180` | `$350` | `$850` | Cross-border entity bookkeeping (US LLC / AR SAS / CL SpA), local e-invoicing API (`ARCA`/`SII`/`CFDI`), DPA/ToS templates + fractional HSE legal review at scale |
 | **Payment Processing (`~3.4%` blended Stripe/dLocal)** | `$50` | `$425` | `$1,870` | Stripe cards + dLocal/Mercado Pago (Webpay, PIX, wire transfers); drops to `~1%` on B2B wire/ACH enterprise invoices |
 | **Fractional On-Demand Specialist Buffer** *(Optional)* | `$0` | `$150` | `$700` | Occasional freelance LATAM HSE consultant to audit new country packs (MX/CO/PE/BR) — zero full-time payroll |
-| **TOTAL MONTHLY OPEX** | **`$549 / mo`** | **`$1,593 / mo`** | **`$5,150 / mo`** | |
+| **TOTAL MONTHLY OPEX** | **`$552 / mo`** | **`$1,598 / mo`** | **`$5,158 / mo`** | Includes the localization pipeline line (+`$3 / $5 / $8`) |
 | **Estimated Monthly Revenue (MRR)** | **`$1,500`** | **`$12,500`** | **`$55,000`** | Blended ARPU `~$300 → $500 → $550/mo` (Starter `$199` + Growth `$499` + Enterprise `$1,500+`) |
-| **Solopreneur Pre-Tax Net Cash Flow** | **`+$951 / mo`** | **`+$10,907 / mo`** | **`+$49,850 / mo`** | |
+| **Solopreneur Pre-Tax Net Cash Flow** | **`+$948 / mo`** | **`+$10,902 / mo`** | **`+$49,842 / mo`** | |
 | **Operating Margin** | **`63%`** | **`87%`** | **`91%`** | **Break-even at just 2 paying customers!** |
 
 ---
