@@ -5,6 +5,7 @@
 
 # dotenv files
 .env
+.env.runner
 
 # User-specific files
 *.rsuser

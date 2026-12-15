@@ -1,0 +1,59 @@
+# Staged GitHub Actions workflow — copy to .github/workflows/ci.yml via:
+#   ./scripts/activate-github-workflows.sh
+# (Requires a GitHub token with the 'workflow' OAuth scope: gh auth refresh -h github.com -s workflow)
+name: CI Pre-Merge Gate
+
+on:
+  pull_request:
+    branches: [master, main]
+  push:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      run_perf:
+        description: "Run k6 performance regression gate (Stage 4)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  pre-merge-gate:
+    # Job name matches the required GitHub Branch Protection status context ("ci/pre-merge-gate")
+    name: ci/pre-merge-gate
+    # Fork-PR security guard: never execute untrusted external fork PRs on a self-hosted runner
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Defaults to local containerized runner; set repo variable CI_RUNNER_LABELS='["ubuntu-latest"]' to fail over to GitHub-hosted runners
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_LABELS || '["self-hosted", "documenta-local"]') }}
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Ensure .NET 10 SDK (no-op on preloaded local runner)
+        if: runner.environment != 'self-hosted'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: "Stage 1: Build, Unit/bUnit Coverage, Code Health (>= 0.95) & Compose Validation"
+        run: ./scripts/checks.sh
+
+      - name: "Stage 2: Ephemeral MongoDB 8.0 Integration Suite"
+        run: ./scripts/ci-integration.sh --no-build
+
+      - name: "Stage 3: Chiseled Docker Build & Runtime Persistence Smoke Gate"
+        run: ./scripts/ci-container-smoke.sh
+
+      - name: "Stage 4 (Opt-In): k6 Performance Regression Gate"
+        if: >-
+          inputs.run_perf == true ||
+          (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'perf-check'))
+        run: ./perf/scripts/run-perf-suite.sh --quick

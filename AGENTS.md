@@ -10,9 +10,9 @@ Every agent (primary, subagent, or workflow worker) working in this repository M
 
 - **NEVER commit directly to `master` or `main`.**
 - **NEVER push directly to `origin/master` or `origin/main`.**
-- Always fetch `origin`, branch off `origin/master` using a descriptive branch name (`feat/<slug>`, `fix/<slug>`, `chore/<slug>`, `docs/<slug>`), run `./scripts/checks.sh`, push the feature branch, and open a Pull Request targeting `master`.
-- This policy is also enforced automatically by the workspace `PreToolUse` hook at `.agents/hooks.json`.
-- Do **not** modify `.github/workflows/` unless the user confirms their GitHub token has the `workflow` OAuth scope; keep workflow templates under `docs/`.
+- Always fetch `origin`, branch off `origin/master` using a descriptive branch name (`feat/<slug>`, `fix/<slug>`, `chore/<slug>`, `docs/<slug>`), run `./scripts/checks.sh` (and `./scripts/ci-local.sh --report-github` before merging so the `ci/pre-merge-gate` status check passes), push the feature branch, and open a Pull Request targeting `master`.
+- This policy is also enforced automatically by GitHub Branch Protection on `master` and by the workspace `PreToolUse` hook at `.agents/hooks.json` (which blocks direct commits/pushes to `master` and blocks `gh pr merge` unless `ci/pre-merge-gate` passed for `HEAD`).
+- Do **not** modify `.github/workflows/` unless the user confirms their GitHub token has the `workflow` OAuth scope; keep workflow templates under `docs/workflows/` (and activate via `./scripts/activate-github-workflows.sh` once `workflow` scope is granted).
 
 ---
 

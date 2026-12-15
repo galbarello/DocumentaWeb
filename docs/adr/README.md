@@ -30,6 +30,7 @@ This directory captures the architectural and engineering decisions made while m
 | [ADR-0022](0022-latam-phase-l2-southern-cone-clause-registry-whatsapp.md) | LATAM L2: Statutory Clause Analyzer, Registry Connectors, WhatsApp Concierge | Accepted | 2026-12-14 |
 | [ADR-0023](0023-whatsapp-media-ingest.md) | WhatsApp Media Ingest — Security Model and Conversational Submit | Accepted | 2026-12-14 |
 | [ADR-0024](0024-malware-scanning-later-phase.md) | Malware Scanning for Inbound Evidence (Later Phase) | Proposed | 2026-12-14 |
+| [ADR-0025](0025-local-ci-runner-and-pre-merge-gate.md) | Pre-Merge CI Pipeline, Containerized Local Self-Hosted Runner & Merge Gate Enforcement | Accepted | 2026-12-14 |
 
 ## Adding a New ADR
 

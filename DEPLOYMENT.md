@@ -44,18 +44,68 @@ flowchart LR
 With `docker compose up -d mongo` running (`compose.override.yaml` binds MongoDB to `127.0.0.1:27017`):
 
 ```bash
+# Automatic ephemeral MongoDB 8.0 container + all 8 [Category("Integration")] tests:
+./scripts/ci-integration.sh
+
+# Or against an already-running MongoDB instance:
 DOCUMENTA_MONGODB_URI="mongodb://documenta:dev-only-password@127.0.0.1:27017/?authSource=admin" \
-  dotnet test Documenta.slnx --filter "Category=Integration"
+  dotnet test Documenta.Tests/Documenta.Tests.csproj --filter "Category=Integration" -- NUnit.Explicit=true
 ```
 
 ---
 
-## 3. CI/CD Image Publishing
+## 3. Pre-Merge CI Pipeline & Local Self-Hosted Runner
 
-A ready-to-use GitHub Actions workflow template is provided at [docs/docker-publish.yml.example](docs/docker-publish.yml.example). To enable it, copy it to `.github/workflows/docker-publish.yml` (requires a GitHub token/SSH key with `workflow` permissions):
+DocumentaWeb enforces a **3-stage (+ opt-in Stage 4 perf)** pre-merge gate (`ci/pre-merge-gate`) at **\$0 cloud CI minute spend** using identical repository scripts across local CLI execution and a containerized GitHub Actions self-hosted runner:
 
-1. **Pull Requests:** Restores, builds in `Release` (`TreatWarningsAsErrors`), runs the NUnit suite, and verifies multi-arch (`linux/amd64`, `linux/arm64`) Docker builds without pushing.
-2. **Default Branch (`master`/`main`) & SemVer Tags (`v*.*.*`):** Publishes immutable images to GitHub Container Registry (`ghcr.io/<owner>/documenta-web` and `ghcr.io/<owner>/documenta-console`) tagged with `sha-<commit>`, semantic version (`v1.2.3`, `1.2`), and `latest`.
+| Stage | Script | Verification Scope |
+|---|---|---|
+| **Stage 1** | `./scripts/checks.sh` | NuGet vulnerability audit, Release build (`TreatWarningsAsErrors`), 179+ unit/bUnit tests, Code Health Gate (`>= 0.95`), and all 8 Docker Compose overlays |
+| **Stage 2** | `./scripts/ci-integration.sh` | Ephemeral `mongo:8.0` container + all 8 `[Category("Integration")]` tests (`NUnit.Explicit=true` + zero-test guard) |
+| **Stage 3** | `./scripts/ci-container-smoke.sh` | Chiseled `web` + `console` Docker builds, non-root UID check, `--healthcheck`, `/health/live`, `/health/ready`, `/_framework/blazor.web.js`, and MongoDB 8.0 + ES256 JWKS restart persistence |
+| **Stage 4 (Opt-In)** | `./perf/scripts/run-perf-suite.sh --quick` | Production-bounded k6 load regression gate (`scripts/perf-gate.py --mode regression`) |
+
+### A. One-Command Local Pre-Merge Runner (Works Immediately Without `workflow` OAuth Scope)
+
+Run before merging any PR (records `.git/ci-passed/<HEAD_SHA>` locally and posts the `ci/pre-merge-gate` Commit Status directly to GitHub so `master` branch protection unlocks):
+
+```bash
+git push -u origin <feature-branch>
+./scripts/ci-local.sh --report-github
+```
+
+- Fast inner-loop (Stages 1 + 2 only, skips Docker build): `./scripts/ci-local.sh --quick`
+- Include Stage 4 k6 performance regression check: `./scripts/ci-local.sh --with-perf --report-github`
+
+### B. Containerized Local GitHub Actions Self-Hosted Runner (`compose.runner.yaml`)
+
+To run PR checks automatically on push via a local ephemeral container:
+
+1. Create a Fine-Grained Personal Access Token scoped **only** to `galbarello/DocumentaWeb` with repository permission **`Administration: Read and write`** (used solely to mint short-lived `--ephemeral` runner registration tokens):
+   ```bash
+   cp .env.runner.example .env.runner
+   chmod 600 .env.runner
+   # Edit .env.runner and set GH_RUNNER_PAT=github_pat_...
+   ```
+2. Start the isolated runner daemon:
+   ```bash
+   docker compose --env-file .env.runner -f compose.runner.yaml up -d --build
+   ```
+3. Activate the staged workflows in [docs/workflows/ci.yml](docs/workflows/ci.yml) and [docs/workflows/docker-publish.yml](docs/workflows/docker-publish.yml) once your `gh` CLI token holds the `workflow` OAuth scope:
+   ```bash
+   gh auth refresh -h github.com -s workflow
+   ./scripts/activate-github-workflows.sh
+   ```
+4. *(Optional failover to GitHub-hosted cloud runners)* Set repository variable `CI_RUNNER_LABELS` to `["ubuntu-latest"]` if your local workstation is offline.
+
+### C. Enforcing `master` Branch Protection on GitHub
+
+Apply or verify the `master` branch protection rule requiring `ci/pre-merge-gate` to pass before merge:
+
+```bash
+./scripts/setup-branch-protection.sh
+./scripts/setup-branch-protection.sh --verify
+```
 
 ---
 
