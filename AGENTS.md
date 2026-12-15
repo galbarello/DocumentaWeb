@@ -22,13 +22,15 @@ Every agent (primary, subagent, or workflow worker) working in this repository M
 |---|---|
 | `Documenta.Infrastructure/` | Generic CQRS/ES primitives (`IMessage`, `Command`, `Event`, `IBus`, `InMemoryBus`, `AggregateRoot`, `IRepository<T>`, `IEventStore`, `MongoStore`, `InMemoryEventStore`). Zero domain-specific dependencies. |
 | `Documenta.Domain/` | `DocumentAggregate`, commands, events, `DocumentCommandHandlers`, `IDocumentReadStore`, `DocumentReadModelProjector`, `DocumentTimeTravelService`. Depends only on `Documenta.Infrastructure`. |
-| `Documenta.Web/` | `.NET 10` Blazor Web App (`InteractiveServer`), REST read APIs (`/api/*`), health probes (`/health/live`, `/health/ready`, `--healthcheck`), `wwwroot/app.css` custom design system, and `Dockerfile`. |
+| `Documenta.Web/` | `.NET 10` Blazor Web App (`InteractiveServer`), REST APIs (`/api/*`), WhatsApp media ingestor (`WhatsApp/`), BYOAI (`Ai/`), embedded JSON locale catalogs (`Localization/locales/*.json`), health probes (`/health/live`, `/health/ready`, `--healthcheck`), `wwwroot/app.css`, and `Dockerfile`. |
 | `Documenta.Console/` | Operational CLI container (`profiles: [tools]`) and `Dockerfile`. |
-| `Documenta.Tests/` | NUnit 4.6.x + bUnit 2.10.x + CompareNETObjects test suite (unit, domain, Blazor component, and `[Category("Integration")]` MongoDB tests). |
-| `docs/PRD.md` | Product Requirements Document, competitive comparison, PMF wedge, and P0–P2 roadmap. |
-| `docs/adr/` | Architecture Decision Records (`ADR-0001` onward). Record any non-trivial architectural change as a new ADR. |
-| `DEPLOYMENT.md` | Local dev, CI/CD, production Compose, rollback, and MongoDB backup runbook. |
-| `scripts/checks.sh` | Deterministic local verification gate run before every PR. |
+| `Documenta.Tests/` | NUnit 4.6.x + bUnit 2.10.x + CompareNETObjects test suite (unit, domain, Blazor component, localization, and `[Category("Integration")]` MongoDB tests). |
+| `docs/PRD.md` | Product Requirements Document (v3.0), competitive positioning, delivered pillars, and active roadmap. |
+| `docs/i18n/` | Automated pluricentric localization specification (`EN`, `PT-BR`, `ES`, `ES-AR`, `ES-CL`), glossary, and bake-off reports. |
+| `docs/strategy/` & `docs/finops/` | Pan-LATAM market rollout (`L1`–`L4`), cloud provider benchmarks, and Heavy-AI Solopreneur OpEx model. |
+| `docs/adr/` | Architecture Decision Records (`ADR-0001`–`ADR-0026` onward). Record any non-trivial architectural change as a new ADR. |
+| `DEPLOYMENT.md` | Local dev, 3-stage pre-merge CI & self-hosted runner (`compose.runner.yaml`), production Compose, rollback, and backup runbook. |
+| `scripts/checks.sh` & `scripts/ci-local.sh` | Deterministic Stage 1 gate (`checks.sh`, incl. `i18n-check.py` & `code-health-gate.py >= 0.95`) and full 3-stage pre-merge CI runner (`ci-local.sh`). |
 
 ---
 
@@ -41,7 +43,7 @@ Every agent (primary, subagent, or workflow worker) working in this repository M
   - Domain rule failures MUST throw `DomainError.Named("<stable-kebab-code>", ...)`.
   - Never mutate or delete persisted events; represent reversals/restores as new append-only events.
   - Keep `AggregateRoot.Version` aligned with persisted history (`-1` on brand-new aggregate, incremented in `LoadsFromHistory` and `MarkChangesAsCommitted()`).
-- **UI & Styling:** Use the custom CSS token design system in `Documenta.Web/wwwroot/app.css` (Light + Dark mode, zero external CDNs). Use XSS-safe rendering (`MarkdownFormatter.ToSafeHtml`) for user-authored Markdown.
+- **UI, Styling & Localization:** Use the custom CSS token design system in `Documenta.Web/wwwroot/app.css` (Light + Dark mode, zero external CDNs). Use XSS-safe rendering (`MarkdownFormatter.ToSafeHtml`) for user-authored Markdown. Never add hardcoded English UI strings to Razor components — define keys in `Documenta.Web/Localization/locales/en.json` (with `es` / `pt-BR` parity and `es-AR` / `es-CL` deltas) and render via `IUiLocalizer.T(...)` (enforced by `scripts/i18n-check.py`).
 - **Docker:** Keep images on `mcr.microsoft.com/dotnet/*:10.0-noble-chiseled` (non-root, read-only root filesystem, built-in `--healthcheck`). Do **not** add `--no-restore` to `dotnet publish` in `Documenta.Web/Dockerfile` (required so `.NET 10` resolves `_framework/blazor.web.js` static web assets).
 
 ---
