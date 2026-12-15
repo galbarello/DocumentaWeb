@@ -3,6 +3,7 @@ using Documenta.Domain.GatePass;
 using Documenta.Web;
 using Documenta.Web.Auth;
 using Documenta.Web.Components;
+using Documenta.Web.Localization;
 using Documenta.Web.Observability;
 
 if (args.Contains("--healthcheck", StringComparer.OrdinalIgnoreCase))
@@ -46,6 +47,7 @@ app.MapStaticAssets();
 app.MapOpenApi();
 
 app.MapWebCookieAuthEndpoints();
+app.MapLocalizationEndpoints();
 app.MapGatePassJwks();
 app.MapOidcChallengeEndpoint(authOptions);
 app.MapHealthAndDocumentApiEndpoints(usesMongo, blobOptions);

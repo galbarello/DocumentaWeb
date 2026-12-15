@@ -19,6 +19,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Localization\locales\*.json" LogicalName="locales/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Documenta.Domain\Documenta.Domain.csproj" />
     <ProjectReference Include="..\Documenta.Infrastructure\Documenta.Infrastructure.csproj" />
   </ItemGroup>

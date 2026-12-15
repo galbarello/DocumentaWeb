@@ -68,6 +68,9 @@ fi
 run_step "1/5 Restoring NuGet packages (with NuGet vulnerability audit)" \
   dotnet restore Documenta.slnx --nologo --verbosity quiet
 
+run_step "1b/5 i18n catalog gate (parity, dialect rules, key usage, hardcoded-literal ratchet)" \
+  python3 scripts/i18n-check.py
+
 run_step "2/5 Building solution in Release configuration (AnalysisLevel=latest-recommended, TreatWarningsAsErrors=true)" \
   dotnet build Documenta.slnx --no-restore --configuration Release --nologo --verbosity quiet
 

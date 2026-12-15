@@ -331,6 +331,14 @@ public class LatamPhaseL1Tests
         Assert.That(loc.T("latam.payment.cleared"), Is.EqualTo("PAGO LIBERADO"));
 
         loc.ToggleLanguage();
+        Assert.That(loc.Language, Is.EqualTo("es-AR"));
+        Assert.That(loc.ShortCode, Is.EqualTo("ES-AR"));
+        Assert.That(loc.T("latam.payment.cleared"), Is.EqualTo("PAGO LIBERADO"), "es-AR falls back to es");
+
+        loc.ToggleLanguage();
+        Assert.That(loc.Language, Is.EqualTo("es-CL"));
+
+        loc.ToggleLanguage();
         Assert.That(loc.Language, Is.EqualTo("pt-BR"));
         Assert.That(loc.ShortCode, Is.EqualTo("PT"));
         Assert.That(loc.T("latam.payment.cleared"), Is.EqualTo("PAGAMENTO LIBERADO"));
@@ -338,13 +346,15 @@ public class LatamPhaseL1Tests
 
         loc.ToggleLanguage();
         Assert.That(loc.Language, Is.EqualTo("en"));
-        Assert.That(changeCount, Is.EqualTo(3));
+        Assert.That(changeCount, Is.EqualTo(5));
 
         // Normalization & no-op when unchanged
         loc.SetLanguage("es-AR");
+        Assert.That(loc.Language, Is.EqualTo("es-AR"));
+        loc.SetLanguage("es_ar"); // same locale, no event fired
+        Assert.That(changeCount, Is.EqualTo(6));
+        loc.SetLanguage("es-MX");
         Assert.That(loc.Language, Is.EqualTo("es"));
-        loc.SetLanguage("es-CL"); // still "es", no event fired
-        Assert.That(changeCount, Is.EqualTo(4));
 
         loc.SetLanguage("pt");
         Assert.That(loc.Language, Is.EqualTo("pt-BR"));

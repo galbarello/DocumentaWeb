@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="@_locale.Code">
 
 <head>
     <meta charset="utf-8" />
@@ -35,7 +35,7 @@
 </head>
 
 <body>
-    <Routes @rendermode="InteractiveServer" />
+    <Routes @rendermode="InteractiveServer" InitialLocale="@_locale.Code" />
     <script src="@Assets["js/gp-indexeddb.js"]"></script>
     <script src="@Assets["js/gp-crypto.js"]"></script>
     <script src="@Assets["js/gp-offline-ui.js"]"></script>
@@ -49,3 +49,12 @@
 </body>
 
 </html>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? Http { get; set; }
+
+    private AppLocale _locale = AppLocale.En;
+
+    protected override void OnInitialized() => _locale = LocaleResolver.Resolve(Http);
+}
