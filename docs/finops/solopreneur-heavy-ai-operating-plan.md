@@ -1,7 +1,7 @@
 # Documenta GatePass — Solopreneur Operational Costs & Heavy-AI Operating Plan
 
 > **Purpose:** Complete financial and operational blueprint to build, sell, support, and scale **Documenta GatePass** across all of LATAM (starting with **Argentina + Chile**) as a **1-person Solopreneur SaaS company** by replacing traditional 10–15 person BPO/SaaS teams with targeted AI automation—while keeping **human legal liability strictly with Host Companies** (via four-eyes approval).  
-> **Date:** `2026-12-13` · **Related:** [Cloud Cost Comparison](cloud-cost-comparison.md) · [Pan-LATAM Expansion Plan](../strategy/latam-expansion-plan.md)
+> **Date:** `2026-12-15` · **Related:** [Cloud Cost Comparison](cloud-cost-comparison.md) · [Pan-LATAM Expansion Plan](../strategy/latam-expansion-plan.md) · [Localization Pipeline PRD](../i18n/localization-pipeline.md)
 
 ---
 
@@ -53,7 +53,7 @@ flowchart TD
 | **2. WhatsApp Contractor Concierge** | 2–3 Tier-1 Support Reps | RAG + authenticated tool-calling bot answers *"¿Por qué me rechazaron?"*, *"Mandame mi QR"*, accepts PDFs/photos via chat, and confirms upload status in Rioplatense Spanish / Chilean Spanish / Portuguese | `~$140 / mo` *(incl. Meta API)* | Escalates to founder inbox only when confidence `< 0.75` or billing/bug tag |
 | **3. Monthly Compliance & Expiry Chaser** | Compliance Operations Coordinator | `ExpiryAlertBackgroundService` (single-leader via `gp_leases`) + automated WhatsApp/email cadence at Day 1, Day 7, Day 10, and Grace-Period Cutoff (`F.931`, `F30`, `ART Nómina`) | Included in WhatsApp/SMTP | Auto-blocks gate QR & flags Payment Hold on cutoff; HostAdmin can grant `<= 72h` waiver |
 | **4. Self-Serve Country-Pack Onboarding** | Implementation Consultant | Tenant picks `Argentina` or `Chile` in `/host/profiles` → 1-click provisions statutory risk profiles, monthly rules, sample policies, and localized invite links | `$0` *(deterministic domain logic)* | Founder only joins calls for `$1,500+/mo` Enterprise SSO/turnstile deals |
-| **5. AI DevOps, Testing & SRE** | DevOps / QA Engineer | Antigravity multi-agent factory + `./scripts/checks.sh` (`>= 0.95` Code Health Gate) + `perf-gate.py` + Grafana LGTM alerts routed to an AI triage summary | `~$200 / mo` | Founder approves PRs and P1 production alerts |
+| **5. AI DevOps, Local CI & SRE** | DevOps / QA Engineer | Antigravity multi-agent factory + `./scripts/ci-local.sh` 3-stage pre-merge gate (`checks.sh` `>= 0.95` Code Health + `i18n-check.py` + MongoDB 8.0 integration + chiseled container smoke) + `$0/mo` containerized local self-hosted GitHub runner (`compose.runner.yaml`) + Grafana LGTM alerts | `~$130 / mo` | Founder approves PRs and P1 production alerts |
 | **6. AI Outbound & Partner Enablement** | 2 SDRs / Marketing | AI researches industrial parks, Vaca Muerta suppliers, Chilean mining contractors, and HSE consultancies; drafts hyper-localized regulatory outreach (`SRT`, `Ley 20.123`, `REPSE`) | `~$180 / mo` | Founder runs warm 20-min closing calls & partner sign-ups |
 
 ---

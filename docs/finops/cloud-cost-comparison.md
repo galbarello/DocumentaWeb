@@ -90,3 +90,4 @@ Re-evaluate and append a new row below after major milestones (e.g., mobile nati
 | Snapshot | Date | Commit | Reference Stack Capacity | Cheapest Managed-HA | AWS / Azure Managed-HA | Key Cost Driver Change |
 |---|---|---|---|---:|---:|---|
 | `v1.0` | `2026-12-13` | `cdec024` | `2×` HA pods (`~1,500–2,000+ RPS`, `300+ VUs`) | `$80/mo` (Hetzner + Atlas M10) | `$110` / `$105` | Post-Phase 2 (`-90%` CPU/req, `-63%` RSS) |
+| `v1.1` | `2026-12-15` | `6bc2281` | Unchanged runtime footprint; CI + i18n added | `$80/mo` (`$0/mo` cloud CI via `ADR-0025`) | `$110` / `$105` | Containerized local CI runner (`$0` Actions spend) + automated i18n pipeline (`+$3–$8/mo` LLM OpEx, `ADR-0026`) |

@@ -1,9 +1,9 @@
 # Pan-LATAM Market Opportunity & Expansion Plan — Documenta GatePass
 
-- **Version:** `1.0`
-- **Date:** `2026-12-13`
-- **Beachhead Priority:** **Wave 1 — Argentina & Chile (Southern Cone)** → Wave 2 (Mexico, Colombia, Peru) → Wave 3 (Brazil) → Wave 4 (Rest of LATAM)
-- **Related Docs:** [PRD.md](../PRD.md) · [Cloud Cost Comparison](../finops/cloud-cost-comparison.md) · [Solopreneur OpEx & Heavy-AI Plan](../finops/solopreneur-heavy-ai-operating-plan.md) · [ADR Index](../adr/README.md)
+- **Version:** `1.2`
+- **Date:** `2026-12-15`
+- **Beachhead Priority:** **Wave 1 — Argentina & Chile (Southern Cone — DELIVERED)** → Automated Pluricentric Localization (`EN`/`PT-BR`/`ES-AR`/`ES-CL`) → Wave 2 (Mexico, Colombia, Peru) → Wave 3 (Brazil) → Wave 4 (Rest of LATAM)
+- **Related Docs:** [PRD.md](../PRD.md) · [Localization Pipeline PRD](../i18n/localization-pipeline.md) · [Cloud Cost Comparison](../finops/cloud-cost-comparison.md) · [Solopreneur OpEx & Heavy-AI Plan](../finops/solopreneur-heavy-ai-operating-plan.md) · [ADR Index](../adr/README.md)
 
 ---
 
@@ -58,21 +58,23 @@ Latin America is one of the highest-urgency global markets for contractor & equi
 
 ## 4. Phased Engineering Roadmap (LATAM Phases L1 – L4)
 
-1. **Phase L1 — Southern Cone & Trilingual Core (`feat/latam-phase-l1-core` — IN PROGRESS):**
-   - Full trilingual `en` / `es` / `pt-BR` localization (`UiLocalizer`).
-   - Mathematical National Tax & Personal ID validators (`CUIT/CUIL`, `RUT`, `RFC`, `CNPJ/CPF`, `NIT`, `RUC`).
+1. **Phase L1 — Southern Cone Core & Country Packs (`DELIVERED — PR #20`, [ADR-0020](../adr/0020-latam-country-packs-monthly-compliance-and-trilingual-i18n.md)):**
+   - Mathematical National Tax & Personal ID check-digit validators (`CUIT/CUIL`, `RUT`, `RFC`, `CNPJ/CPF`, `NIT`, `RUC`).
    - One-click **LATAM Country Compliance Packs** (`AR`, `CL` featured first + `MX`, `CO`, `PE`, `BR`).
    - **Monthly Rolling Period Compliance Engine** (`RulePeriodicity.MonthlyRolling`, `DueDayOfMonth`, `GraceDays`) + **Invoice Payment-Clearance API** (`GET /api/v1/tenants/{t}/contractors/{orgId}/payment-clearance?period=YYYY-MM`) for F30 / F.931 / PILA / SUA / SCTR / FGTS invoice holds.
-2. **Phase L2 — WhatsApp-First & Statutory BYOAI:**
-   - `WhatsAppNotificationChannel` (Meta Cloud API / webhook adapter for invite links, QR badges, expiry nudges, inbound PDF/photo upload).
-   - Country-tuned BYOAI statutory prompts (*Cláusula de No Repetición* Host CUIT match, F30 "Sin Multas" extraction, REPSE folio check, multi-worker *Nómina* PDF matching).
-   - LGPD / LATAM worker consent capture & crypto-shredding PII retention controls.
-3. **Phase L3 — Brazil Scale, Tier-2 Chains & Physical Gate Relays:**
-   - Tier-2 Subcontractor chains (`ParentContractorOrgId`) & Vehicle/Fleet compliance presets.
-   - Local edge relay bridge for **ZKTeco / Hikvision / Control iD / Paxton** turnstiles & barriers.
-   - Multi-region K8s Kustomize overlays (`sa-east-1` São Paulo + `mx-central-1` Querétaro).
-4. **Phase L4 — Commercial Metering, Local Rails & Gov Registry Connectors:**
-   - Tenant plan quotas & metering; Stripe + dLocal / Mercado Pago (PIX, Boleto, Webpay, PSE, local transfers); automated Government Registry verifiers (`REPSE`, `CNPJ`, `F30`, `ARCA`).
+   - Runtime BYOAI & Factory Token Optimization (`DELIVERED — PR #21`, [ADR-0021](../adr/0021-ai-and-factory-token-expenditure-optimization.md)).
+2. **Phase L2 — Southern Cone Statutory Analyzer, Registries & WhatsApp Media Ingestor (`DELIVERED — PRs #22–#25`, [ADR-0022](../adr/0022-latam-phase-l2-southern-cone-clause-registry-whatsapp.md), [ADR-0023](../adr/0023-whatsapp-media-ingest.md), [ADR-0024](../adr/0024-malware-scanning-later-phase.md)):**
+   - Zero-token `StatutoryClauseAnalyzer` (*Cláusula de No Repetición* Host CUIT match, ARCA `F.931`, Chile DT `F30`/`F30-1` *"sin multas"*, `YYYY-MM` period match) integrated into `CredentialPreVerificationCoordinator`.
+   - Pluggable `IGovernmentRegistryValidator` (`OfflineRegistryValidator` + `HttpRegistryValidator` for `AR`/`CL`).
+   - Hardened **WhatsApp Business Concierge & Conversational Media Ingestor** (HMAC webhook, SSRF-guarded Graph media download, magic-byte sniffing, `IMalwareScanner` seam, org/worker phone links, 1-tap hint confirmation, `SubmitCredentialCommand` dispatch, and 24h-safe rejection templates).
+3. **Engineering Guardrails — Pre-Merge Local CI & Automated Pluricentric Localization (`IN PROGRESS — PRs #26–#28`, [ADR-0025](../adr/0025-local-ci-runner-and-pre-merge-gate.md), [ADR-0026](../adr/0026-localization-foundation-and-automated-pipeline.md)):**
+   - **3-Stage Local Pre-Merge CI (`DELIVERED — PR #26`):** `./scripts/ci-local.sh` + containerized self-hosted runner (`compose.runner.yaml`) + `master` branch protection (`ci/pre-merge-gate`).
+   - **100% Automated Localization Pipeline ([docs/i18n/localization-pipeline.md](../i18n/localization-pipeline.md)):** `EN`, `PT-BR`, neutral `ES`, `ES-AR` (Rioplatense voseo), and `ES-CL` (Chilean tuteo) JSON catalogs, deterministic `scripts/i18n-check.py` gate (`PR 1` merged in #27/#28; `PR 2` full literal extraction, `PR 3` LLM translate/judge + Gemini/Qwen bake-off, and `PR 4` WhatsApp/PWA/country-pack surfaces complete before Phase L3).
+4. **Phase L3 — Wave 2 Expansion: Mexico, Colombia & Peru (`NEXT AFTER LOCALIZATION`):**
+   - Statutory clause analyzers & government registry connectors for Mexico (`REPSE`, `Opinión 32-D`, `IMSS/SUA`, `DC-3`), Colombia (`PILA`, `ARL`, `Trabajo en Alturas Res. 4272/2021`), and Peru (`SCTR`, `PLAME/T-Registro`, `EMO`), leveraging the neutral `es` catalog base + country deltas.
+5. **Phase L4 — Wave 3 Brazil Scale, ClamAV, Tier-2 Chains, Physical Relays & Commercial Rails:**
+   - Brazil statutory depth (`eSocial`, `CND`, `NR-10/12/33/35`, `LGPD` consent & PII crypto-shredding, `sa-east-1` K8s overlays).
+   - ClamAV inbound evidence scanning ([ADR-0024](../adr/0024-malware-scanning-later-phase.md)), Tier-2 subcontractor chains (`ParentContractorOrgId`), local turnstile relay bridge (**ZKTeco / Hikvision / Control iD / Paxton**), and Stripe + dLocal / Mercado Pago (`PIX`, `Boleto`, `Webpay`, `PSE`) metering.
 
 ---
 
