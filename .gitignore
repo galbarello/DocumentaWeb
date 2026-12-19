@@ -7,6 +7,10 @@
 .env
 .env.runner
 
+# Generated E2E corpus & reports
+e2e/fixtures/generated/
+e2e/results/
+
 # User-specific files
 *.rsuser
 *.suo

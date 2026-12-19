@@ -130,14 +130,17 @@ echo "=== [Stage 2/3] Ephemeral MongoDB 8.0 Integration Suite ==="
 ./scripts/ci-integration.sh --no-build ${QUIET_ARGS[@]+"${QUIET_ARGS[@]}"}
 
 if [[ "$QUICK" -eq 0 ]]; then
-  echo "=== [Stage 3/3] Chiseled Container Build & Runtime Persistence Smoke Gate ==="
+  echo "=== [Stage 3/4] Chiseled Container Build & Runtime Persistence Smoke Gate ==="
   ./scripts/ci-container-smoke.sh ${QUIET_ARGS[@]+"${QUIET_ARGS[@]}"}
+
+  echo "=== [Stage 4/4] Phase-Mounted E2E Functional & OCR/AI Fidelity Harness ==="
+  ./scripts/e2e-harness.sh --no-build ${QUIET_ARGS[@]+"${QUIET_ARGS[@]}"}
 else
-  echo "=== [Stage 3/3] Skipped (--quick mode; merge stamp not recorded) ==="
+  echo "=== [Stage 3-4/4] Skipped (--quick mode; merge stamp not recorded) ==="
 fi
 
 if [[ "$WITH_PERF" -eq 1 ]]; then
-  echo "=== [Stage 4/4] k6 Performance Regression Gate ==="
+  echo "=== [Stage 5/5] k6 Performance Regression Gate ==="
   ./perf/scripts/run-perf-suite.sh --quick
 fi
 
@@ -157,7 +160,7 @@ payload = {
     "branch": branch,
     "passedAtUtc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
     "elapsedSeconds": int(elapsed),
-    "stages": ["checks", "mongo-integration", "container-smoke"] + (["perf-regression"] if with_perf == "1" else []),
+    "stages": ["checks", "mongo-integration", "container-smoke", "e2e-ocr-ai"] + (["perf-regression"] if with_perf == "1" else []),
 }
 with open(path, "w", encoding="utf-8") as fh:
     json.dump(payload, fh, indent=2)

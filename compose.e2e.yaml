@@ -1,0 +1,40 @@
+# E2E functional + OCR/AI fidelity overlay stacked on top of compose.yaml + compose.ci.yaml.
+# Adds a lightweight deterministic mock Vision/LLM sidecar (mock-ai) and wires host tax IDs
+# plus WhatsApp HMAC webhook secret so every mounted phase runs black-box at $0 API cost.
+# Usage:
+#   ./scripts/e2e-harness.sh
+services:
+  mock-ai:
+    image: python:3.12-alpine
+    restart: "no"
+    command: ["python3", "/app/mock_ai_server.py", "--port", "8090"]
+    volumes:
+      - ./e2e/mock_ai_server.py:/app/mock_ai_server.py:ro
+    ports:
+      - "127.0.0.1::8090"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health').read()"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+      start_period: 1s
+    networks:
+      - documenta-net
+
+  web:
+    depends_on:
+      mongo:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      mock-ai:
+        condition: service_healthy
+    environment:
+      Latam__HostTaxIds__acme-plant: "30-71122334-3"
+      Latam__HostTaxIds__acme-chile: "76.123.456-0"
+      WhatsApp__AppSecret: "e2e-whatsapp-hmac-secret-2026"
+      WhatsApp__VerifyToken: "e2e-whatsapp-verify-token"
+      AiPreVerification__AllowPrivateNetworkEndpoints: "true"
+      AiPreVerification__EnableLocalTierZeroShortCircuit: "true"
+      AiPreVerification__EnableSha256ContentCache: "true"
+      AiPreVerification__MaxOutputTokens: "256"
