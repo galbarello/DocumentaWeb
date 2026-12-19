@@ -1,0 +1,25 @@
+# Standalone commercial marketing website container (zero build steps, read-only rootfs).
+# Usage:
+#   docker compose -f compose.marketing.yaml up -d
+# Open http://127.0.0.1:8095
+name: documenta-marketing
+
+services:
+  marketing-site:
+    image: nginxinc/nginx-unprivileged:1.27-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MARKETING_PORT:-8095}:8080"
+    volumes:
+      - ./site:/usr/share/nginx/html:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/"]
+      interval: 15s
+      timeout: 3s
+      retries: 3

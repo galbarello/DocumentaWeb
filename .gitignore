@@ -10,6 +10,7 @@
 # Generated E2E corpus & reports
 e2e/fixtures/generated/
 e2e/results/
+docs/marketing/captures/
 
 # User-specific files
 *.rsuser

@@ -33,6 +33,7 @@ This directory captures the architectural and engineering decisions made while m
 | [ADR-0025](0025-local-ci-runner-and-pre-merge-gate.md) | Pre-Merge CI Pipeline, Containerized Local Self-Hosted Runner & Merge Gate Enforcement | Accepted | 2026-12-14 |
 | [ADR-0026](0026-localization-foundation-and-automated-pipeline.md) | Localization Foundation — JSON Catalogs, Regional Fallback Chains & Automated Pipeline | Accepted | 2026-12-15 |
 | [ADR-0027](0027-phase-mounted-e2e-and-ocr-ai-fidelity-harness.md) | Phase-Mounted Black-Box E2E Functional & OCR/AI Fidelity Test Harness | Accepted | 2026-12-19 |
+| [ADR-0028](0028-marketing-site-and-google-vids-process.md) | Commercial Marketing Website & Repeatable Google Vids Production Process | Accepted | 2026-12-19 |
 
 ## Adding a New ADR
 
