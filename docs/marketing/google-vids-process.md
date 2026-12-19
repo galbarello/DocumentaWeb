@@ -26,11 +26,18 @@ flowchart LR
 - Keep lengths tight: **60–90 seconds** for feature spotlights, **90–120 seconds** for the flagship hero pitch (`VID-01`).
 
 ### Step 2 — Capture Clean 1080p Product Screenshots & Clips
-1. **Automated Screenshot Capture + Google Drive Upload (1 Command):**
+1. **Automated Screenshot Capture + Google Drive Upload (2 Commands):**
    ```bash
-   ./scripts/capture-and-upload-marketing.sh --no-build --upload-gdrive
+   # Step A: Boot ephemeral stack, seed AR/CL GatePass data, sign in as admin, and capture all 11 PNGs via Chrome CDP
+   ./scripts/capture-and-upload-marketing.sh --no-build
+   # Optional flags: --locale es-CL|pt-BR|en  --theme light|dark  --video VID-06
+
+   # Step B: Upload new PNGs (or update existing ones in-place) to Google Drive Assets/VID-01..VID-08
+   python3 scripts/capture-marketing-screenshots.py --upload-only
+   # Pass --skip-existing to resume after any transient rate limit
    ```
-   This boots a clean ephemeral stack, seeds realistic Argentina & Chile GatePass data, captures all 11 high-contrast Dark Mode `1920×1080` and `390×844` mobile screenshots defined in [screenshot-manifest.json](screenshot-manifest.json), and uploads/updates each PNG directly into its corresponding `Google Drive / Documenta GatePass Marketing / Assets / VID-XX` folder.
+   - **Live Google Drive Workspace:** https://drive.google.com/drive/folders/1vCr5pM_GnNgqfyE47UKpuXki-WSFo1om
+   - Shot definitions and Drive folder IDs live in [screenshot-manifest.json](screenshot-manifest.json).
 2. **Optional Live Motion Clips (`docker compose up`):**
    - For short 5–15s interaction clips, open `http://localhost:8080` at **1920×1080 (`16:9`)** in Dark Mode (`/set-language?lang=es-AR`), record with macOS QuickTime / Screen Studio / OBS, and drop them into the same `Assets/VID-XX/` folder.
 

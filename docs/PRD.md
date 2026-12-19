@@ -1,9 +1,9 @@
 # Product Requirements Document (PRD): Documenta GatePass (DocumentaWeb v3.0)
 
-- **Document Version:** 3.0
-- **Date:** 2026-12-15
-- **Status:** Accepted — Synchronized through **PR #28 / ADR-0026** (`.NET 10 LTS`, Blazor Web App, MongoDB 8.0, MinIO S3, BYOAI, WhatsApp Media Ingestor, Local Pre-Merge CI, and Pluricentric Localization Foundation)
-- **Related Docs:** [README.md](../README.md) · [DEPLOYMENT.md](../DEPLOYMENT.md) · [Localization Pipeline PRD](i18n/localization-pipeline.md) · [Pan-LATAM Strategy](strategy/latam-expansion-plan.md) · [Solopreneur FinOps](finops/solopreneur-heavy-ai-operating-plan.md) · [ADR Index](adr/README.md)
+- **Document Version:** 3.1
+- **Date:** 2026-12-19
+- **Status:** Accepted — Synchronized through **PR #31 / ADR-0028** (`.NET 10 LTS`, Blazor Web App, MongoDB 8.0, MinIO S3, BYOAI, WhatsApp Media Ingestor, 4-Stage Local Pre-Merge CI + E2E OCR/AI Fidelity Harness, Pluricentric Localization Foundation, and Commercial Website + Google Vids Pipeline)
+- **Related Docs:** [README.md](../README.md) · [DEPLOYMENT.md](../DEPLOYMENT.md) · [Localization Pipeline PRD](i18n/localization-pipeline.md) · [Pan-LATAM Strategy](strategy/latam-expansion-plan.md) · [Google Vids Marketing SOP](marketing/google-vids-process.md) · [Solopreneur FinOps](finops/solopreneur-heavy-ai-operating-plan.md) · [ADR Index](adr/README.md)
 
 ---
 
@@ -28,7 +28,7 @@ Host companies define mandatory compliance profiles per work risk, country regul
 
 ---
 
-## 3. Delivered Platform Capabilities (Through PR #28 / ADR-0026)
+## 3. Delivered Platform Capabilities (Through PR #31 / ADR-0028)
 
 | Pillar | Delivered Capabilities | Key ADRs |
 |---|---|---|
@@ -40,7 +40,8 @@ Host companies define mandatory compliance profiles per work risk, country regul
 | **LATAM Statutory Packs, Clause Analyzer & Registries** | 6 national tax-ID check-digit validators (`AR`, `CL`, `MX`, `CO`, `PE`, `BR`), 1-click Country Compliance Packs, `MonthlyRolling` compliance engine, ERP/AP Invoice Payment-Clearance API (`CLEARED` vs `HOLD`), deterministic `StatutoryClauseAnalyzer` (AR *No Repetición* + `F.931`, CL `F30`/`F30-1` *"sin multas"*, host CUIT/RUT & period match), and pluggable `IGovernmentRegistryValidator` (`AR`, `CL`) | [ADR-0020](adr/0020-latam-country-packs-monthly-compliance-and-trilingual-i18n.md), [ADR-0022](adr/0022-latam-phase-l2-southern-cone-clause-registry-whatsapp.md) |
 | **WhatsApp Concierge & Conversational Media Ingestor** | HMAC-verified Meta Cloud webhook, SSRF-hardened 2-step Graph media downloader with magic-byte sniffing & `IMalwareScanner` seam, 7-day idempotency, per-phone rate limiting, org- and worker-locked phone links, stateful 30-min conversational credential submission with 1-tap hint confirmation, and proactive 24h-safe rejection templates | [ADR-0022](adr/0022-latam-phase-l2-southern-cone-clause-registry-whatsapp.md), [ADR-0023](adr/0023-whatsapp-media-ingest.md), [ADR-0024](adr/0024-malware-scanning-later-phase.md) |
 | **Mobile PWA & Pluricentric Localization Foundation** | Zero-CDN installable PWA, Web Crypto ES256 offline verification, IndexedDB queue, embedded JSON locale catalogs (`en`, `es`, `es-AR` Rioplatense voseo, `es-CL` Chilean tuteo, `pt-BR`) with regional delta fallback chains, ICU plurals, invariant-safe per-locale date/number/currency formatting, persistent `documenta.lang` cookie picker, and deterministic `scripts/i18n-check.py` CI gate + hardcoded-literal ratchet | [ADR-0012](adr/0012-mobile-pwa-gatepass-and-offline-verification.md), [ADR-0026](adr/0026-localization-foundation-and-automated-pipeline.md) |
-| **Alerts, Exports, Observability, Scale & Local CI** | 30/14/7/1-day expiry worker, HMAC webhooks + SMTP, signed auditor `.zip` + CSV exports, OTel + Grafana LGTM stack, `1,071.9 RPS / replica` capacity + K8s HPA auto-scaling, deterministic Code Health Gate (`>= 0.95`), and 3-stage local pre-merge CI pipeline (`./scripts/ci-local.sh` + containerized self-hosted runner `compose.runner.yaml` + `master` branch protection) | [ADR-0013](adr/0013-expiry-alerts-and-security-hardening.md), [ADR-0014](adr/0014-opentelemetry-and-grafana-lgtm-observability.md), [ADR-0018](adr/0018-code-health-gate-and-quality-standards.md), [ADR-0019](adr/0019-performance-baseline-and-throughput-optimization.md), [ADR-0025](adr/0025-local-ci-runner-and-pre-merge-gate.md) |
+| **Alerts, Exports, Observability, Scale, Local CI & E2E OCR/AI Harness** | 30/14/7/1-day expiry worker, HMAC webhooks + SMTP, signed auditor `.zip` + CSV exports, OTel + Grafana LGTM stack, `1,071.9 RPS / replica` capacity + K8s HPA auto-scaling, deterministic Code Health Gate (`>= 0.95`), 4-stage local pre-merge CI (`./scripts/ci-local.sh` + `compose.runner.yaml` + `master` branch protection), and auto-discovered **Phase-Mounted E2E & OCR/AI Fidelity Harness** (`./scripts/e2e-harness.sh` across Phases 01–06 with golden binary PDF + raster PNG corpus) | [ADR-0013](adr/0013-expiry-alerts-and-security-hardening.md), [ADR-0014](adr/0014-opentelemetry-and-grafana-lgtm-observability.md), [ADR-0018](adr/0018-code-health-gate-and-quality-standards.md), [ADR-0019](adr/0019-performance-baseline-and-throughput-optimization.md), [ADR-0025](adr/0025-local-ci-runner-and-pre-merge-gate.md), [ADR-0027](adr/0027-phase-mounted-e2e-and-ocr-ai-fidelity-harness.md) |
+| **Commercial Website & Google Vids Marketing Pipeline** | Zero-build static commercial website (`site/` + `compose.marketing.yaml`) with `ES-AR`/`ES-CL`/`PT-BR`/`EN` switcher, interactive ES256 QR simulator, LATAM Country Pack explorer, ROI calculator, repeatable **Google Vids** 8-video catalog (`docs/marketing/` + `scripts/sync-marketing-videos.py`), and automated headless Chrome CDP screenshot capture + Google Drive sync (`scripts/capture-and-upload-marketing.sh`) | [ADR-0028](adr/0028-marketing-site-and-google-vids-process.md) |
 
 ---
 
