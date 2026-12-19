@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="es-AR" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Documenta GatePass — Control de Contratistas, QR Offline ES256 e IA Legal</title>
+  <meta name="description" content="Eliminá el riesgo solidario en portería en segundos. Carga por WhatsApp, OCR legal Zero-Token (ART, F.931, F30-1), QR criptográfico offline ES256 y cero cobro a contratistas." />
+  <meta property="og:title" content="Documenta GatePass — Control de Contratistas y Maquinaria con QR Offline" />
+  <meta property="og:description" content="WhatsApp + IA Legal + Escáner QR Offline ES256 + Auditoría SHA-256. Host-Pays, cero impuesto al contratista." />
+  <meta property="og:image" content="assets/hero-gatepass.jpg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="#">
+        <span class="brand-mark">D</span>
+        <span>Documenta <span style="color:var(--primary-bright)">GatePass</span></span>
+      </a>
+      <nav class="nav-links">
+        <a href="#features" data-i18n="nav.features">Funciones</a>
+        <a href="#simulator" data-i18n="nav.simulator">Escáner QR</a>
+        <a href="#latam" data-i18n="nav.latam">Países LATAM</a>
+        <a href="#videos" data-i18n="nav.videos">Videos</a>
+        <a href="#pricing" data-i18n="nav.pricing">Precios</a>
+      </nav>
+      <div class="nav-actions">
+        <select id="lang-select" class="pill-select" aria-label="Idioma">
+          <option value="es-AR" selected>🇦🇷 ES-AR</option>
+          <option value="es-CL">🇨🇱 ES-CL</option>
+          <option value="pt-BR">🇧🇷 PT-BR</option>
+          <option value="en">🇺🇸 EN</option>
+        </select>
+        <button id="theme-toggle" class="icon-btn" type="button" title="Cambiar tema">☀</button>
+        <button class="btn btn-primary btn-sm" type="button" data-open-demo data-i18n="nav.demo">Pedir Demo</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- HERO -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="eyebrow"><span class="eyebrow-dot"></span><span data-i18n="hero.eyebrow">Cero Impuesto al Contratista · 100% Offline ES256</span></div>
+          <h1 data-i18n="hero.title">Eliminá el riesgo solidario en portería en <span class="gradient-text">segundos, no en días</span>.</h1>
+          <p class="hero-sub" data-i18n="hero.sub"></p>
+          <div class="hero-ctas">
+            <button class="btn btn-primary" type="button" data-open-demo data-i18n="hero.ctaPrimary">Agendar Demo de 15 min</button>
+            <a class="btn btn-ghost" href="#simulator" data-i18n="hero.ctaSecondary">Probá el Escáner QR</a>
+          </div>
+          <div class="hero-kpis">
+            <div class="kpi"><strong>&lt; 3s</strong><span data-i18n="hero.kpi1">Pre-chequeo IA + OCR</span></div>
+            <div class="kpi"><strong>100%</strong><span data-i18n="hero.kpi2">Validación QR Offline</span></div>
+            <div class="kpi"><strong>$0</strong><span data-i18n="hero.kpi3">Cobro a Contratistas</span></div>
+            <div class="kpi"><strong>1,071/s</strong><span data-i18n="hero.kpi4">Capacidad por Réplica</span></div>
+          </div>
+        </div>
+        <div class="hero-visual">
+          <img src="assets/hero-gatepass.jpg" alt="Documenta GatePass QR Scanner at industrial security gate" />
+          <div class="hero-badge-float">
+            <div>
+              <strong data-i18n="hero.badgeTitle">Firma ES256 Verificada Localmente</strong>
+              <div style="font-size:0.76rem;color:#94a3b8" data-i18n="hero.badgeSub">ART + Cláusula de No Repetición + F.931 al día</div>
+            </div>
+            <span class="status-chip status-ok" data-i18n="hero.badgeStatus">ACCESO AUTORIZADO</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6 VALUE PILLARS -->
+    <section id="features">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-tag" data-i18n="pillars.tag"></div>
+          <h2 data-i18n="pillars.title"></h2>
+          <p class="section-sub" data-i18n="pillars.sub"></p>
+        </div>
+        <div class="grid-3">
+          <div class="card"><div class="card-icon">💬</div><h3 data-i18n="p1.t"></h3><p data-i18n="p1.d"></p></div>
+          <div class="card"><div class="card-icon">📡</div><h3 data-i18n="p2.t"></h3><p data-i18n="p2.d"></p></div>
+          <div class="card"><div class="card-icon">💳</div><h3 data-i18n="p3.t"></h3><p data-i18n="p3.d"></p></div>
+          <div class="card"><div class="card-icon">🏗️</div><h3 data-i18n="p4.t"></h3><p data-i18n="p4.d"></p></div>
+          <div class="card"><div class="card-icon">🔐</div><h3 data-i18n="p5.t"></h3><p data-i18n="p5.d"></p></div>
+          <div class="card"><div class="card-icon">🐳</div><h3 data-i18n="p6.t"></h3><p data-i18n="p6.d"></p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE QR GATE SCANNER SIMULATOR -->
+    <section id="simulator">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-tag" data-i18n="sim.tag"></div>
+          <h2 data-i18n="sim.title"></h2>
+          <p class="section-sub" data-i18n="sim.sub"></p>
+        </div>
+        <div class="sim-shell">
+          <div class="sim-controls">
+            <button type="button" class="sim-btn active" data-sim="cleared">
+              <strong>✓ Trabajador Habilitado (Online)</strong>
+              <span>ART + Cláusula No Repetición + F.931 aprobados</span>
+            </button>
+            <button type="button" class="sim-btn" data-sim="missing_clause">
+              <strong>✕ Sin Cláusula de No Repetición / CUIT Erróneo</strong>
+              <span>Detectado por StatutoryClauseAnalyzer antes de entrar</span>
+            </button>
+            <button type="button" class="sim-btn" data-sim="offline">
+              <strong>✈ Escaneo en Modo Avión (Sin Wi-Fi / Mina)</strong>
+              <span>Verificación criptográfica ES256 JWKS directo en el celular</span>
+            </button>
+            <button type="button" class="sim-btn" data-sim="equipment_hold">
+              <strong>⚠ Maquinaria en MaintenanceHold</strong>
+              <span>Checklist pre-uso detectó fuga hidráulica crítica</span>
+            </button>
+          </div>
+          <div class="scanner-screen">
+            <div class="scan-beam"></div>
+            <div class="scanner-top">
+              <span>DOCUMENTA GATEPASS PWA · ES256</span>
+              <span id="sim-conn" class="status-chip status-ok">● ONLINE</span>
+            </div>
+            <div id="sim-banner" class="scanner-banner granted">
+              <h4 id="sim-banner-text">ACCESO AUTORIZADO</h4>
+              <span style="font-size:1.3rem">🛡️</span>
+            </div>
+            <div class="scanner-meta">
+              <div><label>Sujeto / Equipo</label><strong id="sim-subject"></strong></div>
+              <div><label>Contratista</label><strong id="sim-org"></strong></div>
+              <div><label>Punto de Control</label><span id="sim-mode"></span></div>
+              <div><label>Resultado Legal</label><span id="sim-detail"></span></div>
+            </div>
+            <div class="hash-box" id="sim-hash"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WHATSAPP + AI WORKFLOW VISUAL -->
+    <section id="workflow">
+      <div class="container grid-2">
+        <div class="hero-visual">
+          <img src="assets/workflow-ai-whatsapp.jpg" alt="WhatsApp to AI OCR to Verified QR Pass workflow" loading="lazy" />
+        </div>
+        <div>
+          <div class="section-tag" data-i18n="wf.tag"></div>
+          <h2 data-i18n="wf.title"></h2>
+          <p class="section-sub" style="margin-bottom:1.25rem" data-i18n="wf.sub"></p>
+          <ul class="rule-list">
+            <li><span><strong>1.</strong></span><span>El contratista manda el PDF o foto de su póliza directo por WhatsApp y confirma con <code>1</code>.</span></li>
+            <li><span><strong>2.</strong></span><span><strong>Tier-0 Zero-Token</strong> valida PDFs digitales locales (<code>$0</code> tokens); escaneos PNG/JPG pasan por tu proveedor BYOAI o Ollama privado.</span></li>
+            <li><span><strong>3.</strong></span><span>Tu revisor aprueba en 1 clic (<strong>control cuatro-ojos obligatorio</strong>; la IA nunca auto-aprueba).</span></li>
+            <li><span><strong>4.</strong></span><span>El QR ES256 se activa al instante y tu ERP recibe <code>PAYMENT CLEARED</code>.</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE LATAM COUNTRY PACKS -->
+    <section id="latam">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-tag" data-i18n="latam.tag"></div>
+          <h2 data-i18n="latam.title"></h2>
+          <p class="section-sub" data-i18n="latam.sub"></p>
+        </div>
+        <div class="tabs">
+          <button type="button" class="tab-btn country-tab active" data-country="AR">🇦🇷 Argentina</button>
+          <button type="button" class="tab-btn country-tab" data-country="CL">🇨🇱 Chile</button>
+          <button type="button" class="tab-btn country-tab" data-country="MX">🇲🇽 México</button>
+          <button type="button" class="tab-btn country-tab" data-country="CO">🇨🇴 Colombia</button>
+          <button type="button" class="tab-btn country-tab" data-country="PE">🇵🇪 Perú</button>
+          <button type="button" class="tab-btn country-tab" data-country="BR">🇧🇷 Brasil</button>
+        </div>
+        <div class="country-panel">
+          <div>
+            <span id="country-badge" class="status-chip status-ok">Wave 1</span>
+            <h3 id="country-law" style="margin:0.85rem 0 0.45rem;font-size:1.15rem"></h3>
+            <p style="font-size:0.88rem;color:var(--muted);margin-bottom:0.85rem"><strong>Validación matemática:</strong> <span id="country-tax"></span></p>
+            <div class="hash-box" id="country-payment"></div>
+          </div>
+          <div>
+            <strong style="font-size:0.88rem;color:var(--primary-bright);text-transform:uppercase;letter-spacing:0.06em">Reglas incluidas en el Country Pack</strong>
+            <ul id="country-rules" class="rule-list"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- GOOGLE VIDS FEATURE SHOWCASE -->
+    <section id="videos">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-tag" data-i18n="vid.tag"></div>
+          <h2 data-i18n="vid.title"></h2>
+          <p class="section-sub" data-i18n="vid.sub"></p>
+        </div>
+        <div class="tabs">
+          <button type="button" class="tab-btn vid-filter active" data-cat="all">Todos (8)</button>
+          <button type="button" class="tab-btn vid-filter" data-cat="overview">Pitch 90s</button>
+          <button type="button" class="tab-btn vid-filter" data-cat="gate-qr">Gate &amp; QR</button>
+          <button type="button" class="tab-btn vid-filter" data-cat="whatsapp-ai">WhatsApp &amp; IA</button>
+          <button type="button" class="tab-btn vid-filter" data-cat="latam-legal">LATAM Legal</button>
+          <button type="button" class="tab-btn vid-filter" data-cat="security-ops">Seguridad &amp; Ops</button>
+        </div>
+        <div id="video-grid" class="video-grid"></div>
+      </div>
+    </section>
+
+    <!-- ROI CALCULATOR & PRICING -->
+    <section id="pricing">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-tag" data-i18n="price.tag"></div>
+          <h2 data-i18n="price.title"></h2>
+          <p class="section-sub" data-i18n="price.sub"></p>
+        </div>
+
+        <div class="roi-box">
+          <div>
+            <div class="slider-group">
+              <label><span data-i18n="roi.contractors">Trabajadores Activos</span><strong id="roi-workers-val">250</strong></label>
+              <input id="roi-workers" type="range" min="50" max="2000" step="50" value="250" />
+            </div>
+            <div class="slider-group" style="margin-bottom:0">
+              <label><span data-i18n="roi.sites">Plantas / Faenas</span><strong id="roi-sites-val">2</strong></label>
+              <input id="roi-sites" type="range" min="1" max="15" step="1" value="2" />
+            </div>
+          </div>
+          <div class="roi-stats">
+            <div class="roi-stat"><strong id="roi-savings">$30,012 USD</strong><span data-i18n="roi.savedMoney"></span></div>
+            <div class="roi-stat"><strong id="roi-hours">950 hrs</strong><span data-i18n="roi.savedHours"></span></div>
+          </div>
+        </div>
+
+        <div class="billing-toggle">
+          <button type="button" class="bill-btn active" data-bill="monthly" data-i18n="billing.monthly">Mensual</button>
+          <button type="button" class="bill-btn" data-bill="annual" data-i18n="billing.annual">Anual (-17%)</button>
+        </div>
+
+        <div class="grid-3">
+          <div class="card price-card">
+            <h3>Starter</h3>
+            <div class="price-num" id="price-starter">$199<span> / mes</span></div>
+            <ul class="check-list">
+              <li>1 Planta / Sitio · hasta 150 sujetos activos</li>
+              <li>1 Country Pack LATAM (AR, CL, MX, CO, PE o BR)</li>
+              <li>PWA Escáner QR Offline ES256 + Lista de Presencia</li>
+              <li>Auditoría SHA-256 + Cero cobro a contratistas</li>
+            </ul>
+            <button type="button" class="btn btn-ghost" data-open-demo data-i18n="cta.start">Solicitar Demo</button>
+          </div>
+          <div class="card price-card featured">
+            <span class="status-chip status-ok" style="align-self:flex-start">Más Elegido</span>
+            <h3>Growth</h3>
+            <div class="price-num" id="price-growth">$499<span> / mes</span></div>
+            <ul class="check-list">
+              <li>Hasta 5 Plantas · 750 trabajadores y equipos</li>
+              <li>WhatsApp Media Ingestor + BYOAI OCR Multimodal</li>
+              <li>Control Mensual + API Payment Clearance (ERP)</li>
+              <li>Checklists diarios de maquinaria + Webhooks HMAC</li>
+            </ul>
+            <button type="button" class="btn btn-primary" data-open-demo data-i18n="cta.start">Solicitar Demo</button>
+          </div>
+          <div class="card price-card">
+            <h3>Enterprise / Self-Hosted</h3>
+            <div class="price-num" id="price-enterprise">$1,500+<span> / mes</span></div>
+            <ul class="check-list">
+              <li>Sitios y contratistas ilimitados · Multi-País</li>
+              <li>SSO OIDC (Entra ID / Okta / Keycloak)</li>
+              <li>Despliegue Docker Chiseled / K8s Air-Gap + Ollama</li>
+              <li>Integración molinetes y SLA dedicado</li>
+            </ul>
+            <button type="button" class="btn btn-emerald" data-open-demo data-i18n="cta.whatsapp">Hablar por WhatsApp</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div data-i18n="footer.copy"></div>
+      <div style="display:flex;gap:1.2rem">
+        <a href="#videos">Google Vids Catalog</a>
+        <a href="#pricing">Zero Supplier Tax</a>
+        <a href="https://github.com/galbarello/DocumentaWeb" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- DEMO MODAL -->
+  <div id="demo-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <h3>Agendá una Demo en Vivo (15 min)</h3>
+          <p style="font-size:0.86rem;color:var(--muted)">Probamos tus documentos reales (ART, F.931 o F30-1) en vivo con escaneo QR offline.</p>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal>✕</button>
+      </div>
+      <form id="demo-form" class="form-grid">
+        <label class="field">Nombre y Apellido<input name="name" required placeholder="Ej. Laura Gómez" /></label>
+        <label class="field">Email Corporativo<input name="email" type="email" required placeholder="laura@planta.com" /></label>
+        <label class="field">Empresa / Planta<input name="company" required placeholder="Ej. Petroquímica Sur S.A." /></label>
+        <label class="field">País Principal
+          <select name="country">
+            <option value="Argentina">🇦🇷 Argentina</option>
+            <option value="Chile">🇨🇱 Chile</option>
+            <option value="México">🇲🇽 México</option>
+            <option value="Colombia">🇨🇴 Colombia</option>
+            <option value="Perú">🇵🇪 Perú</option>
+            <option value="Brasil">🇧🇷 Brasil</option>
+          </select>
+        </label>
+        <div style="grid-column:1 / -1;display:flex;gap:0.75rem;align-items:center;margin-top:0.5rem">
+          <button type="submit" class="btn btn-primary">Confirmar Demo</button>
+          <button type="button" class="btn btn-ghost" data-close-modal>Cerrar</button>
+        </div>
+        <div id="demo-confirm" style="grid-column:1 / -1;display:none;color:var(--emerald);font-weight:600;font-size:0.9rem"></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- VIDEO / GOOGLE VIDS STORYBOARD MODAL -->
+  <div id="video-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <h3 id="vid-modal-title"></h3>
+          <p id="vid-modal-sub" style="font-size:0.84rem;color:var(--muted)"></p>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal>✕</button>
+      </div>
+      <div id="vid-modal-player"></div>
+      <div style="display:flex;justify-content:flex-end;gap:0.65rem;margin-top:1rem">
+        <button type="button" class="btn btn-primary btn-sm" data-close-modal data-open-demo>Pedir Demo de esta Función</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-modal>Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="i18n.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

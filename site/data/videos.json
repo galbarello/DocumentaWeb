@@ -1,0 +1,360 @@
+{
+  "version": "1.0",
+  "updatedAt": "2026-12-19",
+  "tool": "Google Vids",
+  "videos": [
+    {
+      "id": "VID-01",
+      "category": "overview",
+      "phase": "Phases 1-6",
+      "durationSeconds": 90,
+      "status": "ready-to-record",
+      "priority": "P0",
+      "persona": "Plant Director / HSE Manager",
+      "embedUrl": "",
+      "thumbnail": "assets/hero-gatepass.jpg",
+      "title": {
+        "es-AR": "Documenta GatePass en 90 segundos: Cero Riesgo Solidario, Cero Impuesto al Contratista",
+        "es-CL": "Documenta GatePass en 90 segundos: Cero Riesgo Solidario, Cero Cobro al Contratista",
+        "pt-BR": "Documenta GatePass em 90 segundos: Zero Risco Solidário, Zero Taxa para Terceirizados",
+        "en": "Documenta GatePass in 90 Seconds: Zero Joint Liability, Zero Supplier Tax"
+      },
+      "summary": {
+        "es-AR": "Recorrido completo desde que un contratista sube su ART por WhatsApp hasta el escaneo QR offline en portería con auditoría SHA-256.",
+        "es-CL": "Recorrido completo desde que un contratista envía su F30-1 por WhatsApp hasta el escaneo QR offline en portería con auditoría SHA-256.",
+        "pt-BR": "Visão completa do envio de documentos via WhatsApp até a leitura de QR offline na portaria com trilha de auditoria SHA-256.",
+        "en": "End-to-end walkthrough from WhatsApp document intake to offline ES256 QR gate scanning and tamper-evident SHA-256 audit trails."
+      },
+      "googleVidsPrompt": "Create a 90-second modern dark-tech B2B SaaS product pitch video for Documenta GatePass targeting industrial plant and mining safety directors in Latin America. Contrast slow 5-day legacy BPO portals and supplier taxes against instant WhatsApp PDF intake, AI statutory pre-verification, offline signed QR gate passes, and SHA-256 court-defensible audit trails. Tone: sharp, confident, industrial-modern. End with CTA: Book a 15-minute live demo.",
+      "scenes": [
+        {
+          "time": "0:00-0:15",
+          "shot": "Problem hook: queue at plant gate + paper binders + joint liability fine warning",
+          "callout": "1 contratista sin ART vigente = responsabilidad solidaria"
+        },
+        {
+          "time": "0:15-0:35",
+          "shot": "Contractor sends ART PDF via WhatsApp -> instant AI extraction & statutory check",
+          "callout": "WhatsApp + IA: verificación en segundos, no en 5 días"
+        },
+        {
+          "time": "0:35-0:55",
+          "shot": "Host reviewer 1-click four-eyes approval -> ES256 QR badge issued",
+          "callout": "Control cuatro-ojos sin responsabilidad BPO"
+        },
+        {
+          "time": "0:55-1:15",
+          "shot": "Gate controller scans QR in airplane mode -> green ACCESO AUTORIZADO + live muster",
+          "callout": "100% Offline (ES256) para minas, yacimientos y plantas"
+        },
+        {
+          "time": "1:15-1:30",
+          "shot": "Pricing card ($199/mo, Zero Supplier Tax) + Demo CTA",
+          "callout": "Empezá hoy en 5 minutos — Cero cobro a contratistas"
+        }
+      ]
+    },
+    {
+      "id": "VID-02",
+      "category": "gate-qr",
+      "phase": "Phase 3 & 4",
+      "durationSeconds": 75,
+      "status": "ready-to-record",
+      "priority": "P0",
+      "persona": "Security & Gate Operations Manager",
+      "embedUrl": "",
+      "thumbnail": "assets/hero-gatepass.jpg",
+      "title": {
+        "es-AR": "Escáner QR Offline (ES256) y Lista de Presencia en Planta en Tiempo Real",
+        "es-CL": "Escáner QR Offline (ES256) y Nómina de Presencia en Faena en Tiempo Real",
+        "pt-BR": "Leitor QR Offline (ES256) e Controle de Presença em Planta em Tempo Real",
+        "en": "Offline ES256 QR Gate Scanner & Live Emergency Muster List"
+      },
+      "summary": {
+        "es-AR": "Mirá cómo funciona la validación criptográfica sin Wi-Fi ni señal celular en porterías remotas y la sincronización automática con detección de discrepancias.",
+        "es-CL": "Mira cómo funciona la validación criptográfica sin Wi-Fi ni señal celular en faenas remotas y la sincronización automática con detección de discrepancias.",
+        "pt-BR": "Veja como funciona a validação criptográfica sem internet em portarias remotas com sincronização automática e lista de evacuação ao vivo.",
+        "en": "Watch cryptographic ES256 badge verification work with zero internet in remote mines or oilfields, plus automatic sync and live muster counts."
+      },
+      "googleVidsPrompt": "Create a 75-second B2B product demo video showing Documenta GatePass Mobile PWA scanning worker and equipment QR codes offline in airplane mode using Web Crypto ES256 JWKS verification, then reconnecting to sync gate logs and updating the Live Emergency Muster dashboard.",
+      "scenes": [
+        {
+          "time": "0:00-0:15",
+          "shot": "Mobile PWA in airplane mode at remote gate",
+          "callout": "Sin señal en yacimiento o mina? El acceso no se detiene."
+        },
+        {
+          "time": "0:15-0:40",
+          "shot": "Scan valid worker QR -> green ACCESO AUTORIZADO; scan expired QR -> red ACCESO DENEGADO",
+          "callout": "Firma criptográfica ES256 verificada localmente"
+        },
+        {
+          "time": "0:40-1:00",
+          "shot": "Reconnect Wi-Fi -> IndexedDB queue syncs -> Live Muster updates headcount",
+          "callout": "Sincronización idempotente + lista de evacuación en vivo"
+        },
+        {
+          "time": "1:00-1:15",
+          "shot": "HostAdmin grants <=72h audited emergency waiver",
+          "callout": "Permisos excepcionales auditados (máx. 72h)"
+        }
+      ]
+    },
+    {
+      "id": "VID-03",
+      "category": "whatsapp-ai",
+      "phase": "LATAM L2 + Media Ingestor",
+      "durationSeconds": 75,
+      "status": "ready-to-record",
+      "priority": "P0",
+      "persona": "Contractor Operations & HSE Teams",
+      "embedUrl": "",
+      "thumbnail": "assets/workflow-ai-whatsapp.jpg",
+      "title": {
+        "es-AR": "Carga de Documentos por WhatsApp: Sin Portales Lentos ni Capacitaciones",
+        "es-CL": "Carga de Documentos por WhatsApp: Sin Portales Complejos ni Capacitaciones",
+        "pt-BR": "Envio de Documentos pelo WhatsApp: Sem Portais Complexos para Terceirizados",
+        "en": "WhatsApp Conversational Document Intake: Zero Portal Friction"
+      },
+      "summary": {
+        "es-AR": "El contratista manda su póliza PDF o foto por WhatsApp, confirma con '1', recibe el pre-chequeo de IA al instante y alertas automáticas si algo falta.",
+        "es-CL": "El contratista envía su certificado PDF o foto por WhatsApp, confirma con '1', recibe el pre-chequeo de IA al instante y alertas si falta algo.",
+        "pt-BR": "O terceirizado envia o PDF ou foto pelo WhatsApp, confirma com '1', recebe a pré-verificação por IA na hora e alertas proativos de vencimento.",
+        "en": "Contractors send a PDF or photo over WhatsApp, confirm with 1 tap, receive instant AI pre-check feedback, and get proactive rejection/expiry alerts."
+      },
+      "googleVidsPrompt": "Create a 75-second fast-paced product showcase of Documenta GatePass WhatsApp Business Media Ingestor. Show a contractor sending an ART PDF in WhatsApp, the bot detecting the rule automatically, confirming with 1 tap, running statutory pre-checks, and alerting on rejection.",
+      "scenes": [
+        {
+          "time": "0:00-0:15",
+          "shot": "Contractor opens WhatsApp chat and attaches ART PDF",
+          "callout": "Tus contratistas ya usan WhatsApp todo el día"
+        },
+        {
+          "time": "0:15-0:40",
+          "shot": "Bot detects AR-ART-NOREP + period -> contractor replies '1'",
+          "callout": "Confirmación en 1 toque, seguridad HMAC y SSRF"
+        },
+        {
+          "time": "0:40-1:00",
+          "shot": "Instant pre-verification feedback + Review Inbox card appears in host app",
+          "callout": "Pre-chequeo inmediato antes de llegar al revisor"
+        },
+        {
+          "time": "1:00-1:15",
+          "shot": "Reviewer rejects missing clause -> proactive template alert sent back to WhatsApp",
+          "callout": "85% menos tickets de soporte L1"
+        }
+      ]
+    },
+    {
+      "id": "VID-04",
+      "category": "whatsapp-ai",
+      "phase": "Phase 7 + BYOAI + Token Opt",
+      "durationSeconds": 80,
+      "status": "ready-to-record",
+      "priority": "P0",
+      "persona": "Compliance Reviewer & CTO",
+      "embedUrl": "",
+      "thumbnail": "assets/workflow-ai-whatsapp.jpg",
+      "title": {
+        "es-AR": "OCR Legal Zero-Token + BYOAI Multimodal: Cláusula de No Repetición, F.931 y F30 en Segundos",
+        "es-CL": "OCR Legal Zero-Token + BYOAI Multimodal: F30-1 Sin Multas y Cláusulas en Segundos",
+        "pt-BR": "OCR Jurídico Zero-Token + BYOAI Multimodal: Verificação Automática em Segundos",
+        "en": "Zero-Token Statutory OCR & BYOAI Multimodal Pre-Verification"
+      },
+      "summary": {
+        "es-AR": "Verificá automáticamente CUIT/RUT de la planta, Cláusula de No Repetición, período YYYY-MM y vencimientos con 75%-92% menos tokens o tu propio modelo Ollama air-gapped.",
+        "es-CL": "Verifica automáticamente RUT de la mandante, F30-1 sin multas, período YYYY-MM y vencimientos con 75%-92% menos tokens o tu propio Ollama local.",
+        "pt-BR": "Valide CNPJ, vigências e cláusulas automaticamente com 75%-92% menos tokens via Tier-0 local, cache SHA-256 ou Ollama privado.",
+        "en": "Automatically verify Host CUIT/RUT, Non-Repetition clauses, F.931/F30-1 periods, and scanned images with 75%-92% fewer tokens or self-hosted Ollama."
+      },
+      "googleVidsPrompt": "Create an 80-second technical-yet-clear product showcase of Documenta GatePass Zero-Token Statutory Analyzer and BYOAI Multimodal OCR. Highlight Tier-0 local PDF extraction ($0 tokens), SHA-256 caching, scanned PNG vision fallback, encrypted tenant API keys (Gemini/OpenAI/Anthropic/Ollama), and mandatory four-eyes human approval.",
+      "scenes": [
+        {
+          "time": "0:00-0:20",
+          "shot": "Upload AR ART PDF -> instant green Tier-0 extraction (0 tokens)",
+          "callout": "PDFs digitales: $0 en tokens con verificación determinística"
+        },
+        {
+          "time": "0:20-0:45",
+          "shot": "Upload wrong Host CUIT + fined F30-1 -> red statutory mismatch flags",
+          "callout": "100% de detección en CUIT erróneo, cláusula faltante o multas"
+        },
+        {
+          "time": "0:45-1:05",
+          "shot": "/host/ai-settings screen showing Gemini, OpenAI, Anthropic, and local Ollama",
+          "callout": "BYOAI: traé tu propia clave o corré Ollama 100% privado"
+        },
+        {
+          "time": "1:05-1:20",
+          "shot": "Four-eyes Approve button -> credential never auto-approved by AI",
+          "callout": "La IA asiste en segundos; tu equipo mantiene el control legal"
+        }
+      ]
+    },
+    {
+      "id": "VID-05",
+      "category": "latam-legal",
+      "phase": "LATAM L1",
+      "durationSeconds": 65,
+      "status": "ready-to-record",
+      "priority": "P1",
+      "persona": "CFO / Accounts Payable & Procurement",
+      "embedUrl": "",
+      "thumbnail": "assets/workflow-ai-whatsapp.jpg",
+      "title": {
+        "es-AR": "Bloqueo Automático de Facturas (ERP Payment Clearance): Pagá Solo si Cumplen",
+        "es-CL": "Bloqueo Automático de Estados de Pago (F30-1): Paga Solo a Contratistas al Día",
+        "pt-BR": "Liberação de Pagamentos (ERP API): Pague Apenas Terceirizadas em Conformidade",
+        "en": "ERP Invoice Payment Clearance API: Automated HOLD vs CLEARED"
+      },
+      "summary": {
+        "es-AR": "Conectá tu ERP (SAP, Tango, Softland) al endpoint de payment-clearance para retener automáticamente pagos si falta F.931 o ART del mes.",
+        "es-CL": "Conecta tu ERP (SAP, Softland, Defontana) al endpoint payment-clearance para retener pagos automáticamente si falta F30/F30-1 del mes.",
+        "pt-BR": "Integre seu ERP (SAP, TOTVS) à API payment-clearance para reter faturas automaticamente quando faltarem guias mensais.",
+        "en": "Connect SAP or your AP workflow to the payment-clearance API to place automatic invoice HOLDs until monthly F.931/F30/PILA/FGTS filings are approved."
+      },
+      "googleVidsPrompt": "Create a 65-second B2B finance-focused product video for Documenta GatePass ERP Payment Clearance API. Show monthly rolling compliance deadlines, an automatic PAYMENT HOLD banner when F.931 or F30-1 is missing, and instant flip to PAYMENT CLEARED upon approval.",
+      "scenes": [
+        {
+          "time": "0:00-0:15",
+          "shot": "AP team checking spreadsheets before releasing contractor invoice",
+          "callout": "Pagar sin F.931 o F30-1 vigente expone a tu empresa a pagar dos veces"
+        },
+        {
+          "time": "0:15-0:40",
+          "shot": "GET /payment-clearance?period=YYYY-MM returning status: HOLD with blockingReasons",
+          "callout": "API REST lista para SAP, TOTVS y ERPs locales"
+        },
+        {
+          "time": "0:40-1:05",
+          "shot": "Reviewer approves monthly filing -> API flips instantly to CLEARED",
+          "callout": "PAGO LIBERADO en tiempo real con evidencia trazable"
+        }
+      ]
+    },
+    {
+      "id": "VID-06",
+      "category": "latam-legal",
+      "phase": "LATAM L1 + i18n",
+      "durationSeconds": 65,
+      "status": "ready-to-record",
+      "priority": "P1",
+      "persona": "Regional HSE Director (Multi-Country)",
+      "embedUrl": "",
+      "thumbnail": "assets/hero-gatepass.jpg",
+      "title": {
+        "es-AR": "Paquetes Normativos LATAM en 1 Clic + Localización Rioplatense, Chilena y Brasil",
+        "es-CL": "Paquetes Normativos LATAM en 1 Clic + Localización Chile, Argentina y Brasil",
+        "pt-BR": "Pacotes Normativos LATAM em 1 Clique + Localização PT-BR, ES-AR e ES-CL",
+        "en": "1-Click LATAM Statutory Country Packs & Pluricentric Localization"
+      },
+      "summary": {
+        "es-AR": "Cargá las reglas legales de Argentina, Chile, México, Colombia, Perú o Brasil en 1 clic con validadores matemáticos de CUIT/RUT/RFC/CNPJ y UI en tu dialecto.",
+        "es-CL": "Carga las reglas legales de Chile, Argentina, México, Colombia, Perú o Brasil en 1 clic con validadores de RUT/CUIT/RFC/CNPJ y UI en tu dialecto.",
+        "pt-BR": "Carregue regras legais de Brasil, Argentina, Chile, México, Colômbia e Peru em 1 clique com validadores de CNPJ/CPF e interface nativa.",
+        "en": "Provision Argentina, Chile, Mexico, Colombia, Peru, or Brazil statutory rules in 1 click with mathematical tax-ID check digits and native regional UX."
+      },
+      "googleVidsPrompt": "Create a 65-second regional expansion showcase for Documenta GatePass LATAM Country Packs. Show clicking 'Load Country Pack' for Argentina and Chile in /host/profiles, mathematical CUIT/RUT validation, and switching UI seamlessly between ES-AR, ES-CL, PT-BR, and EN.",
+      "scenes": [
+        {
+          "time": "0:00-0:20",
+          "shot": "/host/profiles clicking Load Country Pack for Argentina & Chile",
+          "callout": "Onboarding legal multi-país en 5 minutos"
+        },
+        {
+          "time": "0:20-0:45",
+          "shot": "Tax-ID validator rejecting invalid CUIT/RUT check digits live",
+          "callout": "Validación matemática mod-11 para 6 países LATAM"
+        },
+        {
+          "time": "0:45-1:05",
+          "shot": "Language switcher cycling ES-AR, ES-CL, PT-BR, EN with regional date/currency",
+          "callout": "Español Rioplatense, Chileno, Português BR e Inglés"
+        }
+      ]
+    },
+    {
+      "id": "VID-07",
+      "category": "gate-qr",
+      "phase": "Phase 7 Field Execution",
+      "durationSeconds": 60,
+      "status": "ready-to-record",
+      "priority": "P1",
+      "persona": "Site Safety Supervisor & Maintenance Lead",
+      "embedUrl": "",
+      "thumbnail": "assets/hero-gatepass.jpg",
+      "title": {
+        "es-AR": "Checklists Pre-Uso de Maquinaria y Bloqueo Automático (MaintenanceHold)",
+        "es-CL": "Checklists Pre-Uso de Maquinaria y Bloqueo Automático (MaintenanceHold)",
+        "pt-BR": "Checklists Diários de Equipamentos e Bloqueio Automático (MaintenanceHold)",
+        "en": "30-Second Equipment Pre-Use Checklists & Auto MaintenanceHold"
+      },
+      "summary": {
+        "es-AR": "Si una grúa o plataforma elevadora falla un punto crítico en el checklist diario, su QR se bloquea automáticamente en portería hasta reparación.",
+        "es-CL": "Si una grúa o plataforma elevadora falla un ítem crítico en el checklist diario, su QR se bloquea automáticamente en portería hasta reparación.",
+        "pt-BR": "Se uma empilhadeira ou plataforma falhar em item crítico no checklist diário, seu QR é bloqueado automaticamente na portaria.",
+        "en": "When a crane, forklift, or scissor lift fails a critical pre-shift safety item, its equipment QR automatically enters MaintenanceHold and blocks gate entry."
+      },
+      "googleVidsPrompt": "Create a 60-second industrial safety video showcasing Documenta GatePass equipment QR stickers and 30-second daily pre-use checklists. Show an operator flagging a critical hydraulic leak, triggering automatic MaintenanceHold, and the gate scanner immediately denying entry.",
+      "scenes": [
+        {
+          "time": "0:00-0:15",
+          "shot": "QR sticker on scissor lift / crane -> operator opens pre-use checklist",
+          "callout": "Control de maquinaria en 30 segundos antes del turno"
+        },
+        {
+          "time": "0:15-0:40",
+          "shot": "Critical item (Hydraulic leak) marked Failed -> MaintenanceHold triggered",
+          "callout": "Falla crítica = bloqueo automático inmediato"
+        },
+        {
+          "time": "0:40-1:00",
+          "shot": "Gate scan returns DENIED with exact inspection timestamp & actor",
+          "callout": "Prevención real de accidentes en planta"
+        }
+      ]
+    },
+    {
+      "id": "VID-08",
+      "category": "security-ops",
+      "phase": "Phases 1, 5, 6 & CI",
+      "durationSeconds": 75,
+      "status": "ready-to-record",
+      "priority": "P2",
+      "persona": "CISO / Enterprise IT Architect",
+      "embedUrl": "",
+      "thumbnail": "assets/workflow-ai-whatsapp.jpg",
+      "title": {
+        "es-AR": "Auditoría Inmutable SHA-256, Docker Chiseled Air-Gap y Despliegue en 1 Comando",
+        "es-CL": "Auditoría Inmutable SHA-256, Docker Chiseled Air-Gap y Despliegue en 1 Comando",
+        "pt-BR": "Auditoria Imutável SHA-256, Docker Chiseled Air-Gap e Deploy em 1 Comando",
+        "en": "Tamper-Evident SHA-256 Audit Chain & Air-Gap Chiseled Docker"
+      },
+      "summary": {
+        "es-AR": "Event Sourcing encadenado con SHA-256, paquetes .zip firmados para inspectores laborales, SSO OIDC y contenedores .NET 10 distroless listos para tu VPC.",
+        "es-CL": "Event Sourcing encadenado con SHA-256, paquetes .zip firmados para la DT, SSO OIDC y contenedores .NET 10 distroless listos para tu VPC.",
+        "pt-BR": "Event Sourcing com hash SHA-256, dossiê .zip assinado para auditorias, SSO OIDC e containers .NET 10 chiseled prontos para sua VPC.",
+        "en": "SHA-256 hash-chained Event Sourcing, signed auditor .zip bundles, Entra/Okta OIDC SSO, Grafana LGTM telemetry, and non-root .NET 10 chiseled Docker."
+      },
+      "googleVidsPrompt": "Create a 75-second enterprise IT & security overview of Documenta GatePass: SHA-256 hash-chained event store tamper detection, 1-click signed auditor ZIP export, OpenTelemetry + Grafana LGTM dashboard, and non-root read-only .NET 10 chiseled Docker deployment.",
+      "scenes": [
+        {
+          "time": "0:00-0:20",
+          "shot": "/status verify-chain green badge + Event Stream SHA-256 hashes",
+          "callout": "Prueba pericial criptográfica ante inspecciones laborales"
+        },
+        {
+          "time": "0:20-0:45",
+          "shot": "Download signed auditor .zip bundle containing manifest.sha256 + PDFs",
+          "callout": "Dossier de auditoría en 1 clic con hash verificable"
+        },
+        {
+          "time": "0:45-1:15",
+          "shot": "docker compose up + Grafana LGTM dashboard + 1,071 req/s benchmark",
+          "callout": "100% Self-Hosted o SaaS · .NET 10 Chiseled · >1,000 req/s por réplica"
+        }
+      ]
+    }
+  ]
+}
