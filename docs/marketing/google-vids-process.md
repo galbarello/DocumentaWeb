@@ -42,9 +42,13 @@ flowchart LR
    - For short 5–15s interaction clips, open `http://localhost:8080` at **1920×1080 (`16:9`)** in Dark Mode (`/set-language?lang=es-AR`), record with macOS QuickTime / Screen Studio / OBS, and drop them into the same `Assets/VID-XX/` folder.
 
 ### Step 3 — Generate the Draft in Google Vids
-1. Open **Google Vids** (`vids.new`) and choose **Help me create**.
-2. Paste the video's **`googleVidsPrompt`** from [google-vids-storyboards.md](google-vids-storyboards.md) (or reference the Drive storyboard doc with `@`).
-3. Replace stock placeholders with your recorded MP4 clips from `Assets/<VID-ID>/` and the brand visuals from `site/assets/`.
+1. Sync the individual per-video Google Docs into each `Assets/VID-XX/` Drive folder whenever scripts or features change:
+   ```bash
+   python3 scripts/sync-gdrive-storyboards.py
+   ```
+2. Open **Google Vids** (`vids.new`), keep **`Horizontal`** (`16:9`) selected, and choose **`Documentos...`** (converting a single Doc into a video) — or **`Crear vídeos...`** to start from a prompt + images.
+3. Select **`VID-XX - Storyboard & Script`** inside `Documenta GatePass Marketing / Assets / VID-XX/`.
+4. Replace stock placeholders with your captured PNGs from `Assets/<VID-ID>/` and the brand visuals from `Brand Assets/`.
 4. Apply the **Documenta Brand Kit**:
    - Background: `#070b14` (Obsidian Slate) / `#0f172a` (Slate 900)
    - Primary Accent: `#6366f1` (Indigo)
