@@ -51,13 +51,16 @@ All 11 Dark Mode `1920×1080` desktop and `390×844` mobile shots for `VID-01`�
 
 # 2. Idempotently upload new PNGs (or update existing ones in-place) into Google Drive Assets/VID-01..VID-08:
 python3 scripts/capture-marketing-screenshots.py --upload-only
+
+# 3. Sync individual per-video Google Docs (VID-01..VID-08 - Storyboard & Script) into each Drive folder:
+python3 scripts/sync-gdrive-storyboards.py
 ```
-*(Pass `--skip-existing` to resume an interrupted upload without re-uploading already synced files.)*
+*(Pass `--skip-existing` to resume screenshot uploads, or `--video VID-01` / `--dry-run` on either script to target one video.)*
 
 ### Produce & Publish Feature Videos with Google Vids
-1. Open **Google Vids** (`vids.new`) and click **Help me create**.
-2. Reference `@google-vids-storyboards.md` from the **Documenta GatePass Marketing** Google Drive folder (or paste the prompt and voiceover from [docs/marketing/google-vids-storyboards.md](docs/marketing/google-vids-storyboards.md)).
-3. Drop in the uploaded PNGs from `Assets/VID-XX/` and visuals from `Brand Assets/` (`hero-gatepass.jpg`, `workflow-ai-whatsapp.jpg`), enable captions, and export/publish.
+1. Open **Google Vids** (`vids.new`), keep **`Horizontal`** (`16:9`) selected, and click **`Documentos...`** (or **`Crear vídeos...`** to start from a prompt + images).
+2. Select the individual **`VID-XX - Storyboard & Script`** Google Doc inside `Documenta GatePass Marketing / Assets / VID-XX/`.
+3. Swap in the captured PNGs from the same `Assets/VID-XX/` folder and visuals from `Brand Assets/` (`hero-gatepass.jpg`, `workflow-ai-whatsapp.jpg`), enable captions, and export/publish.
 4. Add the published `embedUrl` and set `"status": "published"` in [docs/marketing/video-catalog.json](docs/marketing/video-catalog.json), then sync the website gallery:
    ```bash
    python3 scripts/sync-marketing-videos.py
