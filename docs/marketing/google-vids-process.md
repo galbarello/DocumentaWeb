@@ -25,15 +25,14 @@ flowchart LR
 - Map each video to a target persona: **HSE / Safety Director**, **Plant Operations / Gate Manager**, **AP / Finance Controller**, **Contractor Owner**, or **IT / Security Architect**.
 - Keep lengths tight: **60–90 seconds** for feature spotlights, **90–120 seconds** for the flagship hero pitch (`VID-01`).
 
-### Step 2 — Capture Clean 1080p Product Recordings
-1. Boot a clean local seeded environment:
+### Step 2 — Capture Clean 1080p Product Screenshots & Clips
+1. **Automated Screenshot Capture + Google Drive Upload (1 Command):**
    ```bash
-   docker compose up -d --build --wait
+   ./scripts/capture-and-upload-marketing.sh --no-build --upload-gdrive
    ```
-2. Open `http://localhost:8080` at **1920×1080 (`16:9`)** (or `390×844` mobile frame for PWA Gate Scanner & WhatsApp clips).
-3. Switch language via the navbar picker (`/set-language?lang=es-AR`) before recording Spanish clips, and toggle **Dark Mode** for crisp contrast matching the marketing website.
-4. Record raw silent MP4 clips (5–15s per action) using macOS QuickTime / Screen Studio / OBS and upload them to Google Drive under:
-   `Google Drive / Documenta GatePass Marketing / Assets / <VID-ID>/`
+   This boots a clean ephemeral stack, seeds realistic Argentina & Chile GatePass data, captures all 11 high-contrast Dark Mode `1920×1080` and `390×844` mobile screenshots defined in [screenshot-manifest.json](screenshot-manifest.json), and uploads/updates each PNG directly into its corresponding `Google Drive / Documenta GatePass Marketing / Assets / VID-XX` folder.
+2. **Optional Live Motion Clips (`docker compose up`):**
+   - For short 5–15s interaction clips, open `http://localhost:8080` at **1920×1080 (`16:9`)** in Dark Mode (`/set-language?lang=es-AR`), record with macOS QuickTime / Screen Studio / OBS, and drop them into the same `Assets/VID-XX/` folder.
 
 ### Step 3 — Generate the Draft in Google Vids
 1. Open **Google Vids** (`vids.new`) and choose **Help me create**.

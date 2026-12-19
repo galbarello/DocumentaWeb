@@ -1,0 +1,106 @@
+{
+  "driveRootFolderId": "1vCr5pM_GnNgqfyE47UKpuXki-WSFo1om",
+  "defaultLocale": "es-AR",
+  "defaultTheme": "dark",
+  "shots": [
+    {
+      "videoId": "VID-01",
+      "driveFolderId": "1M3TyiUZpYsZ1iO5FDZqhhp6y6cbID4Vm",
+      "fileName": "01-gatepass-hub-1080p.png",
+      "path": "/",
+      "width": 1920,
+      "height": 1080,
+      "waitSeconds": 2.0
+    },
+    {
+      "videoId": "VID-01",
+      "driveFolderId": "1M3TyiUZpYsZ1iO5FDZqhhp6y6cbID4Vm",
+      "fileName": "02-review-inbox-1080p.png",
+      "path": "/host/reviews",
+      "width": 1920,
+      "height": 1080,
+      "waitSeconds": 2.0
+    },
+    {
+      "videoId": "VID-02",
+      "driveFolderId": "1R6ydiceRmrPM3BK0Li79hjw_3uXU7UyB",
+      "fileName": "01-gate-scanner-mobile.png",
+      "path": "/gate/scan",
+      "width": 390,
+      "height": 844,
+      "waitSeconds": 2.0
+    },
+    {
+      "videoId": "VID-02",
+      "driveFolderId": "1R6ydiceRmrPM3BK0Li79hjw_3uXU7UyB",
+      "fileName": "02-gate-logs-muster-1080p.png",
+      "path": "/host/gate-logs",
+      "width": 1920,
+      "height": 1080,
+      "waitSeconds": 2.0
+    },
+    {
+      "videoId": "VID-03",
+      "driveFolderId": "1c7nqwqzXXR8ftcmwMtxRlm3nJXjFs-GY",
+      "fileName": "01-contractor-wallet-1080p.png",
+      "path": "/contractor/wallet",
+      "width": 1920,
+      "height": 1080,
+      "waitSeconds": 2.0
+    },
+    {
+      "videoId": "VID-04",
+      "driveFolderId": "1DxHLdCR7vq3owauaN9tWmK2GSDOgzB_F",
+      "fileName": "01-byoai-settings-1080p.png",
+      "path": "/host/ai",
+      "width": 1920,
+      "height": 1080,
+      "waitSeconds": 2.0
+    },
+    {
+      "videoId": "VID-05",
+      "driveFolderId": "18Chf6cXWWAT8XJO0icKQiZo8lSRDvHhE",
+      "fileName": "01-contractors-clearance-1080p.png",
+      "path": "/host/contractors",
+      "width": 1920,
+      "height": 1080,
+      "waitSeconds": 2.0
+    },
+    {
+      "videoId": "VID-06",
+      "driveFolderId": "1ZHLZoxRLAQaGxG6CxnCFQOgkWY_lfQeo",
+      "fileName": "01-latam-country-packs-1080p.png",
+      "path": "/host/profiles",
+      "width": 1920,
+      "height": 1080,
+      "waitSeconds": 2.0
+    },
+    {
+      "videoId": "VID-07",
+      "driveFolderId": "16WMzrDS9hhwuynTmEIZOW9DB_sv1wuap",
+      "fileName": "01-equipment-checklists-1080p.png",
+      "path": "/host/contractors",
+      "width": 1920,
+      "height": 1080,
+      "waitSeconds": 2.0
+    },
+    {
+      "videoId": "VID-08",
+      "driveFolderId": "1JeSm1BDa1yTVQZdiPY-KhkdRe4VQ5am0",
+      "fileName": "01-system-health-chain-1080p.png",
+      "path": "/status",
+      "width": 1920,
+      "height": 1080,
+      "waitSeconds": 2.0
+    },
+    {
+      "videoId": "VID-08",
+      "driveFolderId": "1JeSm1BDa1yTVQZdiPY-KhkdRe4VQ5am0",
+      "fileName": "02-event-stream-sha256-1080p.png",
+      "path": "/events",
+      "width": 1920,
+      "height": 1080,
+      "waitSeconds": 2.0
+    }
+  ]
+}
