@@ -134,6 +134,7 @@ validate_compose() {
   docker compose -f compose.yaml -f compose.perf.yaml config --quiet
   docker compose -f compose.yaml -f compose.scale.yaml config --quiet
   docker compose -f compose.yaml -f compose.ci.yaml config --quiet
+  docker compose -f compose.yaml -f compose.ci.yaml -f compose.e2e.yaml config --quiet
   docker compose --env-file .env.runner.example -f compose.runner.yaml config --quiet
 }
 

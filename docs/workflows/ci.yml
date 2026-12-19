@@ -52,7 +52,10 @@ jobs:
       - name: "Stage 3: Chiseled Docker Build & Runtime Persistence Smoke Gate"
         run: ./scripts/ci-container-smoke.sh
 
-      - name: "Stage 4 (Opt-In): k6 Performance Regression Gate"
+      - name: "Stage 4: Phase-Mounted E2E Functional & OCR/AI Fidelity Harness"
+        run: ./scripts/e2e-harness.sh --no-build
+
+      - name: "Stage 5 (Opt-In): k6 Performance Regression Gate"
         if: >-
           inputs.run_perf == true ||
           (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'perf-check'))

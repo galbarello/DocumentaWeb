@@ -30,7 +30,8 @@ Every agent (primary, subagent, or workflow worker) working in this repository M
 | `docs/strategy/` & `docs/finops/` | Pan-LATAM market rollout (`L1`–`L4`), cloud provider benchmarks, and Heavy-AI Solopreneur OpEx model. |
 | `docs/adr/` | Architecture Decision Records (`ADR-0001`–`ADR-0026` onward). Record any non-trivial architectural change as a new ADR. |
 | `DEPLOYMENT.md` | Local dev, 3-stage pre-merge CI & self-hosted runner (`compose.runner.yaml`), production Compose, rollback, and backup runbook. |
-| `scripts/checks.sh` & `scripts/ci-local.sh` | Deterministic Stage 1 gate (`checks.sh`, incl. `i18n-check.py` & `code-health-gate.py >= 0.95`) and full 3-stage pre-merge CI runner (`ci-local.sh`). |
+| `scripts/checks.sh` & `scripts/ci-local.sh` | Deterministic Stage 1 gate (`checks.sh`, incl. `i18n-check.py` & `code-health-gate.py >= 0.95`) and full 4-stage pre-merge CI runner (`ci-local.sh`, incl. `./scripts/e2e-harness.sh` phase-mounted E2E & OCR/AI fidelity gate). |
+| `e2e/` | Auto-discovered phase-mounted E2E suites (`e2e/phases/phase_NN_*.py`), golden PDF/PNG OCR corpus, and deterministic mock Vision/LLM sidecar (`compose.e2e.yaml`). Every newly mounted phase adds a `phase_NN_*.py` suite. |
 
 ---
 

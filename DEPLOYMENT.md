@@ -63,7 +63,8 @@ DocumentaWeb enforces a **3-stage (+ opt-in Stage 4 perf)** pre-merge gate (`ci/
 | **Stage 1** | `./scripts/checks.sh` | NuGet vulnerability audit, Release build (`TreatWarningsAsErrors`), 179+ unit/bUnit tests, Code Health Gate (`>= 0.95`), and all 8 Docker Compose overlays |
 | **Stage 2** | `./scripts/ci-integration.sh` | Ephemeral `mongo:8.0` container + all 8 `[Category("Integration")]` tests (`NUnit.Explicit=true` + zero-test guard) |
 | **Stage 3** | `./scripts/ci-container-smoke.sh` | Chiseled `web` + `console` Docker builds, non-root UID check, `--healthcheck`, `/health/live`, `/health/ready`, `/_framework/blazor.web.js`, and MongoDB 8.0 + ES256 JWKS restart persistence |
-| **Stage 4 (Opt-In)** | `./perf/scripts/run-perf-suite.sh --quick` | Production-bounded k6 load regression gate (`scripts/perf-gate.py --mode regression`) |
+| **Stage 4** | `./scripts/e2e-harness.sh` | Phase-mounted black-box E2E suite (`e2e/phases/phase_01..06_*.py`) + **OCR Fidelity & AI Automatic Checks** against golden binary PDFs & raster PNG scans (`--ai-mode mock` default at `\$0`, or `--ai-mode ollama|live` for live vision scoring) |
+| **Stage 5 (Opt-In)** | `./perf/scripts/run-perf-suite.sh --quick` | Production-bounded k6 load regression gate (`scripts/perf-gate.py --mode regression`) |
 
 ### A. One-Command Local Pre-Merge Runner (Works Immediately Without `workflow` OAuth Scope)
 
