@@ -14,13 +14,17 @@ internal static class LatamL2ServiceExtensions
             builder.Services.AddSingleton<IWhatsAppContactStore>(sp => new MongoWhatsAppContactStore(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
             builder.Services.AddSingleton<IWhatsAppMessageDeduper>(sp => new MongoWhatsAppMessageDeduper(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
             builder.Services.AddSingleton<IWhatsAppSessionStore>(sp => new MongoWhatsAppSessionStore(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
+            builder.Services.AddSingleton<IEmergencyWaiverRequestStore>(sp => new MongoEmergencyWaiverRequestStore(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
         }
         else
         {
             builder.Services.AddSingleton<IWhatsAppContactStore, InMemoryWhatsAppContactStore>();
             builder.Services.AddSingleton<IWhatsAppMessageDeduper, InMemoryWhatsAppMessageDeduper>();
             builder.Services.AddSingleton<IWhatsAppSessionStore, InMemoryWhatsAppSessionStore>();
+            builder.Services.AddSingleton<IEmergencyWaiverRequestStore, InMemoryEmergencyWaiverRequestStore>();
         }
+
+        builder.Services.AddSingleton<EmergencyWaiverEscalationService>();
 
         builder.Services.AddHttpClient("DocumentaWhatsAppMedia")
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });

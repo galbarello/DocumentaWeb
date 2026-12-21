@@ -133,6 +133,8 @@ internal static class LatamL2Endpoints
                 ? Results.NoContent()
                 : Results.NotFound();
         })).RequireAuthorization(auth).DisableAntiforgery();
+
+        apiV1.MapEmergencyWaiverEndpoints(auth);
     }
 
     public static void MapWhatsAppWebhook(this WebApplication app)
@@ -222,6 +224,17 @@ internal static class LatamL2Endpoints
         var type = Str(m, "type") ?? "text";
         var id = Str(m, "id") ?? Guid.NewGuid().ToString("N");
         var text = m.TryGetProperty("text", out var tx) ? Str(tx, "body") : null;
+        if (type == "interactive" && m.TryGetProperty("interactive", out var interactive))
+        {
+            if (interactive.TryGetProperty("button_reply", out var btn))
+            {
+                text = Str(btn, "id") ?? Str(btn, "title");
+            }
+            else if (interactive.TryGetProperty("list_reply", out var lst))
+            {
+                text = Str(lst, "id") ?? Str(lst, "title");
+            }
+        }
         string? mediaId = null, mime = null, fileName = null, caption = null;
         if (type is "image" or "document" && m.TryGetProperty(type, out var media))
         {

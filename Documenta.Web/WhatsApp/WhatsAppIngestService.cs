@@ -43,7 +43,21 @@ public sealed class WhatsAppIngestService(
             : await HandleTextAsync(link, msg.Text, ct).ConfigureAwait(false);
         if (!string.IsNullOrEmpty(reply))
         {
-            await sender.SendTextAsync(msg.From, reply, ct).ConfigureAwait(false);
+            var postSession = conversation is not null
+                ? await conversation.GetSessionAsync(link.Phone, ct).ConfigureAwait(false)
+                : null;
+            if (postSession?.Step == WhatsAppSessionStep.AwaitingWaiverEscalation)
+            {
+                await sender.SendInteractiveButtonsAsync(
+                    msg.From,
+                    reply,
+                    WhatsAppPrompts.WaiverEscalationButtons(link.Locale),
+                    ct).ConfigureAwait(false);
+            }
+            else
+            {
+                await sender.SendTextAsync(msg.From, reply, ct).ConfigureAwait(false);
+            }
         }
     }
 

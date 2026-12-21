@@ -7,6 +7,8 @@
 @inject CredentialPreVerificationCoordinator PreVerifyCoordinator
 @inject IDocumentPreVerificationStore PreVerifyStore
 @inject TenantAiConfigService AiConfigService
+@inject IUiLocalizer L
+@inject IServiceProvider Services
 
 <PageTitle>Review Inbox — Documenta GatePass</PageTitle>
 
@@ -72,6 +74,65 @@ else if (!CanReview)
 
 @if (CanViewHostData)
 {
+    @if (_pendingWaiverRequests.Count > 0)
+    {
+        <section class="card" aria-label="@L.T("waiver.queue.title")" style="margin-bottom: 1rem; border-left: 4px solid var(--warning, #f59e0b);">
+            <div class="card-header">
+                <div>
+                    <h2>@L.T("waiver.queue.title")</h2>
+                    <p class="muted">@L.T("waiver.queue.subtitle")</p>
+                </div>
+                <span class="badge badge-overdue">@L.T("waiver.queue.pendingCount", new Dictionary<string, object?> { ["count"] = _pendingWaiverRequests.Count })</span>
+            </div>
+            <div class="card-body">
+                @foreach (var req in _pendingWaiverRequests)
+                {
+                    <div class="review-item" style="padding: 0.75rem 0; border-bottom: 1px solid var(--border);">
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                            <div>
+                                <strong>@req.SubjectLabel</strong> <code>@req.RuleCode</code> <span>@req.RuleDisplayName</span>
+                                <span class="muted">@req.ContractorOrgId</span>
+                                @if (!string.IsNullOrWhiteSpace(req.RequestedByPhone))
+                                {
+                                    <span class="badge badge-inreview">@L.T("waiver.queue.sourceWhatsApp")</span>
+                                }
+                            </div>
+                            <span class="muted">@FormatWaiverTimestamp(req.RequestedAtUtc)</span>
+                        </div>
+                        <p class="muted" style="margin: 0.35rem 0;">@req.Reason</p>
+                        @if (CanManageWaivers)
+                        {
+                            <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin-top: 0.5rem;">
+                                <input type="text"
+                                       class="input"
+                                       placeholder="@L.T("waiver.queue.denyPlaceholder")"
+                                       value="@GetWaiverNote(req.Id)"
+                                       @oninput="e => SetWaiverNote(req.Id, e.Value?.ToString())"
+                                       style="flex: 1; min-width: 200px;" />
+                                <button type="button"
+                                        class="btn btn-sm btn-primary"
+                                        disabled="@_isBusy"
+                                        @onclick="() => ApproveWaiverRequestAsync(req)">
+                                    @L.T("waiver.queue.approve72h")
+                                </button>
+                                <button type="button"
+                                        class="btn btn-sm btn-danger"
+                                        disabled="@_isBusy"
+                                        @onclick="() => DenyWaiverRequestAsync(req)">
+                                    @L.T("waiver.queue.deny")
+                                </button>
+                            </div>
+                        }
+                        else
+                        {
+                            <p class="muted" style="margin-top: 0.35rem;">@L.T("waiver.queue.adminOnly")</p>
+                        }
+                    </div>
+                }
+            </div>
+        </section>
+    }
+
     <div class="toolbar">
         <div class="filter-pills" role="group" aria-label="Filter credentials by status">
             <button type="button"

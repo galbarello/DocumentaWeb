@@ -16,9 +16,11 @@ public sealed class WhatsAppConversationEngine(
     IBlobStorage blobStorage,
     PaymentClearanceEvaluator paymentEvaluator,
     ISender commandBus,
-    CredentialPreVerificationCoordinator preVerifier)
+    CredentialPreVerificationCoordinator preVerifier,
+    EmergencyWaiverEscalationService? waiverEscalation = null)
 {
     public static readonly TimeSpan SessionTtl = TimeSpan.FromMinutes(30);
+    public const double BorderlineConfidenceThreshold = 0.25;
 
     public Task<WhatsAppIngestSession?> GetSessionAsync(string normalizedPhone, CancellationToken ct = default) =>
         sessionStore.GetAsync(normalizedPhone, ct);
@@ -112,6 +114,7 @@ public sealed class WhatsAppConversationEngine(
             WhatsAppSessionStep.AwaitingRule => await HandleRuleChoiceAsync(link, session, text, now, ct).ConfigureAwait(false),
             WhatsAppSessionStep.AwaitingSubject => await HandleSubjectChoiceAsync(link, session, text, now, ct).ConfigureAwait(false),
             WhatsAppSessionStep.AwaitingDates => await HandleDatesInputAsync(link, session, text, now, ct).ConfigureAwait(false),
+            WhatsAppSessionStep.AwaitingWaiverEscalation => await HandleWaiverEscalationAsync(link, session, text, now, ct).ConfigureAwait(false),
             _ => WhatsAppPrompts.CancelledText(link.Locale)
         };
     }
@@ -307,7 +310,82 @@ public sealed class WhatsAppConversationEngine(
 
         var precheck = await preVerifier.PreVerifyCredentialAsync(link.TenantId, credentialId, ct).ConfigureAwait(false);
         DocumentaTelemetry.WhatsAppMedia.Add(1, new KeyValuePair<string, object?>("outcome", "submitted"));
+
+        if (waiverEscalation is not null && NeedsWaiverEscalation(precheck))
+        {
+            var mismatches = BuildEscalationMismatches(precheck);
+            var escalationSession = session with
+            {
+                Step = WhatsAppSessionStep.AwaitingWaiverEscalation,
+                SubmittedCredentialId = credentialId,
+                PreCheckMismatches = mismatches,
+                InvalidAttempts = 0,
+                ExpiresAtUtc = now.Add(SessionTtl)
+            };
+            await sessionStore.SaveAsync(escalationSession, ct).ConfigureAwait(false);
+            return WhatsAppPrompts.WaiverEscalationOfferText(link.Locale, rule, billingPeriod, expiresAtUtc, precheck);
+        }
+
         return WhatsAppPrompts.SubmittedSummaryText(link.Locale, rule, billingPeriod, expiresAtUtc, precheck);
+    }
+
+    private async Task<string> HandleWaiverEscalationAsync(
+        WhatsAppContactLink link,
+        WhatsAppIngestSession session,
+        string? text,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
+        if (WhatsAppPrompts.IsWaiverEscalationConfirm(text)
+            && waiverEscalation is not null
+            && session.SelectedRule is not null
+            && session.SubmittedCredentialId is { } credentialId)
+        {
+            var actor = WhatsAppActorFactory.CreateActor(link);
+            var rule = session.SelectedRule;
+            var req = await waiverEscalation.RequestAsync(
+                tenantId: link.TenantId,
+                contractorOrgId: link.ContractorOrgId,
+                credentialId: credentialId,
+                subjectScope: rule.AppliesTo,
+                subjectId: session.SelectedSubjectId ?? link.ContractorOrgId,
+                subjectLabel: session.SelectedSubjectLabel ?? session.SelectedSubjectId ?? link.ContractorOrgId,
+                ruleCode: rule.RuleCode,
+                ruleDisplayName: rule.DisplayName,
+                preCheckMismatches: session.PreCheckMismatches ?? [],
+                reason: null,
+                actor: actor,
+                requestedHours: EmergencyWaiverEscalationService.MaxWaiverHours,
+                requestedByPhone: link.Phone,
+                requestedLocale: link.Locale,
+                nowUtc: now,
+                ct: ct).ConfigureAwait(false);
+
+            await sessionStore.DeleteAsync(link.Phone, ct).ConfigureAwait(false);
+            DocumentaTelemetry.WhatsAppMedia.Add(1, new KeyValuePair<string, object?>("outcome", "waiver-requested"));
+            return WhatsAppPrompts.WaiverRequestedConfirmationText(link.Locale, req);
+        }
+
+        if (WhatsAppPrompts.IsWaiverEscalationSkip(text))
+        {
+            await sessionStore.DeleteAsync(link.Phone, ct).ConfigureAwait(false);
+            return WhatsAppPrompts.WaiverSkippedText(link.Locale);
+        }
+
+        return await HandleInvalidInputAsync(link, session, now, ct).ConfigureAwait(false);
+    }
+
+    private static bool NeedsWaiverEscalation(DocumentPreVerificationResult precheck) =>
+        precheck.Mismatches.Count > 0 || precheck.ConfidenceScore < BorderlineConfidenceThreshold;
+
+    private static List<string> BuildEscalationMismatches(DocumentPreVerificationResult precheck)
+    {
+        if (precheck.Mismatches.Count > 0)
+        {
+            return precheck.Mismatches.ToList();
+        }
+
+        return [$"Low OCR confidence ({Math.Round(precheck.ConfidenceScore * 100)}%)."];
     }
 
     private async Task<string> HandleInvalidInputAsync(
@@ -329,6 +407,7 @@ public sealed class WhatsAppConversationEngine(
             WhatsAppSessionStep.AwaitingHintConfirm => WhatsAppPrompts.HintConfirmPrompt(link.Locale, session.SelectedRule!, session.DetectedPeriod),
             WhatsAppSessionStep.AwaitingRule => WhatsAppPrompts.RuleMenuPrompt(link.Locale, session.RuleOptions),
             WhatsAppSessionStep.AwaitingSubject => WhatsAppPrompts.SubjectMenuPrompt(link.Locale, session.SelectedRule!.AppliesTo, session.SubjectOptions),
+            WhatsAppSessionStep.AwaitingWaiverEscalation => WhatsAppPrompts.WaiverEscalationRepromptText(link.Locale, session.SelectedRule!),
             _ => WhatsAppPrompts.DatesPrompt(link.Locale, session.SelectedRule!, DefaultPeriod(session, now), session.DetectedExpiryUtc)
         };
         return WhatsAppPrompts.InvalidRepromptPrefix(link.Locale) + prompt;

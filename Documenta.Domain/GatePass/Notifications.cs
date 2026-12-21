@@ -15,7 +15,9 @@ public enum NotificationEventType
     CredentialRevoked = 3,
     GateAccessDenied = 4,
     EmergencyWaiverGranted = 5,
-    InvitationCreated = 6
+    InvitationCreated = 6,
+    EmergencyWaiverRequested = 7,
+    EmergencyWaiverDenied = 8
 }
 
 public sealed record WebhookSubscription(

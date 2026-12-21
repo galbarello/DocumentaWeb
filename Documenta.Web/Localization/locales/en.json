@@ -38,5 +38,13 @@
   "locale.name.es": { "text": "Español", "context": "Language picker option (always shown in its own language)", "maxLength": 20 },
   "locale.name.es-AR": { "text": "Español (Argentina)", "context": "Language picker option (always shown in its own language)", "maxLength": 28 },
   "locale.name.es-CL": { "text": "Español (Chile)", "context": "Language picker option (always shown in its own language)", "maxLength": 28 },
-  "locale.name.pt-BR": { "text": "Português (Brasil)", "context": "Language picker option (always shown in its own language)", "maxLength": 28 }
+  "locale.name.pt-BR": { "text": "Português (Brasil)", "context": "Language picker option (always shown in its own language)", "maxLength": 28 },
+  "waiver.queue.title": { "text": "Emergency Waiver Escalations (<= 72h)", "context": "Section heading on Host Reviews for pending 72h emergency waiver requests", "maxLength": 48 },
+  "waiver.queue.subtitle": { "text": "Gate-line escalations triggered by borderline or blurry OCR pre-checks. Only HostAdmin may approve or deny.", "context": "Helper text under emergency waiver queue heading", "maxLength": 140 },
+  "waiver.queue.approve72h": { "text": "Approve 72h Waiver", "context": "Primary button to approve a 72-hour emergency waiver request", "maxLength": 26 },
+  "waiver.queue.deny": { "text": "Deny Request", "context": "Danger button to deny an emergency waiver request", "maxLength": 20 },
+  "waiver.queue.denyPlaceholder": { "text": "Denial reason or approval note...", "context": "Input placeholder for emergency waiver resolution note", "maxLength": 44 },
+  "waiver.queue.sourceWhatsApp": { "text": "WhatsApp Escalation", "context": "Badge indicating the escalation came from WhatsApp", "maxLength": 28 },
+  "waiver.queue.adminOnly": { "text": "HostAdmin role required to approve or deny emergency waivers.", "context": "Read-only notice for non-HostAdmin reviewers", "maxLength": 88 },
+  "waiver.queue.pendingCount": { "text": "{count, plural, one {# pending escalation} other {# pending escalations}}", "context": "Badge showing count of pending emergency waiver requests", "maxLength": 96 }
 }

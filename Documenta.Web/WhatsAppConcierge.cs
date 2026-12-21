@@ -12,9 +12,18 @@ namespace Documenta.Web;
 
 public enum WhatsAppIntent { Help, Status, Qr, DueDates, Unknown }
 
+public sealed record WhatsAppReplyButton(string Id, string Title);
+
 public interface IWhatsAppSender
 {
     Task SendTextAsync(string toPhone, string text, CancellationToken ct = default);
+
+    Task SendInteractiveButtonsAsync(
+        string toPhone,
+        string bodyText,
+        IReadOnlyList<WhatsAppReplyButton> buttons,
+        CancellationToken ct = default) =>
+        SendTextAsync(toPhone, bodyText, ct);
 
     Task SendTemplateAsync(
         string toPhone,
@@ -32,6 +41,19 @@ public sealed class LoggingWhatsAppSender(ILogger<LoggingWhatsAppSender> logger)
         if (logger.IsEnabled(LogLevel.Information))
         {
             logger.LogInformation("WhatsApp outbound (not configured, logged only) to {Phone}: {Length} chars", toPhone, text.Length);
+        }
+        return Task.CompletedTask;
+    }
+
+    public Task SendInteractiveButtonsAsync(
+        string toPhone,
+        string bodyText,
+        IReadOnlyList<WhatsAppReplyButton> buttons,
+        CancellationToken ct = default)
+    {
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation("WhatsApp interactive outbound (logged only) to {Phone}: {ButtonCount} button(s)", toPhone, buttons.Count);
         }
         return Task.CompletedTask;
     }
@@ -63,6 +85,42 @@ public sealed class CloudApiWhatsAppSender(HttpClient http, string phoneNumberId
             to = toPhone,
             type = "text",
             text = new { body = text }
+        });
+        req.Content = new StringContent(payload, Encoding.UTF8, "application/json");
+        using var resp = await http.SendAsync(req, ct).ConfigureAwait(false);
+        resp.EnsureSuccessStatusCode();
+    }
+
+    public async Task SendInteractiveButtonsAsync(
+        string toPhone,
+        string bodyText,
+        IReadOnlyList<WhatsAppReplyButton> buttons,
+        CancellationToken ct = default)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Post, $"https://graph.facebook.com/v21.0/{phoneNumberId}/messages");
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        var payload = JsonSerializer.Serialize(new
+        {
+            messaging_product = "whatsapp",
+            to = toPhone,
+            type = "interactive",
+            interactive = new
+            {
+                type = "button",
+                body = new { text = bodyText },
+                action = new
+                {
+                    buttons = buttons.Take(3).Select(b => new
+                    {
+                        type = "reply",
+                        reply = new
+                        {
+                            id = b.Id,
+                            title = b.Title.Length > 20 ? b.Title[..20] : b.Title
+                        }
+                    }).ToArray()
+                }
+            }
         });
         req.Content = new StringContent(payload, Encoding.UTF8, "application/json");
         using var resp = await http.SendAsync(req, ct).ConfigureAwait(false);
@@ -115,6 +173,18 @@ public sealed class WhatsAppNotificationBridge(
 {
     public async Task NotifyRejectionAsync(NotificationPayload payload, CancellationToken ct = default)
     {
+        if (payload.EventType is NotificationEventType.EmergencyWaiverGranted or NotificationEventType.EmergencyWaiverDenied
+            && payload.Metadata is not null
+            && payload.Metadata.TryGetValue("whatsappPhone", out var phone)
+            && !string.IsNullOrWhiteSpace(phone))
+        {
+            var locale = payload.Metadata.TryGetValue("locale", out var loc) && !string.IsNullOrWhiteSpace(loc) ? loc : "es";
+            var approved = payload.EventType == NotificationEventType.EmergencyWaiverGranted;
+            var msg = WhatsAppPrompts.WaiverResolutionText(locale, approved, payload.Title, payload.Message);
+            await sender.SendTextAsync(phone, msg, ct).ConfigureAwait(false);
+            return;
+        }
+
         if (payload.EventType != NotificationEventType.CredentialRejected
             || string.IsNullOrWhiteSpace(payload.ContractorOrgId))
         {
