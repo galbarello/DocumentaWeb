@@ -1,0 +1,34 @@
+# Optional ClamAV Malware Scanning Overlay (ADR-0024)
+# Usage: docker compose -f compose.yaml -f compose.clamav.yaml up -d
+# Streams all inbound Web/API & WhatsApp evidence through clamd INSTREAM before S3/MinIO storage.
+services:
+  clamav:
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    networks:
+      - documenta-net
+    volumes:
+      - clamav_db:/var/lib/clamav
+    healthcheck:
+      test: ["CMD-SHELL", "clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    deploy:
+      resources:
+        limits:
+          memory: 1536M
+
+  web:
+    depends_on:
+      clamav:
+        condition: service_healthy
+    environment:
+      Scanning__ClamAv__Host: clamav
+      Scanning__ClamAv__Port: "3310"
+      Scanning__ClamAv__TimeoutSeconds: "10"
+      Scanning__ClamAv__FailClosed: "true"
+
+volumes:
+  clamav_db:

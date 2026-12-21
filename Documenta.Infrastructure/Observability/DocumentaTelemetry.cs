@@ -89,6 +89,12 @@ public static class DocumentaTelemetry
             unit: "{message}",
             description: "Inbound WhatsApp media messages by outcome (accepted, rejected-*, duplicate, rate-limited).");
 
+    public static readonly Counter<long> MalwareScans =
+        Meter.CreateCounter<long>(
+            name: "documenta.scan.results",
+            unit: "{scan}",
+            description: "Inbound evidence malware scan results by outcome (clean, infected, error).");
+
     public static void RecordException(Activity? activity, Exception ex)
     {
         if (activity is null)

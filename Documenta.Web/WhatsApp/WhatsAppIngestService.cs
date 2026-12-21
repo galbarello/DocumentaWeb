@@ -16,7 +16,8 @@ public sealed class WhatsAppIngestService(
     WhatsAppRateLimiter limiter,
     IWhatsAppSender sender,
     IConfiguration configuration,
-    WhatsAppConversationEngine? conversation = null)
+    WhatsAppConversationEngine? conversation = null,
+    ITenantPrivacyPolicyStore? privacyPolicies = null)
 {
     public async Task HandleAsync(InboundWhatsAppMessage msg, CancellationToken ct = default)
     {
@@ -69,6 +70,19 @@ public sealed class WhatsAppIngestService(
             return WhatsAppConcierge.RateLimitedText(link.Locale);
         }
 
+        var portal = configuration["WhatsApp:PortalUrl"] ?? "https://app.documenta.example/contractor";
+        if (privacyPolicies is not null)
+        {
+            var policy = await privacyPolicies.GetOrDefaultAsync(link.TenantId, ct).ConfigureAwait(false);
+            if (policy.BlockAllWhatsAppMedia
+                || (policy.WhatsAppLinkOnlyForSensitivePii
+                    && (policy.MatchesSensitivePii(msg.FileName) || policy.MatchesSensitivePii(msg.Caption))))
+            {
+                Record("rejected-pii-link-only");
+                return WhatsAppPrompts.SensitivePiiLinkOnlyText(link.Locale, portal);
+            }
+        }
+
         var fetched = await mediaSource.FetchAsync(msg.MediaId ?? string.Empty, ct).ConfigureAwait(false);
         if (!fetched.Success)
         {
@@ -80,6 +94,20 @@ public sealed class WhatsAppIngestService(
         {
             Record("rejected-malware");
             return WhatsAppConcierge.MediaRejectedText(link.Locale, "malware");
+        }
+
+        if (privacyPolicies is not null)
+        {
+            var policy = await privacyPolicies.GetOrDefaultAsync(link.TenantId, ct).ConfigureAwait(false);
+            if (policy.WhatsAppLinkOnlyForSensitivePii)
+            {
+                var extractedText = Ai.PdfTextExtractor.ExtractText(fetched.Bytes, fetched.ContentType);
+                if (policy.MatchesSensitivePii(extractedText))
+                {
+                    Record("rejected-pii-link-only");
+                    return WhatsAppPrompts.SensitivePiiLinkOnlyText(link.Locale, portal);
+                }
+            }
         }
 
         Record("accepted");

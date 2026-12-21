@@ -325,6 +325,13 @@ public static partial class WhatsAppPrompts
         _ => "Entendido. El documento queda en la fila normal de revisión del anfitrión."
     };
 
+    public static string SensitivePiiLinkOnlyText(string locale, string portalUrl) => locale switch
+    {
+        "pt" => $"Política de privacidade (LGPD): exames médicos (EMO), folhas de pagamento ou anexos sensíveis não são recebidos pelo WhatsApp. Envie com segurança pelo portal criptografado: {portalUrl}",
+        "en" => $"Privacy policy (Sensitive PII Link-Only): medical exams (EMO), payrolls, or restricted files are not accepted via WhatsApp. Please upload securely in the encrypted portal: {portalUrl}",
+        _ => $"Política de privacidad (Ley 25.326 / Ley 21.719): los exámenes médicos (EMO), liquidaciones/F.931 o archivos sensibles no se reciben por WhatsApp. Cargalos de forma segura en el portal cifrado: {portalUrl}"
+    };
+
     public static string WaiverResolutionText(string locale, bool approved, string title, string message) => (locale, approved) switch
     {
         ("pt", true) => $"Exceção de emergência APROVADA: {title}. {message}",

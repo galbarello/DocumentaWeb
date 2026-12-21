@@ -135,6 +135,7 @@ internal static class LatamL2Endpoints
         })).RequireAuthorization(auth).DisableAntiforgery();
 
         apiV1.MapEmergencyWaiverEndpoints(auth);
+        apiV1.MapPrivacyPolicyEndpoints(auth);
     }
 
     public static void MapWhatsAppWebhook(this WebApplication app)

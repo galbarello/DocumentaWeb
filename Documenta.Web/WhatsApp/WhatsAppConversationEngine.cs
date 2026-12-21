@@ -17,7 +17,9 @@ public sealed class WhatsAppConversationEngine(
     PaymentClearanceEvaluator paymentEvaluator,
     ISender commandBus,
     CredentialPreVerificationCoordinator preVerifier,
-    EmergencyWaiverEscalationService? waiverEscalation = null)
+    EmergencyWaiverEscalationService? waiverEscalation = null,
+    ITenantPrivacyPolicyStore? privacyPolicies = null,
+    IConfiguration? configuration = null)
 {
     public static readonly TimeSpan SessionTtl = TimeSpan.FromMinutes(30);
     public const double BorderlineConfidenceThreshold = 0.25;
@@ -204,6 +206,19 @@ public sealed class WhatsAppConversationEngine(
         CancellationToken ct)
     {
         var rule = session.SelectedRule!;
+        if (privacyPolicies is not null)
+        {
+            var policy = await privacyPolicies.GetOrDefaultAsync(link.TenantId, ct).ConfigureAwait(false);
+            if (policy.WhatsAppLinkOnlyForSensitivePii
+                && (policy.MatchesSensitivePii(rule.RuleCode) || policy.MatchesSensitivePii(rule.DisplayName)))
+            {
+                await sessionStore.DeleteAsync(link.Phone, ct).ConfigureAwait(false);
+                DocumentaTelemetry.WhatsAppMedia.Add(1, new KeyValuePair<string, object?>("outcome", "rejected-pii-link-only"));
+                var portal = configuration?["WhatsApp:PortalUrl"] ?? "https://app.documenta.example/contractor";
+                return WhatsAppPrompts.SensitivePiiLinkOnlyText(link.Locale, portal);
+            }
+        }
+
         if (rule.AppliesTo == RuleSubjectScope.ContractorOrg)
         {
             var orgSession = session with
