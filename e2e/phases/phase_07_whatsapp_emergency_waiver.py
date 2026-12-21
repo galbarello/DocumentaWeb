@@ -33,25 +33,29 @@ def run(ctx: E2EContext) -> list[str]:
         token=admin_tok,
     )
 
-    profile_code = f"E2E-WAIV-{suffix.upper()}"
+    profile_code = f"e2e-waiv-{suffix}"
     rule_code = f"WAIV-ART-{suffix.upper()}"
-    ctx.client.json(
+    profile = ctx.client.json(
         "POST",
         f"/api/v1/tenants/{ctx.tenant_id}/profiles",
         {
             "code": profile_code,
             "name": "E2E Emergency Waiver Test Profile",
-            "rules": [
-                {
-                    "ruleCode": rule_code,
-                    "displayName": "ART Certificate (Blurry Scan Test)",
-                    "appliesTo": 1,  # Worker
-                    "isMandatory": True,
-                    "requiresExpiryDate": True,
-                    "warningDaysBeforeExpiry": 15,
-                    "periodicity": 0,
-                }
-            ],
+            "description": "E2E emergency waiver profile",
+        },
+        token=admin_tok,
+    )
+    profile_id = profile["id"]
+    ctx.client.json(
+        "POST",
+        f"/api/v1/tenants/{ctx.tenant_id}/profiles/{profile_id}/rules",
+        {
+            "ruleCode": rule_code,
+            "displayName": "ART Certificate (Blurry Scan Test)",
+            "appliesTo": 1,  # Worker
+            "requiresExpiryDate": True,
+            "warningDaysBeforeExpiry": 15,
+            "mandatory": True,
         },
         token=admin_tok,
     )
@@ -79,19 +83,24 @@ def run(ctx: E2EContext) -> list[str]:
     checks.append("waiver.worker_initially_denied")
 
     # 2. Submit a borderline credential (unapproved) and escalate a 72h Emergency Waiver request
-    cred = ctx.client.multipart_upload(
+    pdf_bytes = (ctx.fixtures_dir / "ar_art_missing_norep.pdf").read_bytes()
+    ev = ctx.client.upload_evidence(ctx.tenant_id, "blurry-art-0600am.pdf", "application/pdf", pdf_bytes, admin_tok)
+    cred = ctx.client.json(
+        "POST",
         f"/api/v1/tenants/{ctx.tenant_id}/credentials",
-        fields={
+        {
             "contractorOrgId": org_id,
-            "subjectScope": "Worker",
+            "subjectScope": 1,  # Worker
             "subjectId": worker_id,
             "ruleCode": rule_code,
+            "storageKey": ev["storageKey"],
+            "sha256Hex": ev["sha256Hex"],
+            "fileName": ev["fileName"],
+            "contentType": ev["contentType"],
+            "policyNumber": f"POL-WAIV-{suffix}",
+            "issuedAtUtc": (now - dt.timedelta(days=2)).isoformat(),
             "expiresAtUtc": (now + dt.timedelta(days=180)).isoformat(),
         },
-        file_field="file",
-        filename="blurry-art-0600am.pdf",
-        file_bytes=b"%PDF-1.4\nBlurry scan at 06:00 AM gate",
-        content_type="application/pdf",
         token=admin_tok,
     )
     cred_id = cred["id"]
