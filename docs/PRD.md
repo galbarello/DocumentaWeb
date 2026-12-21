@@ -1,8 +1,8 @@
 # Product Requirements Document (PRD): Documenta GatePass (DocumentaWeb v3.0)
 
-- **Document Version:** 3.2
+- **Document Version:** 3.3
 - **Date:** 2026-12-21
-- **Status:** Accepted — Synchronized through **PR #33 / ADR-0028** + **MiroFish Multi-Agent Swarm Market Validation** (`.NET 10 LTS`, Blazor Web App, MongoDB 8.0, MinIO S3, BYOAI, WhatsApp Media Ingestor, 4-Stage Local Pre-Merge CI + E2E OCR/AI Fidelity Harness, Pluricentric Localization Foundation, and Commercial Website + Google Vids Pipeline)
+- **Status:** Accepted — Synchronized through **PR #36 / ADR-0029** (`.NET 10 LTS`, Blazor Web App, MongoDB 8.0, MinIO S3, BYOAI, WhatsApp Media Ingestor + 1-Tap 72h Emergency Waiver Escalation, ClamAV `INSTREAM` + Sensitive PII Link-Only Mode + Container SBOM/CVE Gate, 4-Stage Local Pre-Merge CI + 8-Phase E2E Harness, Pluricentric Localization Foundation, and Commercial Website + Google Vids Pipeline)
 - **Related Docs:** [README.md](../README.md) · [DEPLOYMENT.md](../DEPLOYMENT.md) · [Localization Pipeline PRD](i18n/localization-pipeline.md) · [Pan-LATAM Strategy](strategy/latam-expansion-plan.md) · [MiroFish Market Analysis](strategy/mirofish-market-analysis.md) · [Google Vids Marketing SOP](marketing/google-vids-process.md) · [Solopreneur FinOps](finops/solopreneur-heavy-ai-operating-plan.md) · [ADR Index](adr/README.md)
 
 ---
@@ -28,7 +28,7 @@ Host companies define mandatory compliance profiles per work risk, country regul
 
 ---
 
-## 3. Delivered Platform Capabilities (Through PR #31 / ADR-0028)
+## 3. Delivered Platform Capabilities (Through PR #36 / ADR-0029)
 
 | Pillar | Delivered Capabilities | Key ADRs |
 |---|---|---|

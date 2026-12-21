@@ -56,15 +56,16 @@ DOCUMENTA_MONGODB_URI="mongodb://documenta:dev-only-password@127.0.0.1:27017/?au
 
 ## 3. Pre-Merge CI Pipeline & Local Self-Hosted Runner
 
-DocumentaWeb enforces a **3-stage (+ opt-in Stage 4 perf)** pre-merge gate (`ci/pre-merge-gate`) at **\$0 cloud CI minute spend** using identical repository scripts across local CLI execution and a containerized GitHub Actions self-hosted runner:
+DocumentaWeb enforces a **4-stage (+ Stage 5 container SBOM/CVE scan & opt-in Stage 6 perf)** pre-merge gate (`ci/pre-merge-gate`) at **\$0 cloud CI minute spend** using identical repository scripts across local CLI execution and a containerized GitHub Actions self-hosted runner:
 
 | Stage | Script | Verification Scope |
 |---|---|---|
-| **Stage 1** | `./scripts/checks.sh` | NuGet vulnerability audit, Release build (`TreatWarningsAsErrors`), 179+ unit/bUnit tests, Code Health Gate (`>= 0.95`), and all 8 Docker Compose overlays |
+| **Stage 1** | `./scripts/checks.sh` | NuGet vulnerability audit, Release build (`TreatWarningsAsErrors`), 223+ unit/bUnit tests, `scripts/i18n-check.py`, Code Health Gate (`>= 0.95`), and all 11 Docker Compose overlays (incl. `compose.clamav.yaml`) |
 | **Stage 2** | `./scripts/ci-integration.sh` | Ephemeral `mongo:8.0` container + all 8 `[Category("Integration")]` tests (`NUnit.Explicit=true` + zero-test guard) |
 | **Stage 3** | `./scripts/ci-container-smoke.sh` | Chiseled `web` + `console` Docker builds, non-root UID check, `--healthcheck`, `/health/live`, `/health/ready`, `/_framework/blazor.web.js`, and MongoDB 8.0 + ES256 JWKS restart persistence |
-| **Stage 4** | `./scripts/e2e-harness.sh` | Phase-mounted black-box E2E suite (`e2e/phases/phase_01..06_*.py`) + **OCR Fidelity & AI Automatic Checks** against golden binary PDFs & raster PNG scans (`--ai-mode mock` default at `\$0`, or `--ai-mode ollama|live` for live vision scoring) |
-| **Stage 5 (Opt-In)** | `./perf/scripts/run-perf-suite.sh --quick` | Production-bounded k6 load regression gate (`scripts/perf-gate.py --mode regression`) |
+| **Stage 4** | `./scripts/e2e-harness.sh` | Phase-mounted black-box E2E suite (`e2e/phases/phase_01..08_*.py`) + **OCR Fidelity & AI Automatic Checks** + 72h Emergency Waiver + Privacy Policy (`--ai-mode mock` default at `\$0`, or `--ai-mode ollama|live`) |
+| **Stage 5** | `./scripts/ci-security-scan.sh --strict` | Generates CycloneDX SBOMs (`artifacts/security/sbom-*.cdx.json`) and scans chiseled `web` & `console` images for `HIGH`/`CRITICAL` CVEs via Trivy / Syft |
+| **Stage 6 (Opt-In)** | `./perf/scripts/run-perf-suite.sh --quick` | Production-bounded k6 load regression gate (`scripts/perf-gate.py --mode regression`) |
 
 ### A. One-Command Local Pre-Merge Runner (Works Immediately Without `workflow` OAuth Scope)
 

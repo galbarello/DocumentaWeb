@@ -69,12 +69,13 @@ Latin America is one of the highest-urgency global markets for contractor & equi
    - Hardened **WhatsApp Business Concierge & Conversational Media Ingestor** (HMAC webhook, SSRF-guarded Graph media download, magic-byte sniffing, `IMalwareScanner` seam, org/worker phone links, 1-tap hint confirmation, `SubmitCredentialCommand` dispatch, and 24h-safe rejection templates).
 3. **Engineering Guardrails — Pre-Merge Local CI & Automated Pluricentric Localization (`IN PROGRESS — PRs #26–#28`, [ADR-0025](../adr/0025-local-ci-runner-and-pre-merge-gate.md), [ADR-0026](../adr/0026-localization-foundation-and-automated-pipeline.md)):**
    - **3-Stage Local Pre-Merge CI (`DELIVERED — PR #26`):** `./scripts/ci-local.sh` + containerized self-hosted runner (`compose.runner.yaml`) + `master` branch protection (`ci/pre-merge-gate`).
+   - **MiroFish P0/P1 Commercial & Security Hardening (`DELIVERED — PRs #35–#36`, [ADR-0024](../adr/0024-malware-scanning-later-phase.md), [ADR-0029](../adr/0029-whatsapp-emergency-waiver-escalation.md)):** 1-Tap WhatsApp `<= 72h` Emergency Waiver Escalation queue (HostAdmin four-eyes resolution), fail-closed ClamAV TCP `INSTREAM` scanning (`compose.clamav.yaml`) on portal + WhatsApp uploads, per-tenant Sensitive PII Link-Only WhatsApp mode (*Ley 25.326* / *Ley 21.719* / `LGPD`), and automated Trivy/Syft CycloneDX SBOM & CVE scan (`scripts/ci-security-scan.sh`).
    - **100% Automated Localization Pipeline ([docs/i18n/localization-pipeline.md](../i18n/localization-pipeline.md)):** `EN`, `PT-BR`, neutral `ES`, `ES-AR` (Rioplatense voseo), and `ES-CL` (Chilean tuteo) JSON catalogs, deterministic `scripts/i18n-check.py` gate (`PR 1` merged in #27/#28; `PR 2` full literal extraction, `PR 3` LLM translate/judge + Gemini/Qwen bake-off, and `PR 4` WhatsApp/PWA/country-pack surfaces complete before Phase L3).
 4. **Phase L3 — Wave 2 Expansion: Mexico, Colombia & Peru (`NEXT AFTER LOCALIZATION`):**
    - Statutory clause analyzers & government registry connectors for Mexico (`REPSE`, `Opinión 32-D`, `IMSS/SUA`, `DC-3`), Colombia (`PILA`, `ARL`, `Trabajo en Alturas Res. 4272/2021`), and Peru (`SCTR`, `PLAME/T-Registro`, `EMO`), leveraging the neutral `es` catalog base + country deltas.
-5. **Phase L4 — Wave 3 Brazil Scale, ClamAV, Tier-2 Chains, Physical Relays & Commercial Rails:**
+5. **Phase L4 — Wave 3 Brazil Scale, Tier-2 Chains, Physical Relays & Commercial Rails:**
    - Brazil statutory depth (`eSocial`, `CND`, `NR-10/12/33/35`, `LGPD` consent & PII crypto-shredding, `sa-east-1` K8s overlays).
-   - ClamAV inbound evidence scanning ([ADR-0024](../adr/0024-malware-scanning-later-phase.md)), Tier-2 subcontractor chains (`ParentContractorOrgId`), local turnstile relay bridge (**ZKTeco / Hikvision / Control iD / Paxton**), and Stripe + dLocal / Mercado Pago (`PIX`, `Boleto`, `Webpay`, `PSE`) metering.
+   - Tier-2 subcontractor chains (`ParentContractorOrgId`), local turnstile relay bridge (**ZKTeco / Hikvision / Control iD / Paxton**), and Stripe + dLocal / Mercado Pago (`PIX`, `Boleto`, `Webpay`, `PSE`) metering.
 
 ---
 
