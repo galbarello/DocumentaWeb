@@ -38,5 +38,13 @@
   "locale.name.es": "Español",
   "locale.name.es-AR": "Español (Argentina)",
   "locale.name.es-CL": "Español (Chile)",
-  "locale.name.pt-BR": "Português (Brasil)"
+  "locale.name.pt-BR": "Português (Brasil)",
+  "waiver.queue.title": "Excepciones de emergencia (<= 72h)",
+  "waiver.queue.subtitle": "Escalamientos en garita por pre-chequeo OCR borroso o con observaciones. Solo HostAdmin puede aprobar o rechazar.",
+  "waiver.queue.approve72h": "Aprobar excepción 72h",
+  "waiver.queue.deny": "Rechazar solicitud",
+  "waiver.queue.denyPlaceholder": "Motivo de rechazo o nota de aprobación...",
+  "waiver.queue.sourceWhatsApp": "Escalamiento WhatsApp",
+  "waiver.queue.adminOnly": "Se requiere rol HostAdmin para aprobar o rechazar excepciones de emergencia.",
+  "waiver.queue.pendingCount": "{count, plural, one {# escalamiento pendiente} other {# escalamientos pendientes}}"
 }

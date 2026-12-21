@@ -13,7 +13,8 @@ public enum WhatsAppSessionStep
     AwaitingHintConfirm = 0,
     AwaitingRule = 1,
     AwaitingSubject = 2,
-    AwaitingDates = 3
+    AwaitingDates = 3,
+    AwaitingWaiverEscalation = 4
 }
 
 public sealed record WhatsAppRuleOption(
@@ -48,7 +49,9 @@ public sealed record WhatsAppIngestSession(
     DateTimeOffset? DetectedExpiryUtc,
     string? DetectedPeriod,
     int InvalidAttempts,
-    DateTimeOffset ExpiresAtUtc);
+    DateTimeOffset ExpiresAtUtc,
+    Guid? SubmittedCredentialId = null,
+    IReadOnlyList<string>? PreCheckMismatches = null);
 
 public interface IWhatsAppSessionStore
 {

@@ -32,6 +32,8 @@ public partial class HostReviews
     private Dictionary<string, string> _equipmentLabels = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, string> _orgNames = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<Guid, DocumentPreVerificationResult> _preVerifications = [];
+    private IReadOnlyList<EmergencyWaiverRequest> _pendingWaiverRequests = [];
+    private readonly Dictionary<Guid, string> _waiverNotes = [];
     private TenantAiProviderConfigView? _activeAiConfig;
     private readonly Dictionary<Guid, ReviewDraft> _drafts = [];
 
@@ -49,6 +51,10 @@ public partial class HostReviews
     private bool CanReview =>
         ActorService.IsAuthenticated
         && ActorService.TenantActor.CanReviewCompliance(_tenantId);
+
+    private bool CanManageWaivers =>
+        ActorService.IsAuthenticated
+        && ActorService.TenantActor.CanManageHostTenant(_tenantId);
 
     private IReadOnlyList<ComplianceCredentialView> FilteredCredentials =>
         _statusFilter is null
@@ -89,6 +95,11 @@ public partial class HostReviews
         var aiResults = await PreVerifyStore.GetAllForTenantAsync(_tenantId);
         _preVerifications = aiResults.ToDictionary(r => r.CredentialId, r => r);
         _activeAiConfig = await AiConfigService.GetViewAsync(_tenantId);
+
+        var waiverStore = Services.GetService<IEmergencyWaiverRequestStore>();
+        _pendingWaiverRequests = waiverStore is not null
+            ? await waiverStore.GetByTenantAsync(_tenantId, EmergencyWaiverRequestStatus.Pending)
+            : [];
 
         foreach (var cred in _allCredentials)
         {
@@ -276,6 +287,89 @@ public partial class HostReviews
         catch (Exception ex)
         {
             _errorMessage = $"Failed to revoke credential: {ex.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private string GetWaiverNote(Guid requestId) =>
+        _waiverNotes.TryGetValue(requestId, out var note) ? note : string.Empty;
+
+    private static string FormatWaiverTimestamp(DateTimeOffset utc) =>
+        $"{utc.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)} UTC";
+
+    private void SetWaiverNote(Guid requestId, string? note) =>
+        _waiverNotes[requestId] = note ?? string.Empty;
+
+    private async Task ApproveWaiverRequestAsync(EmergencyWaiverRequest req)
+    {
+        var escalation = Services.GetService<EmergencyWaiverEscalationService>();
+        if (escalation is null)
+        {
+            return;
+        }
+
+        _errorMessage = null;
+        _feedbackMessage = null;
+        _isBusy = true;
+        try
+        {
+            await ActorService.RefreshAsync();
+            var note = GetWaiverNote(req.Id);
+            var approved = await escalation.ApproveAsync(
+                _tenantId,
+                req.Id,
+                ActorService.TenantActor,
+                durationHours: req.RequestedHours,
+                justification: string.IsNullOrWhiteSpace(note) ? null : note);
+            _waiverNotes.Remove(req.Id);
+            await RefreshAsync();
+            _feedbackMessage = $"Approved {approved.RequestedHours}h emergency waiver for {approved.SubjectLabel} ({approved.RuleCode}) until {approved.WaiverExpiresAtUtc:yyyy-MM-dd HH:mm} UTC.";
+        }
+        catch (DomainError ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Failed to approve emergency waiver: {ex.Message}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task DenyWaiverRequestAsync(EmergencyWaiverRequest req)
+    {
+        var escalation = Services.GetService<EmergencyWaiverEscalationService>();
+        if (escalation is null)
+        {
+            return;
+        }
+
+        _errorMessage = null;
+        _feedbackMessage = null;
+        _isBusy = true;
+        try
+        {
+            await ActorService.RefreshAsync();
+            var note = GetWaiverNote(req.Id);
+            var reason = string.IsNullOrWhiteSpace(note) ? "Denied by HostAdmin" : note;
+            var denied = await escalation.DenyAsync(_tenantId, req.Id, reason, ActorService.TenantActor);
+            _waiverNotes.Remove(req.Id);
+            await RefreshAsync();
+            _feedbackMessage = $"Denied emergency waiver request for {denied.SubjectLabel} ({denied.RuleCode}).";
+        }
+        catch (DomainError ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Failed to deny emergency waiver: {ex.Message}";
         }
         finally
         {

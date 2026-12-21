@@ -38,5 +38,13 @@
   "locale.name.es": "Español",
   "locale.name.es-AR": "Español (Argentina)",
   "locale.name.es-CL": "Español (Chile)",
-  "locale.name.pt-BR": "Português (Brasil)"
+  "locale.name.pt-BR": "Português (Brasil)",
+  "waiver.queue.title": "Exceções de emergência (<= 72h)",
+  "waiver.queue.subtitle": "Escalonamentos na portaria por pré-verificação OCR borrada ou com ressalvas. Apenas HostAdmin pode aprovar ou negar.",
+  "waiver.queue.approve72h": "Aprovar exceção 72h",
+  "waiver.queue.deny": "Negar solicitação",
+  "waiver.queue.denyPlaceholder": "Motivo da negativa ou nota de aprovação...",
+  "waiver.queue.sourceWhatsApp": "Escalonamento WhatsApp",
+  "waiver.queue.adminOnly": "É necessário perfil HostAdmin para aprovar ou negar exceções de emergência.",
+  "waiver.queue.pendingCount": "{count, plural, one {# escalonamento pendente} other {# escalonamentos pendentes}}"
 }

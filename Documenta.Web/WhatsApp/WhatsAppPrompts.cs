@@ -261,6 +261,80 @@ public static partial class WhatsAppPrompts
         };
     }
 
+    public const string WaiverRequestButtonId = "waiver:72h";
+    public const string WaiverSkipButtonId = "waiver:skip";
+
+    public static bool IsWaiverEscalationConfirm(string? text)
+    {
+        var t = (text ?? string.Empty).Trim().ToLowerInvariant();
+        return t is "1" or WaiverRequestButtonId or "waiver" or "excepcion" or "excepción" or "excecao" or "exceção" or "si" or "sí" or "sim" or "yes";
+    }
+
+    public static bool IsWaiverEscalationSkip(string? text)
+    {
+        var t = (text ?? string.Empty).Trim().ToLowerInvariant();
+        return t is "2" or WaiverSkipButtonId or "no" or "nao" or "não" or "skip" or "omitir" or "esperar";
+    }
+
+    public static IReadOnlyList<WhatsAppReplyButton> WaiverEscalationButtons(string locale) => locale switch
+    {
+        "pt" => [new(WaiverRequestButtonId, "Pedir exceção 72h"), new(WaiverSkipButtonId, "Aguardar revisão")],
+        "en" => [new(WaiverRequestButtonId, "Request 72h waiver"), new(WaiverSkipButtonId, "Wait for review")],
+        _ => [new(WaiverRequestButtonId, "Pedir excepción 72h"), new(WaiverSkipButtonId, "Esperar revisión")]
+    };
+
+    public static string WaiverEscalationOfferText(
+        string locale,
+        WhatsAppRuleOption rule,
+        string? period,
+        DateTimeOffset? expiresAtUtc,
+        DocumentPreVerificationResult precheck)
+    {
+        var summary = SubmittedSummaryText(locale, rule, period, expiresAtUtc, precheck);
+        var cta = locale switch
+        {
+            "pt" => "\nPrecisa liberar a portaria agora? Toque no botão ou responda *1* para solicitar *Exceção de Emergência de 72h* ao HostAdmin (ou *2* para aguardar revisão normal).",
+            "en" => "\nNeed gate entry urgently? Tap the button or reply *1* to request a *72h Emergency Waiver* from HostAdmin (or *2* to wait for normal review).",
+            _ => "\n¿Necesitás ingresar en garita ahora? Tocá el botón o respondé *1* para solicitar una *Excepción de Emergencia de 72h* al HostAdmin (o *2* para esperar revisión normal)."
+        };
+        return summary + cta;
+    }
+
+    public static string WaiverEscalationRepromptText(string locale, WhatsAppRuleOption rule) => locale switch
+    {
+        "pt" => $"Responda *1* para solicitar Exceção de Emergência de 72h para *{rule.DisplayName}*, ou *2* para aguardar revisão normal.",
+        "en" => $"Reply *1* to request a 72h Emergency Waiver for *{rule.DisplayName}*, or *2* to wait for normal review.",
+        _ => $"Respondé *1* para solicitar Excepción de Emergencia de 72h para *{rule.DisplayName}*, o *2* para esperar revisión normal."
+    };
+
+    public static string WaiverRequestedConfirmationText(string locale, EmergencyWaiverRequest req)
+    {
+        var shortId = req.Id.ToString("N")[..8].ToUpperInvariant();
+        return locale switch
+        {
+            "pt" => $"Solicitação de exceção de {req.RequestedHours}h enviada (#{shortId}) para *{req.RuleDisplayName}* ({req.SubjectLabel}). O HostAdmin foi notificado e avisaremos aqui assim que aprovar ou negar.",
+            "en" => $"{req.RequestedHours}h emergency waiver request sent (#{shortId}) for *{req.RuleDisplayName}* ({req.SubjectLabel}). HostAdmin has been alerted and we will notify you here once approved or denied.",
+            _ => $"Solicitud de excepción de {req.RequestedHours}h enviada (#{shortId}) para *{req.RuleDisplayName}* ({req.SubjectLabel}). El HostAdmin fue notificado y te avisamos por acá apenas la apruebe o rechace."
+        };
+    }
+
+    public static string WaiverSkippedText(string locale) => locale switch
+    {
+        "pt" => "Entendido. O documento segue na fila normal de revisão do anfitrião.",
+        "en" => "Understood. The document remains in the host's normal review queue.",
+        _ => "Entendido. El documento queda en la fila normal de revisión del anfitrión."
+    };
+
+    public static string WaiverResolutionText(string locale, bool approved, string title, string message) => (locale, approved) switch
+    {
+        ("pt", true) => $"Exceção de emergência APROVADA: {title}. {message}",
+        ("pt", false) => $"Exceção de emergência NEGADA: {title}. {message}",
+        ("en", true) => $"Emergency waiver APPROVED: {title}. {message}",
+        ("en", false) => $"Emergency waiver DENIED: {title}. {message}",
+        (_, true) => $"Excepción de emergencia APROBADA: {title}. {message}",
+        (_, false) => $"Excepción de emergencia RECHAZADA: {title}. {message}"
+    };
+
     public static string SubmittedSummaryText(
         string locale,
         WhatsAppRuleOption rule,
