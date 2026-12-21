@@ -25,14 +25,14 @@ Every agent (primary, subagent, or workflow worker) working in this repository M
 | `Documenta.Web/` | `.NET 10` Blazor Web App (`InteractiveServer`), REST APIs (`/api/*`), WhatsApp media ingestor (`WhatsApp/`), BYOAI (`Ai/`), embedded JSON locale catalogs (`Localization/locales/*.json`), health probes (`/health/live`, `/health/ready`, `--healthcheck`), `wwwroot/app.css`, and `Dockerfile`. |
 | `Documenta.Console/` | Operational CLI container (`profiles: [tools]`) and `Dockerfile`. |
 | `Documenta.Tests/` | NUnit 4.6.x + bUnit 2.10.x + CompareNETObjects test suite (unit, domain, Blazor component, localization, and `[Category("Integration")]` MongoDB tests). |
-| `docs/PRD.md` | Product Requirements Document (v3.1), competitive positioning, delivered pillars, and active roadmap. |
+| `docs/PRD.md` | Product Requirements Document (v3.3), competitive positioning, delivered pillars (incl. P0/P1 MiroFish countermeasures), and active roadmap. |
 | `docs/i18n/` | Automated pluricentric localization specification (`EN`, `PT-BR`, `ES`, `ES-AR`, `ES-CL`), glossary, and bake-off reports. |
 | `docs/marketing/` & `site/` | Repeatable Google Vids SOP, 8-video catalog (`video-catalog.json`), `screenshot-manifest.json`, automated Chrome CDP + Drive capture scripts (`scripts/capture-and-upload-marketing.sh`), and zero-build commercial website (`compose.marketing.yaml`). |
 | `docs/strategy/` & `docs/finops/` | Pan-LATAM market rollout (`L1`–`L4`), cloud provider benchmarks, and Heavy-AI Solopreneur OpEx model. |
-| `docs/adr/` | Architecture Decision Records (`ADR-0001`–`ADR-0028` onward). Record any non-trivial architectural change as a new ADR. |
+| `docs/adr/` | Architecture Decision Records (`ADR-0001`–`ADR-0029` onward). Record any non-trivial architectural change as a new ADR. |
 | `DEPLOYMENT.md` | Local dev, 3-stage pre-merge CI & self-hosted runner (`compose.runner.yaml`), production Compose, rollback, and backup runbook. |
 | `scripts/checks.sh` & `scripts/ci-local.sh` | Deterministic Stage 1 gate (`checks.sh`, incl. `i18n-check.py` & `code-health-gate.py >= 0.95`) and full 4-stage pre-merge CI runner (`ci-local.sh`, incl. `./scripts/e2e-harness.sh` phase-mounted E2E & OCR/AI fidelity gate). |
-| `e2e/` | Auto-discovered phase-mounted E2E suites (`e2e/phases/phase_NN_*.py`), golden PDF/PNG OCR corpus, and deterministic mock Vision/LLM sidecar (`compose.e2e.yaml`). Every newly mounted phase adds a `phase_NN_*.py` suite. |
+| `e2e/` | Auto-discovered phase-mounted E2E suites (`e2e/phases/phase_01..08_*.py`), golden PDF/PNG OCR corpus, and deterministic mock Vision/LLM sidecar (`compose.e2e.yaml`). Every newly mounted phase adds a `phase_NN_*.py` suite. |
 
 ---
 

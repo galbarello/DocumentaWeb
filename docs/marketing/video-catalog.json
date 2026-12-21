@@ -1,6 +1,6 @@
 {
-  "version": "1.0",
-  "updatedAt": "2026-12-19",
+  "version": "1.1",
+  "updatedAt": "2026-12-21",
   "tool": "Google Vids",
   "videos": [
     {
@@ -67,31 +67,31 @@
     {
       "id": "VID-03",
       "category": "whatsapp-ai",
-      "phase": "LATAM L2 + Media Ingestor",
-      "durationSeconds": 75,
+      "phase": "LATAM L2 + P0 Waiver + P1 Privacy",
+      "durationSeconds": 80,
       "status": "ready-to-record",
       "priority": "P0",
       "persona": "Contractor Operations & HSE Teams",
       "embedUrl": "",
       "thumbnail": "assets/workflow-ai-whatsapp.jpg",
       "title": {
-        "es-AR": "Carga de Documentos por WhatsApp: Sin Portales Lentos ni Capacitaciones",
-        "es-CL": "Carga de Documentos por WhatsApp: Sin Portales Complejos ni Capacitaciones",
-        "pt-BR": "Envio de Documentos pelo WhatsApp: Sem Portais Complexos para Terceirizados",
-        "en": "WhatsApp Conversational Document Intake: Zero Portal Friction"
+        "es-AR": "WhatsApp + Excepción de 72h en 1 Toque y Privacidad PII Link-Only",
+        "es-CL": "WhatsApp + Excepción de 72h en 1 Toque y Privacidad Ley 21.719",
+        "pt-BR": "WhatsApp + Exceção de 72h em 1 Toque e Privacidade LGPD Link-Only",
+        "en": "WhatsApp Intake, 1-Tap 72h Emergency Waivers & PII Link-Only Mode"
       },
       "summary": {
-        "es-AR": "El contratista manda su póliza PDF o foto por WhatsApp, confirma con '1', recibe el pre-chequeo de IA al instante y alertas automáticas si algo falta.",
-        "es-CL": "El contratista envía su certificado PDF o foto por WhatsApp, confirma con '1', recibe el pre-chequeo de IA al instante y alertas si falta algo.",
-        "pt-BR": "O terceirizado envia o PDF ou foto pelo WhatsApp, confirma com '1', recebe a pré-verificação por IA na hora e alertas proativos de vencimento.",
-        "en": "Contractors send a PDF or photo over WhatsApp, confirm with 1 tap, receive instant AI pre-check feedback, and get proactive rejection/expiry alerts."
+        "es-AR": "El contratista manda su póliza por WhatsApp, confirma en 1 toque y ante fotos borrosas a las 6 AM pide una Excepción de 72h auditada por HostAdmin. Los EMO y F.931 sensibles van por link cifrado (Ley 25.326).",
+        "es-CL": "El contratista envía su documento por WhatsApp, confirma en 1 toque y ante rechazos borrosos solicita Excepción de 72h al HostAdmin. Los EMO y liquidaciones sensibles van por portal cifrado (Ley 21.719).",
+        "pt-BR": "O terceirizado envia o PDF pelo WhatsApp, confirma em 1 toque e pode solicitar Exceção de 72h auditada pelo HostAdmin. Exames e folhas sensíveis seguem pelo portal criptografado (LGPD).",
+        "en": "Contractors upload via WhatsApp in 1 tap and escalate blurry 06:00 AM OCR rejections for audited 72h HostAdmin waivers — while Sensitive PII Link-Only mode keeps medical exams & payrolls off Meta servers."
       },
-      "googleVidsPrompt": "Create a 75-second fast-paced product showcase of Documenta GatePass WhatsApp Business Media Ingestor. Show a contractor sending an ART PDF in WhatsApp, the bot detecting the rule automatically, confirming with 1 tap, running statutory pre-checks, and alerting on rejection.",
+      "googleVidsPrompt": "Create an 80-second fast-paced product showcase of Documenta GatePass WhatsApp Business Media Ingestor, 1-Tap 72h Emergency Waiver Escalation, and Sensitive PII Link-Only privacy mode. Show a contractor sending an ART PDF in WhatsApp, requesting a 72h emergency waiver with 1 interactive button tap on a blurry scan, HostAdmin approving in 1 click on /host/reviews, and Sensitive PII Link-Only redirecting EMO medical files to the encrypted portal.",
       "scenes": [
-        { "time": "0:00-0:15", "shot": "Contractor opens WhatsApp chat and attaches ART PDF", "callout": "Tus contratistas ya usan WhatsApp todo el día" },
-        { "time": "0:15-0:40", "shot": "Bot detects AR-ART-NOREP + period -> contractor replies '1'", "callout": "Confirmación en 1 toque, seguridad HMAC y SSRF" },
-        { "time": "0:40-1:00", "shot": "Instant pre-verification feedback + Review Inbox card appears in host app", "callout": "Pre-chequeo inmediato antes de llegar al revisor" },
-        { "time": "1:00-1:15", "shot": "Reviewer rejects missing clause -> proactive template alert sent back to WhatsApp", "callout": "85% menos tickets de soporte L1" }
+        { "time": "0:00-0:15", "shot": "Contractor opens WhatsApp chat at 06:00 AM gate and attaches ART PDF/photo", "callout": "Tus contratistas ya usan WhatsApp todo el día" },
+        { "time": "0:15-0:38", "shot": "Bot flags blurry scan -> 1-tap interactive button 'Pedir excepción 72h' -> HostAdmin notified", "callout": "Cero camiones parados a las 6 AM · Excepción 72h auditada" },
+        { "time": "0:38-1:00", "shot": "HostAdmin 1-click approval in /host/reviews -> worker QR flips green & WhatsApp confirms", "callout": "Control cuatro-ojos siempre en manos de HostAdmin" },
+        { "time": "1:00-1:20", "shot": "EMO medical PDF sent on WhatsApp -> PII Link-Only redirects to encrypted portal (zero bytes on Meta)", "callout": "Cumplimiento Ley 25.326 / Ley 21.719 / LGPD por diseño" }
       ]
     },
     {
@@ -214,30 +214,30 @@
     {
       "id": "VID-08",
       "category": "security-ops",
-      "phase": "Phases 1, 5, 6 & CI",
-      "durationSeconds": 75,
+      "phase": "Phases 1, 5, 6, P1 Security & CI",
+      "durationSeconds": 80,
       "status": "ready-to-record",
-      "priority": "P2",
+      "priority": "P1",
       "persona": "CISO / Enterprise IT Architect",
       "embedUrl": "",
       "thumbnail": "assets/workflow-ai-whatsapp.jpg",
       "title": {
-        "es-AR": "Auditoría Inmutable SHA-256, Docker Chiseled Air-Gap y Despliegue en 1 Comando",
-        "es-CL": "Auditoría Inmutable SHA-256, Docker Chiseled Air-Gap y Despliegue en 1 Comando",
-        "pt-BR": "Auditoria Imutável SHA-256, Docker Chiseled Air-Gap e Deploy em 1 Comando",
-        "en": "Tamper-Evident SHA-256 Audit Chain & Air-Gap Chiseled Docker"
+        "es-AR": "Seguridad CISO: Auditoría SHA-256, ClamAV, SBOM/CVE y Docker Chiseled Air-Gap",
+        "es-CL": "Seguridad Minera y CISO: SHA-256, ClamAV, SBOM/CVE y Docker Chiseled Air-Gap",
+        "pt-BR": "Segurança CISO: Auditoria SHA-256, ClamAV, SBOM/CVE e Docker Chiseled Air-Gap",
+        "en": "Enterprise CISO Security: SHA-256 Audit, ClamAV, CycloneDX SBOM & Air-Gap Docker"
       },
       "summary": {
-        "es-AR": "Event Sourcing encadenado con SHA-256, paquetes .zip firmados para inspectores laborales, SSO OIDC y contenedores .NET 10 distroless listos para tu VPC.",
-        "es-CL": "Event Sourcing encadenado con SHA-256, paquetes .zip firmados para la DT, SSO OIDC y contenedores .NET 10 distroless listos para tu VPC.",
-        "pt-BR": "Event Sourcing com hash SHA-256, dossiê .zip assinado para auditorias, SSO OIDC e containers .NET 10 chiseled prontos para sua VPC.",
-        "en": "SHA-256 hash-chained Event Sourcing, signed auditor .zip bundles, Entra/Okta OIDC SSO, Grafana LGTM telemetry, and non-root .NET 10 chiseled Docker."
+        "es-AR": "Event Sourcing encadenado con SHA-256, antivirus ClamAV fail-closed en cada carga, reportes CycloneDX SBOM/CVE con Trivy y contenedores .NET 10 distroless listos para tu VPC.",
+        "es-CL": "Event Sourcing SHA-256 para la DT, antivirus ClamAV fail-closed, reportes CycloneDX SBOM/CVE con Trivy, privacidad Ley 21.719 y Docker .NET 10 air-gap.",
+        "pt-BR": "Event Sourcing com hash SHA-256, antivírus ClamAV fail-closed, relatórios CycloneDX SBOM/CVE com Trivy e containers .NET 10 chiseled prontos para sua VPC.",
+        "en": "SHA-256 hash-chained Event Sourcing, fail-closed ClamAV INSTREAM scanning, Trivy/Syft CycloneDX SBOM & CVE gates, Entra/Okta SSO, and non-root .NET 10 chiseled Docker."
       },
-      "googleVidsPrompt": "Create a 75-second enterprise IT & security overview of Documenta GatePass: SHA-256 hash-chained event store tamper detection, 1-click signed auditor ZIP export, OpenTelemetry + Grafana LGTM dashboard, and non-root read-only .NET 10 chiseled Docker deployment.",
+      "googleVidsPrompt": "Create an 80-second enterprise CISO & IT security overview of Documenta GatePass: SHA-256 hash-chained event store tamper detection, 1-click signed auditor ZIP export, fail-closed ClamAV INSTREAM malware scanning on portal and WhatsApp uploads, automated Trivy/Syft CycloneDX SBOM & CVE scan artifacts, and non-root read-only .NET 10 chiseled Docker deployment.",
       "scenes": [
         { "time": "0:00-0:20", "shot": "/status verify-chain green badge + Event Stream SHA-256 hashes", "callout": "Prueba pericial criptográfica ante inspecciones laborales" },
-        { "time": "0:20-0:45", "shot": "Download signed auditor .zip bundle containing manifest.sha256 + PDFs", "callout": "Dossier de auditoría en 1 clic con hash verificable" },
-        { "time": "0:45-1:15", "shot": "docker compose up + Grafana LGTM dashboard + 1,071 req/s benchmark", "callout": "100% Self-Hosted o SaaS · .NET 10 Chiseled · >1,000 req/s por réplica" }
+        { "time": "0:20-0:45", "shot": "ClamAV INSTREAM scan + Signed auditor .zip bundle + Trivy CycloneDX SBOM/CVE report", "callout": "Antivirus ClamAV fail-closed + SBOM/CVE automatizado en CI" },
+        { "time": "0:45-1:20", "shot": "docker compose up + Grafana LGTM dashboard + 1,071 req/s benchmark", "callout": "100% Self-Hosted o SaaS · .NET 10 Chiseled · >1,000 req/s por réplica" }
       ]
     }
   ]

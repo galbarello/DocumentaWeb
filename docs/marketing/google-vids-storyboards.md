@@ -36,15 +36,15 @@ Use these ready-to-paste prompts directly inside **Google Vids → Help me creat
 
 ---
 
-## `VID-03` — WhatsApp Conversational Document Intake (`75s`, `P0`)
+## `VID-03` — WhatsApp Intake, 1-Tap 72h Emergency Waivers & PII Link-Only (`80s`, `P0`)
 
 - **Google Vids Prompt:**
-  > Create a 75-second fast-paced product showcase of Documenta GatePass WhatsApp Business Media Ingestor. Show a contractor sending an ART PDF in WhatsApp, the bot detecting the rule automatically, confirming with 1 tap, running statutory pre-checks, and alerting on rejection.
+  > Create an 80-second fast-paced product showcase of Documenta GatePass WhatsApp Business Media Ingestor, 1-Tap 72h Emergency Waiver Escalation, and Sensitive PII Link-Only privacy mode. Show a contractor sending an ART PDF in WhatsApp, requesting a 72h emergency waiver with 1 interactive button tap on a blurry scan, HostAdmin approving in 1 click on /host/reviews, and Sensitive PII Link-Only redirecting EMO medical files to the encrypted portal.
 - **Voiceover (`es-AR`):**
-  - *(0:00–0:15)* "El 80% de los atrasos en ingresos no son falta de seguro: son contratistas trabados en portales imposibles."
-  - *(0:15–0:40)* "En Documenta GatePass solo envían el PDF o foto por WhatsApp. El asistente detecta automáticamente qué documento es y el contratista confirma respondiendo '1'."
-  - *(0:40–1:00)* "En segundos recibe el resultado del pre-chequeo y la credencial entra lista a tu bandeja de revisión."
-  - *(1:00–1:15)* "Si falta una firma o una cláusula, al rechazar le llega el aviso automático por WhatsApp. Menos llamadas, ingresos más rápidos."
+  - *(0:00–0:15)* "El 80% de los atrasos a las 6 de la mañana en garita no son falta de seguro: son choferes trabados con portales lentos o fotos borrosas."
+  - *(0:15–0:38)* "En Documenta GatePass mandan el PDF o foto por WhatsApp y confirman en 1 toque. Si el pre-chequeo detecta una foto borrosa, un botón interactivo les permite pedir una Excepción de Emergencia de 72 horas directo al HostAdmin."
+  - *(0:38–1:00)* "El Director de HyS aprueba en 1 clic desde su bandeja con control cuatro-ojos, la credencial QR pasa a verde al instante y WhatsApp le avisa al chofer."
+  - *(1:00–1:20)* "Y para cumplir con Ley 25.326, Ley 21.719 y LGPD, el modo Link-Only PII deriva automáticamente exámenes médicos EMO y F.931 al portal cifrado sin pasar jamás por servidores de Meta."
 
 ---
 
@@ -93,11 +93,11 @@ Use these ready-to-paste prompts directly inside **Google Vids → Help me creat
 
 ---
 
-## `VID-08` — SHA-256 Audit Chain & Self-Hosted Chiseled Docker (`75s`, `P2`)
+## `VID-08` — Enterprise CISO Security: SHA-256, ClamAV, SBOM/CVE & Air-Gap Docker (`80s`, `P1`)
 
 - **Google Vids Prompt:**
-  > Create a 75-second enterprise IT & security overview of Documenta GatePass: SHA-256 hash-chained event store tamper detection, 1-click signed auditor ZIP export, OpenTelemetry + Grafana LGTM dashboard, and non-root read-only .NET 10 chiseled Docker deployment.
+  > Create an 80-second enterprise CISO & IT security overview of Documenta GatePass: SHA-256 hash-chained event store tamper detection, 1-click signed auditor ZIP export, fail-closed ClamAV INSTREAM malware scanning on portal and WhatsApp uploads, automated Trivy/Syft CycloneDX SBOM & CVE scan artifacts, and non-root read-only .NET 10 chiseled Docker deployment.
 - **Voiceover (`es-AR`):**
-  - *(0:00–0:20)* "A diferencia de los portales tradicionales con bases mutables, cada aprobación, rechazo o ingreso en Documenta GatePass queda encadenado criptográficamente con SHA-256."
-  - *(0:20–0:45)* "Ante una inspección laboral o auditoría, descargás en un clic un dossier ZIP firmado con todos los PDFs y pruebas de integridad."
-  - *(0:45–1:15)* "Corre en contenedores .NET 10 chiseled non-root con observabilidad OpenTelemetry/Grafana LGTM, superando 1.000 requests por segundo por réplica, en nuestra nube o en tu propia VPC."
+  - *(0:00–0:20)* "A diferencia de los portales tradicionales con bases mutables, cada aprobación, excepción de 72 horas o ingreso en Documenta GatePass queda encadenado criptográficamente con SHA-256."
+  - *(0:20–0:45)* "Cada archivo entrante pasa por escaneo antivirus ClamAV fail-closed antes de llegar a S3, cada release genera su SBOM CycloneDX y escaneo CVE con Trivy, y podés descargar un dossier ZIP firmado en 1 clic."
+  - *(0:45–1:20)* "Corre en contenedores .NET 10 chiseled non-root air-gap con Ollama local y Grafana LGTM, superando 1.000 requests por segundo por réplica, en nuestra nube o en tu propia VPC."

@@ -1,6 +1,6 @@
 # Documenta GatePass (DocumentaWeb)
 
-Multi-tenant **Contractor, Solo Worker & Equipment Site-Access Compliance Platform** with offline-verifiable **ES256 signed QR badges**, **SHA-256 hash-chained Event Sourcing**, **BYOAI + zero-token statutory document pre-verification**, **WhatsApp Business conversational media intake**, and **pluricentric LATAM localization (`en`, `es`, `es-AR`, `es-CL`, `pt-BR`)** — built on **.NET 10 LTS**, **Blazor Web App**, **MongoDB 8.0**, **MinIO/S3**, and **chiseled Docker**.
+Multi-tenant **Contractor, Solo Worker & Equipment Site-Access Compliance Platform** with offline-verifiable **ES256 signed QR badges**, **SHA-256 hash-chained Event Sourcing**, **BYOAI + zero-token statutory document pre-verification**, **WhatsApp Business conversational media intake + 1-tap `<= 72h` emergency waiver escalation**, **ClamAV malware scanning + Sensitive PII Link-Only mode**, and **pluricentric LATAM localization (`en`, `es`, `es-AR`, `es-CL`, `pt-BR`)** — built on **.NET 10 LTS**, **Blazor Web App**, **MongoDB 8.0**, **MinIO/S3**, and **chiseled Docker**.
 
 > The original 2013 `.NET Framework 4.0` / MonoDevelop codebase is archived on the `net40` branch.
 
@@ -27,8 +27,14 @@ dotnet run --project Documenta.Web
 # Phase-mounted E2E functional & OCR/AI fidelity harness (default $0 mock vision sidecar; or --ai-mode ollama|live):
 ./scripts/e2e-harness.sh
 
-# Full 4-stage local pre-merge CI pipeline (Stage 1 + MongoDB 8.0 integration + chiseled smoke + E2E OCR/AI):
+# Full 4-stage local pre-merge CI pipeline (Stage 1 + MongoDB 8.0 integration + chiseled smoke + 8-phase E2E OCR/AI):
 ./scripts/ci-local.sh --report-github
+
+# Optional Stage 5 CISO container CycloneDX SBOM & CVE scan (Trivy / Syft):
+./scripts/ci-security-scan.sh --strict
+
+# Optional ClamAV fail-closed inbound evidence scanning overlay (ADR-0024):
+docker compose -f compose.yaml -f compose.clamav.yaml up -d
 ```
 
 ---
@@ -71,12 +77,12 @@ See [docs/marketing/google-vids-process.md](docs/marketing/google-vids-process.m
 
 ## Documentation
 
-- **Product Requirements Document (PRD v3.2):** [docs/PRD.md](docs/PRD.md)
+- **Product Requirements Document (PRD v3.3):** [docs/PRD.md](docs/PRD.md)
 - **Automated Localization Pipeline Spec:** [docs/i18n/localization-pipeline.md](docs/i18n/localization-pipeline.md)
 - **Pan-LATAM Market Strategy & MiroFish Swarm Analysis:** [docs/strategy/latam-expansion-plan.md](docs/strategy/latam-expansion-plan.md) · [docs/strategy/mirofish-market-analysis.md](docs/strategy/mirofish-market-analysis.md)
 - **FinOps — Cloud Spend & Solopreneur Heavy-AI Plan:** [docs/finops/cloud-cost-comparison.md](docs/finops/cloud-cost-comparison.md) · [docs/finops/solopreneur-heavy-ai-operating-plan.md](docs/finops/solopreneur-heavy-ai-operating-plan.md)
 - **Commercial Website & Google Vids Marketing Process:** [site/index.html](site/index.html) (`compose.marketing.yaml`) · [docs/marketing/google-vids-process.md](docs/marketing/google-vids-process.md) · [docs/marketing/google-vids-storyboards.md](docs/marketing/google-vids-storyboards.md) · [docs/marketing/screenshot-manifest.json](docs/marketing/screenshot-manifest.json)
-- **Architecture Decision Records (`ADR-0001`–`ADR-0028`):** [docs/adr/README.md](docs/adr/README.md)
+- **Architecture Decision Records (`ADR-0001`–`ADR-0029`):** [docs/adr/README.md](docs/adr/README.md)
 - **Deployment, Self-Hosted Runner & Operations Runbook:** [DEPLOYMENT.md](DEPLOYMENT.md)
 - **Staged GitHub Actions Workflows:** [docs/workflows/ci.yml](docs/workflows/ci.yml) · [docs/workflows/docker-publish.yml](docs/workflows/docker-publish.yml)
 - **Antigravity Multi-Agent Factory Guide:** [AGENTS.md](AGENTS.md)
