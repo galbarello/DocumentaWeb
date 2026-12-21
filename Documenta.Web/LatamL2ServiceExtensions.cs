@@ -15,6 +15,7 @@ internal static class LatamL2ServiceExtensions
             builder.Services.AddSingleton<IWhatsAppMessageDeduper>(sp => new MongoWhatsAppMessageDeduper(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
             builder.Services.AddSingleton<IWhatsAppSessionStore>(sp => new MongoWhatsAppSessionStore(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
             builder.Services.AddSingleton<IEmergencyWaiverRequestStore>(sp => new MongoEmergencyWaiverRequestStore(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
+            builder.Services.AddSingleton<ITenantPrivacyPolicyStore>(sp => new MongoTenantPrivacyPolicyStore(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
         }
         else
         {
@@ -22,6 +23,7 @@ internal static class LatamL2ServiceExtensions
             builder.Services.AddSingleton<IWhatsAppMessageDeduper, InMemoryWhatsAppMessageDeduper>();
             builder.Services.AddSingleton<IWhatsAppSessionStore, InMemoryWhatsAppSessionStore>();
             builder.Services.AddSingleton<IEmergencyWaiverRequestStore, InMemoryEmergencyWaiverRequestStore>();
+            builder.Services.AddSingleton<ITenantPrivacyPolicyStore, InMemoryTenantPrivacyPolicyStore>();
         }
 
         builder.Services.AddSingleton<EmergencyWaiverEscalationService>();
@@ -31,7 +33,20 @@ internal static class LatamL2ServiceExtensions
         builder.Services.AddSingleton<WhatsAppIngestQueue>();
         builder.Services.AddSingleton(sp => new WhatsAppRateLimiter(
             sp.GetRequiredService<IConfiguration>().GetValue("WhatsApp:MaxMediaPerHour", 10)));
-        builder.Services.AddSingleton<IMalwareScanner, NoOpMalwareScanner>();
+        builder.Services.AddSingleton<IMalwareScanner>(sp =>
+        {
+            var cfg = sp.GetRequiredService<IConfiguration>();
+            var opts = new Security.ClamAvScannerOptions();
+            cfg.GetSection(Security.ClamAvScannerOptions.SectionName).Bind(opts);
+            if (string.IsNullOrWhiteSpace(opts.Host))
+            {
+                return new NoOpMalwareScanner();
+            }
+
+            return new Security.ClamAvMalwareScanner(
+                opts,
+                sp.GetRequiredService<ILogger<Security.ClamAvMalwareScanner>>());
+        });
         builder.Services.AddSingleton<IWhatsAppMediaSource>(sp =>
         {
             var cfg = sp.GetRequiredService<IConfiguration>();

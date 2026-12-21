@@ -143,6 +143,7 @@ internal static class WebAuthAndEvidenceEndpoints
             string tenantId,
             HttpContext httpContext,
             IBlobStorage blobStorage,
+            IMalwareScanner malwareScanner,
             CancellationToken ct) => GatePassEndpoints.ExecuteAsync(async () =>
         {
             var actor = httpContext.User.ToTenantActorContext();
@@ -167,8 +168,20 @@ internal static class WebAuthAndEvidenceEndpoints
                 return Results.BadRequest(new { Error = "Missing 'file' upload." });
             }
 
-            await using var stream = file.OpenReadStream();
-            var stored = await blobStorage.PutEvidenceAsync(tenantId, stream, file.FileName, file.ContentType, ct).ConfigureAwait(false);
+            using var buffer = new MemoryStream();
+            await using (var uploadStream = file.OpenReadStream())
+            {
+                await uploadStream.CopyToAsync(buffer, ct).ConfigureAwait(false);
+            }
+
+            var bytes = buffer.ToArray();
+            if (!await malwareScanner.IsCleanAsync(bytes, ct).ConfigureAwait(false))
+            {
+                throw DomainError.Named("evidence-malware-detected", "Uploaded evidence failed malware scanning and was rejected.");
+            }
+
+            buffer.Position = 0;
+            var stored = await blobStorage.PutEvidenceAsync(tenantId, buffer, file.FileName, file.ContentType, ct).ConfigureAwait(false);
             return Results.Ok(stored);
         })).RequireAuthorization(auth).DisableAntiforgery();
 

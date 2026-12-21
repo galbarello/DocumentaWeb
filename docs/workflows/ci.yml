@@ -55,7 +55,18 @@ jobs:
       - name: "Stage 4: Phase-Mounted E2E Functional & OCR/AI Fidelity Harness"
         run: ./scripts/e2e-harness.sh --no-build
 
-      - name: "Stage 5 (Opt-In): k6 Performance Regression Gate"
+      - name: "Stage 5: Chiseled Container SBOM (CycloneDX) & CVE Scan (Trivy)"
+        run: ./scripts/ci-security-scan.sh --strict
+
+      - name: Upload Container SBOM & CVE Security Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: container-sbom-cve-reports
+          path: artifacts/security/
+          retention-days: 30
+
+      - name: "Stage 6 (Opt-In): k6 Performance Regression Gate"
         if: >-
           inputs.run_perf == true ||
           (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'perf-check'))

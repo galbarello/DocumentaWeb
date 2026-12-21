@@ -29,7 +29,7 @@ This directory captures the architectural and engineering decisions made while m
 | [ADR-0021](0021-ai-and-factory-token-expenditure-optimization.md) | Runtime BYOAI & Multi-Agent Factory Token Expenditure Optimization (≥ 30% Target) | Accepted | 2026-12-14 |
 | [ADR-0022](0022-latam-phase-l2-southern-cone-clause-registry-whatsapp.md) | LATAM L2: Statutory Clause Analyzer, Registry Connectors, WhatsApp Concierge | Accepted | 2026-12-14 |
 | [ADR-0023](0023-whatsapp-media-ingest.md) | WhatsApp Media Ingest — Security Model and Conversational Submit | Accepted | 2026-12-14 |
-| [ADR-0024](0024-malware-scanning-later-phase.md) | Malware Scanning for Inbound Evidence (Later Phase) | Proposed | 2026-12-14 |
+| [ADR-0024](0024-malware-scanning-later-phase.md) | ClamAV Malware Scanning, Sensitive PII Link-Only Mode & Container SBOM/CVE Gate | Accepted | 2026-12-21 |
 | [ADR-0025](0025-local-ci-runner-and-pre-merge-gate.md) | Pre-Merge CI Pipeline, Containerized Local Self-Hosted Runner & Merge Gate Enforcement | Accepted | 2026-12-14 |
 | [ADR-0026](0026-localization-foundation-and-automated-pipeline.md) | Localization Foundation — JSON Catalogs, Regional Fallback Chains & Automated Pipeline | Accepted | 2026-12-15 |
 | [ADR-0027](0027-phase-mounted-e2e-and-ocr-ai-fidelity-harness.md) | Phase-Mounted Black-Box E2E Functional & OCR/AI Fidelity Test Harness | Accepted | 2026-12-19 |
