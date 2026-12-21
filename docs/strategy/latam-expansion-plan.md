@@ -3,7 +3,7 @@
 - **Version:** `1.2`
 - **Date:** `2026-12-15`
 - **Beachhead Priority:** **Wave 1 — Argentina & Chile (Southern Cone — DELIVERED)** → Automated Pluricentric Localization (`EN`/`PT-BR`/`ES-AR`/`ES-CL`) → Wave 2 (Mexico, Colombia, Peru) → Wave 3 (Brazil) → Wave 4 (Rest of LATAM)
-- **Related Docs:** [PRD.md](../PRD.md) · [Localization Pipeline PRD](../i18n/localization-pipeline.md) · [Cloud Cost Comparison](../finops/cloud-cost-comparison.md) · [Solopreneur OpEx & Heavy-AI Plan](../finops/solopreneur-heavy-ai-operating-plan.md) · [ADR Index](../adr/README.md)
+- **Related Docs:** [PRD.md](../PRD.md) · [MiroFish Market Analysis](mirofish-market-analysis.md) · [Localization Pipeline PRD](../i18n/localization-pipeline.md) · [Cloud Cost Comparison](../finops/cloud-cost-comparison.md) · [Solopreneur OpEx & Heavy-AI Plan](../finops/solopreneur-heavy-ai-operating-plan.md) · [ADR Index](../adr/README.md)
 
 ---
 

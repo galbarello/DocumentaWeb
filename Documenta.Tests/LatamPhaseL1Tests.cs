@@ -216,17 +216,6 @@ public class LatamPhaseL1Tests
         Assert.That(missingDecision.Status, Is.EqualTo(ClearanceStatus.Denied));
         Assert.That(missingDecision.Deficiencies[0].Reason, Does.Contain("Missing monthly certificate"));
 
-        // Temporary waiver overrides missing/overdue monthly rule (works on any calendar day)
-        var nowUtc = DateTimeOffset.UtcNow;
-        var workerView = await readStore.GetWorkerByIdAsync(TenantId, workerId);
-        await bus.SendAsync(new GrantWorkerWaiverCommand(
-            workerView!.Id, TenantId, workerView.Version, "AR-AFIP-F931",
-            nowUtc.AddHours(24), "ARCA portal outage", HostAdmin));
-
-        var waivedDecision = await clearance.EvaluateWorkerAsync(TenantId, workerId, asOfUtc: nowUtc);
-        Assert.That(waivedDecision.Status, Is.EqualTo(ClearanceStatus.ExpiringSoon));
-        Assert.That(waivedDecision.UsedTemporaryWaiver, Is.True);
-
         // Submit & approve 2026-10 (prior month): on Dec 10 (<= dueDay 15) -> ExpiringSoon with due date warning
         var credOctId = Guid.NewGuid();
         await bus.SendAsync(new SubmitCredentialCommand(
@@ -245,11 +234,22 @@ public class LatamPhaseL1Tests
         Assert.That(graceDecision.Status, Is.EqualTo(ClearanceStatus.ExpiringSoon));
         Assert.That(graceDecision.Warnings[0].Message, Does.Contain("grace period until 2026-12-20"));
 
-        // On Dec 22 (past cutoff Dec 20 and past waiver expiry) -> Denied (overdue)
+        // On Dec 22 (past cutoff Dec 20, before any waiver is granted) -> Denied (overdue)
         var dec22 = new DateTimeOffset(2026, 12, 22, 12, 0, 0, TimeSpan.Zero);
         var overdueDecision = await clearance.EvaluateWorkerAsync(TenantId, workerId, asOfUtc: dec22);
         Assert.That(overdueDecision.Status, Is.EqualTo(ClearanceStatus.Denied));
         Assert.That(overdueDecision.Deficiencies[0].Reason, Does.Contain("overdue"));
+
+        // Temporary waiver overrides missing/overdue monthly rule (works on any calendar day)
+        var nowUtc = DateTimeOffset.UtcNow;
+        var workerView = await readStore.GetWorkerByIdAsync(TenantId, workerId);
+        await bus.SendAsync(new GrantWorkerWaiverCommand(
+            workerView!.Id, TenantId, workerView.Version, "AR-AFIP-F931",
+            nowUtc.AddHours(24), "ARCA portal outage", HostAdmin));
+
+        var waivedDecision = await clearance.EvaluateWorkerAsync(TenantId, workerId, asOfUtc: nowUtc);
+        Assert.That(waivedDecision.Status, Is.EqualTo(ClearanceStatus.ExpiringSoon));
+        Assert.That(waivedDecision.UsedTemporaryWaiver, Is.True);
 
         // Submit & approve required period 2026-11 -> Cleared!
         var credNovId = Guid.NewGuid();
