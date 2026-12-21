@@ -71,9 +71,9 @@ See [docs/marketing/google-vids-process.md](docs/marketing/google-vids-process.m
 
 ## Documentation
 
-- **Product Requirements Document (PRD v3.0):** [docs/PRD.md](docs/PRD.md)
+- **Product Requirements Document (PRD v3.2):** [docs/PRD.md](docs/PRD.md)
 - **Automated Localization Pipeline Spec:** [docs/i18n/localization-pipeline.md](docs/i18n/localization-pipeline.md)
-- **Pan-LATAM Market & Expansion Strategy:** [docs/strategy/latam-expansion-plan.md](docs/strategy/latam-expansion-plan.md)
+- **Pan-LATAM Market Strategy & MiroFish Swarm Analysis:** [docs/strategy/latam-expansion-plan.md](docs/strategy/latam-expansion-plan.md) · [docs/strategy/mirofish-market-analysis.md](docs/strategy/mirofish-market-analysis.md)
 - **FinOps — Cloud Spend & Solopreneur Heavy-AI Plan:** [docs/finops/cloud-cost-comparison.md](docs/finops/cloud-cost-comparison.md) · [docs/finops/solopreneur-heavy-ai-operating-plan.md](docs/finops/solopreneur-heavy-ai-operating-plan.md)
 - **Commercial Website & Google Vids Marketing Process:** [site/index.html](site/index.html) (`compose.marketing.yaml`) · [docs/marketing/google-vids-process.md](docs/marketing/google-vids-process.md) · [docs/marketing/google-vids-storyboards.md](docs/marketing/google-vids-storyboards.md) · [docs/marketing/screenshot-manifest.json](docs/marketing/screenshot-manifest.json)
 - **Architecture Decision Records (`ADR-0001`–`ADR-0028`):** [docs/adr/README.md](docs/adr/README.md)

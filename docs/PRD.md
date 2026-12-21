@@ -1,9 +1,9 @@
 # Product Requirements Document (PRD): Documenta GatePass (DocumentaWeb v3.0)
 
-- **Document Version:** 3.1
-- **Date:** 2026-12-19
-- **Status:** Accepted — Synchronized through **PR #31 / ADR-0028** (`.NET 10 LTS`, Blazor Web App, MongoDB 8.0, MinIO S3, BYOAI, WhatsApp Media Ingestor, 4-Stage Local Pre-Merge CI + E2E OCR/AI Fidelity Harness, Pluricentric Localization Foundation, and Commercial Website + Google Vids Pipeline)
-- **Related Docs:** [README.md](../README.md) · [DEPLOYMENT.md](../DEPLOYMENT.md) · [Localization Pipeline PRD](i18n/localization-pipeline.md) · [Pan-LATAM Strategy](strategy/latam-expansion-plan.md) · [Google Vids Marketing SOP](marketing/google-vids-process.md) · [Solopreneur FinOps](finops/solopreneur-heavy-ai-operating-plan.md) · [ADR Index](adr/README.md)
+- **Document Version:** 3.2
+- **Date:** 2026-12-21
+- **Status:** Accepted — Synchronized through **PR #33 / ADR-0028** + **MiroFish Multi-Agent Swarm Market Validation** (`.NET 10 LTS`, Blazor Web App, MongoDB 8.0, MinIO S3, BYOAI, WhatsApp Media Ingestor, 4-Stage Local Pre-Merge CI + E2E OCR/AI Fidelity Harness, Pluricentric Localization Foundation, and Commercial Website + Google Vids Pipeline)
+- **Related Docs:** [README.md](../README.md) · [DEPLOYMENT.md](../DEPLOYMENT.md) · [Localization Pipeline PRD](i18n/localization-pipeline.md) · [Pan-LATAM Strategy](strategy/latam-expansion-plan.md) · [MiroFish Market Analysis](strategy/mirofish-market-analysis.md) · [Google Vids Marketing SOP](marketing/google-vids-process.md) · [Solopreneur FinOps](finops/solopreneur-heavy-ai-operating-plan.md) · [ADR Index](adr/README.md)
 
 ---
 
@@ -53,10 +53,14 @@ Host companies define mandatory compliance profiles per work risk, country regul
 - **PR 3:** Automated LLM translation & cross-model judge engine (`scripts/i18n-sync.py`), glossary, dialect style guides (`es-AR` voseo, `es-CL` written tuteo, `pt-BR`), translation memory, and empirical engine bake-off (`scripts/i18n-bakeoff.py`: Gemini vs Qwen-MT vs Qwen3 vs GPT/Claude judge), opening **separate review PRs** for catalog updates.
 - **PR 4:** WhatsApp phone-prefix locale routing (`+54` → `es-AR`, `+56` → `es-CL` in-session / `es` Meta templates, `+55` → `pt-BR`), offline PWA locale bundle precaching, localized `LatamCountryPacks` rule keys, per-locale bUnit render tests, and a dedicated Localization dimension in `scripts/code-health-gate.py`.
 
-### LATAM Phase L3 — Wave 2 Expansion: Mexico, Colombia & Peru
-- **Statutory Clause Analyzers & Registry Connectors:** Mexico (`REPSE`, `Opinión 32-D`, `IMSS/SUA`, `DC-3`), Colombia (`PILA`, `ARL`, `Alturas Res. 4272/2021`), and Peru (`SCTR`, `T-Registro/PLAME`, `EMO`), reusing the neutral `es` catalog base plus lightweight regional deltas.
+### MiroFish-Validated P0/P1 Commercial & Security Hardening ([docs/strategy/mirofish-market-analysis.md](strategy/mirofish-market-analysis.md))
+- **1-Tap WhatsApp 72h Emergency Waiver Escalation (P0):** Prevent 06:00 AM gate-line deadlocks on blurry/borderline OCR rejections by letting contractors request an audited HostAdmin `<= 72h` waiver directly in-thread.
+- **ClamAV (`ADR-0024`) + Sensitive PII Link-Only WhatsApp Mode + Container SBOM/CVE Scan (P1 — Pulled Forward Ahead of Wave 2):** Keep `EMO` medical exams and `F.931` payrolls off Meta US servers (*Ley 25.326* / *Ley 21.719* / `LGPD`), scan all inbound evidence via `IMalwareScanner`, and attach automated Trivy/Syft SBOM/CVE reports to chiseled container releases for Mining/Enterprise CISO sign-off.
+- **GTM & Pricing Discipline (Validated via Round 6 What-If):** **No permanent `\$0` Freemium** (protects `\$552/mo` solopreneur OpEx); launch with **Gated 30-Day Shadow-Mode Pilot** (`<= 25` contractors), **Zero-Config Managed OCR default on Growth (`\$499/mo`)**, **Enterprise Source-Code Escrow**, and the **30% recurring HSE & ART Broker Partner SLA Program**.
 
-### LATAM Phase L4 — Wave 3 Brazil Scale, ClamAV Security, Hardware Relays & Billing
-- **Brazil Enterprise Depth:** `eSocial`, `CND`, `NR-10/12/33/35`, `LGPD` consent & PII crypto-shredding, and `sa-east-1` overlays.
-- **Inbound Malware Scanning:** ClamAV container adapter implementing `IMalwareScanner` ([ADR-0024](adr/0024-malware-scanning-later-phase.md)).
-- **Turnstile Relays & Commercial Metering:** Edge relay bridge (ZKTeco, Hikvision, Control iD, Paxton) and tenant plan quotas + Stripe / dLocal / Mercado Pago billing rails.
+### LATAM Phase L3 — Wave 2 Expansion: Mexico, Colombia & Peru
+- **Statutory Clause Analyzers & Registry Connectors:** Mexico (`REPSE`, `Opinión 32-D`, `IMSS/SUA`, `DC-3`), Colombia (`PILA`, `ARL`, `Alturas Res. 4272/2021`), and Peru (`SCTR`, `T-Registro/PLAME`, `EMO`), plus pre-built **Tango / Softland CSV & SAP/TOTVS REST** AP payment-clearance templates and local-currency official-FX invoicing.
+
+### LATAM Phase L4 — Wave 3 Brazil Scale, Hardware Relays & Billing
+- **Brazil Enterprise Depth:** Native `eSocial` XML (`S-2210`/`S-2220`/`S-2240`), `FGTS Digital`/`CND`, `NR-10/12/33/35`, `LGPD` consent & PII crypto-shredding, and `sa-east-1` overlays.
+- **Field Kits, Tier-2 Chains & Turnstile Relays:** `"Garita-in-a-Box"` (`\$150` rugged PWA scanner kit), Tier-2 subcontractor chains (`ParentContractorOrgId`), edge relay bridge (ZKTeco, Hikvision, Control iD, Paxton), and tenant plan quotas + Stripe / dLocal / Mercado Pago billing rails.
