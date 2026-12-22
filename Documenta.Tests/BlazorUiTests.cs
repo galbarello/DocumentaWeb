@@ -98,6 +98,7 @@ public class BlazorUiTests
         ctx.Services.AddSingleton<IDocumentReadStore>(readStore);
         ctx.Services.AddSingleton<IGatePassReadStore>(gatePassStore);
         ctx.Services.AddSingleton<IExpiryAlertStore>(expiryAlertStore);
+        ctx.Services.AddSingleton<Documenta.Web.Localization.IUiLocalizer, Documenta.Web.Localization.UiLocalizer>();
         ctx.Services.AddSingleton(expiryAlertEvaluator);
         ctx.Services.AddSingleton(clearanceEvaluator);
         ctx.Services.AddSingleton(timeTravel);

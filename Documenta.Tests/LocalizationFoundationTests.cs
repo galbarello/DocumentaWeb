@@ -222,4 +222,30 @@ public class LocalizationFoundationTests
 
         await app.StopAsync();
     }
+
+    [Test]
+    public void DomainErrorLocalizer_ResolvesPerLocale_AndFallsBackForUnknownCodes()
+    {
+        Assert.That(
+            DomainErrorLocalizer.Localize("four-eyes-violation", "fallback", AppLocale.EsAr),
+            Does.Contain("cuatro-ojos"));
+        Assert.That(
+            DomainErrorLocalizer.Localize("four-eyes-violation", "fallback", AppLocale.PtBr),
+            Does.Contain("4-olhos"));
+        Assert.That(
+            DomainErrorLocalizer.Localize("unknown-custom-code", "Raw domain fallback", AppLocale.Es),
+            Is.EqualTo("Raw domain fallback"));
+
+        LocaleResolver.Current = AppLocale.PtBr;
+        try
+        {
+            Assert.That(
+                DomainErrorLocalizer.Localize("tenant-forbidden", "fallback"),
+                Does.Contain("proibido"));
+        }
+        finally
+        {
+            LocaleResolver.Current = AppLocale.En;
+        }
+    }
 }

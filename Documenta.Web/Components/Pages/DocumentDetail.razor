@@ -5,15 +5,16 @@
 @inject DocumentTimeTravelService TimeTravel
 @inject DocumentDiffService DiffService
 @inject ICurrentActorService ActorService
+@inject IUiLocalizer L
 
 <PageTitle>@(_document?.Title ?? "Document") — Documenta</PageTitle>
 
 @if (_document is null)
 {
     <div class="empty-state">
-        <h2>Document not found</h2>
-        <p class="muted">No event stream exists for aggregate <code>@Id</code>.</p>
-        <a class="btn btn-primary" href="/host/policies">← Back to Host Policies</a>
+        <h2>@L.T("documentDetail.documentNotFound")</h2>
+        <p class="muted">@L.T("documentDetail.noEventStreamExistsFor") <code>@Id</code>.</p>
+        <a class="btn btn-primary" href="/host/policies">@L.T("documentDetail.backToHostPolicies")</a>
     </div>
 }
 else
@@ -27,7 +28,7 @@ else
     <div class="page-header">
         <div>
             <div class="u-mb-sm">
-                <a href="/host/policies" class="muted">← Back to Host Policies</a>
+                <a href="/host/policies" class="muted">@L.T("documentDetail.backToHostPolicies")</a>
             </div>
             <div class="u-row-wrap-md">
                 <h1>@(_snapshot?.Title ?? _document.Title)</h1>
@@ -35,7 +36,7 @@ else
                 <span class="version-badge">v@(_snapshot?.Version ?? _document.Version)</span>
                 @if (_snapshot is null && _document.IsReviewOverdue())
                 {
-                    <span class="badge badge-overdue">Review Overdue</span>
+                    <span class="badge badge-overdue">@L.T("documentDetail.reviewOverdue")</span>
                 }
             </div>
             <div class="muted u-mono-xxs u-mt-xs">
@@ -74,15 +75,15 @@ else
                 }
                 @if (_document.Status == DocumentStatus.Draft && actor.CanApproveOrArchive)
                 {
-                    <button type="button" class="btn" @onclick="PublishAsync" disabled="@_isBusy">Publish</button>
+                    <button type="button" class="btn" @onclick="PublishAsync" disabled="@_isBusy">@L.T("documentDetail.publish")</button>
                 }
                 @if (!isArchived && actor.CanApproveOrArchive)
                 {
-                    <button type="button" class="btn btn-danger" @onclick="ArchiveAsync" disabled="@_isBusy">Archive</button>
+                    <button type="button" class="btn btn-danger" @onclick="ArchiveAsync" disabled="@_isBusy">@L.T("documentDetail.archive")</button>
                 }
                 @if (!actor.CanEdit && !actor.CanApproveOrArchive)
                 {
-                    <a class="btn btn-primary" href="/login?returnUrl=/documents/@Id">Sign In to Act</a>
+                    <a class="btn btn-primary" href="/login?returnUrl=/documents/@Id">@L.T("documentDetail.signInToAct")</a>
                 }
             }
         </div>
@@ -92,7 +93,7 @@ else
     {
         <div class="alert alert-info" role="status">
             <span>
-                <strong>Time-Travel Preview:</strong> Viewing replayed state at <code>v@(_snapshot.Version)</code> of <code>v@(_document.Version)</code> (read-only).
+                <strong>@L.T("documentDetail.timeTravelPreview")</strong> @L.T("documentDetail.viewingReplayedStateAt") <code>v@(_snapshot.Version)</code> of <code>v@(_document.Version)</code> (read-only).
             </span>
             <div class="header-actions">
                 @if (canEditDoc && _snapshot.Version < _document.Version)
@@ -101,7 +102,7 @@ else
                         Restore v@(_snapshot.Version)
                     </button>
                 }
-                <button type="button" class="btn btn-sm" @onclick="ExitTimeTravel">Exit Preview</button>
+                <button type="button" class="btn btn-sm" @onclick="ExitTimeTravel">@L.T("documentDetail.exitPreview")</button>
             </div>
         </div>
     }
@@ -111,18 +112,18 @@ else
         <div class="alert alert-info u-col-stretch" role="status">
             <div class="u-row-between">
                 <span>
-                    <strong>Pending Four-Eyes Approval:</strong> Submitted by <strong>@(_document.SubmittedByDisplayName ?? "Unknown")</strong>
+                    <strong>@L.T("documentDetail.pendingFourEyesApproval")</strong> @L.T("documentDetail.submittedBy") <strong>@(_document.SubmittedByDisplayName ?? "Unknown")</strong>
                     @if (_document.ReviewCycleDays is > 0)
                     {
                         <span> (&commat; @_document.ReviewCycleDays-day review cycle)</span>
                     }.
-                    Editing is locked until an independent <strong>Approver</strong> approves or requests changes.
+                    Editing is locked until an independent <strong>@L.T("documentDetail.approver")</strong> approves or requests changes.
                 </span>
             </div>
             @if (actor.CanApproveOrArchive)
             {
                 <div class="inline-form u-mt-sm">
-                    <input class="input" placeholder="Review comment (required if requesting changes)..." @bind="_reviewComment" disabled="@_isBusy" />
+                    <input class="input" placeholder="@L.T("documentDetail.reviewCommentRequiredIf")" @bind="_reviewComment" disabled="@_isBusy" />
                     <button type="button" class="btn btn-sm" @onclick="RequestChangesAsync" disabled="@(_isBusy || string.IsNullOrWhiteSpace(_reviewComment))">
                         Request Changes
                     </button>
@@ -137,7 +138,7 @@ else
     @if (_snapshot is null && _document.Status == DocumentStatus.Draft && !string.IsNullOrWhiteSpace(_document.LastReviewComment))
     {
         <div class="alert alert-error" role="status">
-            <span><strong>Changes Requested:</strong> @_document.LastReviewComment</span>
+            <span><strong>@L.T("documentDetail.changesRequested")</strong> @_document.LastReviewComment</span>
         </div>
     }
 
@@ -148,7 +149,7 @@ else
             <div class="header-actions">
                 @if (_hadConcurrencyConflict)
                 {
-                    <button type="button" class="btn btn-sm" @onclick="ReloadLatest">Reload Latest</button>
+                    <button type="button" class="btn btn-sm" @onclick="ReloadLatest">@L.T("documentDetail.reloadLatest")</button>
                 }
                 <button type="button" class="btn-icon" @onclick="() => _errorMessage = null">✕</button>
             </div>
@@ -164,7 +165,7 @@ else
     }
 
     <div class="split-pane">
-        <section class="panel" aria-label="Document editor">
+        <section class="panel" aria-label="@L.T("documentDetail.documentEditor")">
             @if (_snapshot is not null)
             {
                 <div class="panel-header">
@@ -189,11 +190,11 @@ else
             else
             {
                 <div class="panel-header">
-                    <h2 class="panel-title">Editor</h2>
+                    <h2 class="panel-title">@L.T("documentDetail.editor")</h2>
                     <div class="filter-pills">
-                        <button type="button" class="pill @(_activeTab == EditorTab.Write ? "active" : "")" @onclick="() => _activeTab = EditorTab.Write">Write</button>
-                        <button type="button" class="pill @(_activeTab == EditorTab.Preview ? "active" : "")" @onclick="() => _activeTab = EditorTab.Preview">Preview</button>
-                        <button type="button" class="pill @(_activeTab == EditorTab.Compare ? "active" : "")" @onclick="OpenCompareTabAsync">Compare Versions</button>
+                        <button type="button" class="pill @(_activeTab == EditorTab.Write ? "active" : "")" @onclick="() => _activeTab = EditorTab.Write">@L.T("documentDetail.write")</button>
+                        <button type="button" class="pill @(_activeTab == EditorTab.Preview ? "active" : "")" @onclick="() => _activeTab = EditorTab.Preview">@L.T("documentDetail.preview")</button>
+                        <button type="button" class="pill @(_activeTab == EditorTab.Compare ? "active" : "")" @onclick="OpenCompareTabAsync">@L.T("documentDetail.compareVersions")</button>
                     </div>
                 </div>
 
@@ -201,7 +202,7 @@ else
                 {
                     <div class="toolbar diff-toolbar u-mb-14">
                         <div class="inline-form diff-controls">
-                            <label class="form-label u-m-0" for="diff-from">From</label>
+                            <label class="form-label u-m-0" for="diff-from">@L.T("documentDetail.from")</label>
                             <select id="diff-from" class="select diff-select" @bind="_diffFromVersion">
                                 @foreach (var ev in _events)
                                 {
@@ -215,7 +216,7 @@ else
                                     <option value="@ev.Version">v@(ev.Version) — @ev.EventType</option>
                                 }
                             </select>
-                            <button type="button" class="btn btn-sm btn-primary" @onclick="LoadDiffAsync">Compare</button>
+                            <button type="button" class="btn btn-sm btn-primary" @onclick="LoadDiffAsync">@L.T("documentDetail.compare")</button>
                         </div>
                     </div>
 
@@ -227,7 +228,7 @@ else
                             <span class="diff-stat-del">-@(_currentDiff.RemovedLineCount) removed</span>
                             @if (_currentDiff.TitleChanged)
                             {
-                                <span class="badge badge-draft">Title changed</span>
+                                <span class="badge badge-draft">@L.T("documentDetail.titleChanged")</span>
                             }
                             @if (_currentDiff.StatusChanged)
                             {
@@ -260,7 +261,7 @@ else
                         <div class="diff-container">
                             @if (_currentDiff.ContentLines.Count == 0)
                             {
-                                <div class="muted u-card-pad">Both versions have empty content.</div>
+                                <div class="muted u-card-pad">@L.T("documentDetail.bothVersionsHaveEmpty")</div>
                             }
                             else
                             {
@@ -293,25 +294,25 @@ else
                 {
                     @if (isArchived)
                     {
-                        <div class="alert alert-info">This document is archived and read-only.</div>
+                        <div class="alert alert-info">@L.T("documentDetail.thisDocumentIsArchivedAnd")</div>
                     }
                     else if (!actor.CanEdit)
                     {
                         <div class="alert alert-info">
-                            <span>Signed in as <strong>@actor.DisplayName (@actor.Role)</strong> — editing requires the <strong>Editor</strong> or <strong>Admin</strong> role.</span>
+                            <span>@L.T("documentDetail.signedInAs") <strong>@actor.DisplayName (@actor.Role)</strong> @L.T("documentDetail.editingRequiresThe") <strong>@L.T("documentDetail.editor")</strong> or <strong>@L.T("documentDetail.admin")</strong> @L.T("documentDetail.role")</span>
                         </div>
                     }
 
                     @if (canEditDoc)
                     {
                         <div class="form-group">
-                            <label class="form-label" for="doc-reason-input">Audit Change Reason (optional)</label>
-                            <input id="doc-reason-input" class="input" @bind="_changeReason" placeholder="Why are you making this change? (recorded in event payload)" disabled="@_isBusy" />
+                            <label class="form-label" for="doc-reason-input">@L.T("documentDetail.auditChangeReasonOptional")</label>
+                            <input id="doc-reason-input" class="input" @bind="_changeReason" placeholder="@L.T("documentDetail.whyAreYouMakingThisChange")" disabled="@_isBusy" />
                         </div>
                     }
 
                     <div class="form-group">
-                        <label class="form-label" for="doc-title-input">Title</label>
+                        <label class="form-label" for="doc-title-input">@L.T("documentDetail.title")</label>
                         <div class="inline-form">
                             <input id="doc-title-input" class="input" @bind="_editTitle" disabled="@(!canEditDoc || _isBusy)" />
                             <button type="button" class="btn" @onclick="RenameAsync" disabled="@(!canEditDoc || _isBusy || _editTitle == _document.Title)">
@@ -323,7 +324,7 @@ else
                     @if (canEditDoc && _document.Status == DocumentStatus.Draft)
                     {
                         <div class="form-group">
-                            <label class="form-label" for="doc-review-cycle">Review Cycle (days, ISO 27001 Clause 7.5)</label>
+                            <label class="form-label" for="doc-review-cycle">@L.T("documentDetail.reviewCycleDaysIso27001")</label>
                             <div class="inline-form u-max-w-320">
                                 <input id="doc-review-cycle" type="number" min="1" max="3650" class="input" @bind="_reviewCycleDays" disabled="@_isBusy" />
                                 <button type="button" class="btn btn-sm" @onclick="SubmitForReviewAsync" disabled="@_isBusy">
@@ -334,11 +335,11 @@ else
                     }
 
                     <div class="form-group">
-                        <label class="form-label">Tags</label>
+                        <label class="form-label">@L.T("documentDetail.tags")</label>
                         <div class="tag-list u-mb-sm">
                             @if (_document.Tags.Count == 0)
                             {
-                                <span class="muted u-text-xs">No tags assigned</span>
+                                <span class="muted u-text-xs">@L.T("documentDetail.noTagsAssigned")</span>
                             }
                             @foreach (var tag in _document.Tags)
                             {
@@ -346,7 +347,7 @@ else
                                     #@tag
                                     @if (canEditDoc)
                                     {
-                                        <button type="button" class="tag-remove" title="Remove tag" @onclick="() => RemoveTagAsync(tag)" disabled="@_isBusy">×</button>
+                                        <button type="button" class="tag-remove" title="@L.T("documentDetail.removeTag")" @onclick="() => RemoveTagAsync(tag)" disabled="@_isBusy">×</button>
                                     }
                                 </span>
                             }
@@ -354,7 +355,7 @@ else
                         @if (canEditDoc)
                         {
                             <div class="inline-form u-max-w-320">
-                                <input class="input" placeholder="Add tag..." @bind="_newTag" disabled="@_isBusy" />
+                                <input class="input" placeholder="@L.T("documentDetail.addTag")" @bind="_newTag" disabled="@_isBusy" />
                                 <button type="button" class="btn btn-sm" @onclick="AddTagAsync" disabled="@(_isBusy || string.IsNullOrWhiteSpace(_newTag))">
                                     + Add
                                 </button>
@@ -363,7 +364,7 @@ else
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label" for="doc-content-editor">Content (Markdown)</label>
+                        <label class="form-label" for="doc-content-editor">@L.T("documentDetail.contentMarkdown")</label>
                         @if (_activeTab == EditorTab.Preview || !canEditDoc)
                         {
                             <div class="markdown-preview">
@@ -388,9 +389,9 @@ else
             }
         </section>
 
-        <aside class="panel" aria-label="Event audit inspector">
+        <aside class="panel" aria-label="@L.T("documentDetail.eventAuditInspector")">
             <div class="panel-header">
-                <h2 class="panel-title">Event Audit Timeline</h2>
+                <h2 class="panel-title">@L.T("documentDetail.eventAuditTimeline")</h2>
                 <span class="version-badge">@_events.Count event@(_events.Count == 1 ? "" : "s")</span>
             </div>
 

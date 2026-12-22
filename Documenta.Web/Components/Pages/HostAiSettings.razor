@@ -3,12 +3,13 @@
 @inherits GatePassComponentBase
 @inject TenantAiConfigService AiConfigService
 @inject PluggableDocumentPreVerifier PreVerifier
+@inject IUiLocalizer L
 
-<PageTitle>AI Providers (BYOAI) — Documenta GatePass</PageTitle>
+<PageTitle>@L.T("hostAiSettings.aiProvidersByoaiDocumenta")</PageTitle>
 
 <div class="page-header">
     <div>
-        <h1>BYOAI — AI Pre-Verification Providers</h1>
+        <h1>@L.T("hostAiSettings.byoaiAiPreVerification")</h1>
         <p class="muted">
             Tenant <strong>@_tenantId</strong> &middot;
             Bring Your Own AI (self-hosted Docker model, private Ollama/vLLM, OpenAI, Azure OpenAI, Gemini, or Anthropic).
@@ -16,22 +17,22 @@
         </p>
     </div>
     <div class="header-actions">
-        <a class="btn" href="/host/reviews">Review Inbox</a>
-        <a class="btn" href="/">GatePass Hub</a>
+        <a class="btn" href="/host/reviews">@L.T("hostAiSettings.reviewInbox")</a>
+        <a class="btn" href="/">@L.T("hostAiSettings.gatepassHub")</a>
     </div>
 </div>
 
 @if (!ActorService.IsAuthenticated)
 {
     <div class="alert alert-error" role="alert">
-        <span>Sign in as a Host Admin (<code>alice</code> or <code>admin</code>) to configure tenant AI providers.</span>
-        <a class="btn btn-sm btn-primary" href="/login">Sign In</a>
+        <span>@L.T("hostAiSettings.signInAsAHostAdmin")<code>@L.T("hostAiSettings.alice")</code> or <code>@L.T("hostAiSettings.admin")</code>@L.T("hostAiSettings.toConfigureTenantAi")</span>
+        <a class="btn btn-sm btn-primary" href="/login">@L.T("hostAiSettings.signIn")</a>
     </div>
 }
 else if (!CanManageHost)
 {
     <div class="alert alert-error" role="alert">
-        <span>Access denied: Host Admin permissions are required to manage BYOAI provider configuration and encrypted API keys.</span>
+        <span>@L.T("hostAiSettings.accessDeniedHostAdmin")</span>
     </div>
 }
 else
@@ -40,7 +41,7 @@ else
     {
         <div class="alert alert-info" role="status">
             <span>
-                <strong>Air-Gap Lock Active:</strong> This deployment enforces local-only AI providers (<code>Local</code> or private <code>Ollama</code>). External cloud AI endpoints are blocked by platform policy.
+                <strong>@L.T("hostAiSettings.airGapLockActive")</strong> @L.T("hostAiSettings.thisDeploymentEnforces")<code>@L.T("hostAiSettings.local")</code> @L.T("hostAiSettings.orPrivate") <code>@L.T("hostAiSettings.ollama")</code>). External cloud AI endpoints are blocked by platform policy.
             </span>
         </div>
     }
@@ -66,14 +67,14 @@ else
         <div class="panel u-mb-lg">
             <div class="panel-header u-wrap">
                 <div class="u-row-wrap">
-                    <h2 class="panel-title">Effective Configuration</h2>
+                    <h2 class="panel-title">@L.T("hostAiSettings.effectiveConfiguration")</h2>
                     <span class="badge badge-inreview">@_currentView.Provider</span>
                     <span class="badge @(_currentView.IsTenantOverride ? "badge-published" : "badge-archived")">
                         @(_currentView.IsTenantOverride ? "Tenant Override" : "Platform Default")
                     </span>
                     @if (_currentView.AllowVision)
                     {
-                        <span class="badge badge-draft">Vision Enabled</span>
+                        <span class="badge badge-draft">@L.T("hostAiSettings.visionEnabled")</span>
                     }
                 </div>
                 <div class="header-actions">
@@ -93,10 +94,10 @@ else
             </div>
 
             <div class="u-row-wrap-lg u-text-sm">
-                <span>Model: <code>@(_currentView.Model ?? TenantAiConfigService.DefaultModelFor(_currentView.Provider))</code></span>
-                <span>Endpoint: <code>@(_currentView.Endpoint ?? "(provider default)")</code></span>
-                <span>API Key: <strong>@(_currentView.HasApiKey ? $"Encrypted ({_currentView.ApiKeyHint})" : "None")</strong></span>
-                <span>Timeout: <strong>@_currentView.TimeoutSeconds s</strong></span>
+                <span>@L.T("hostAiSettings.model") <code>@(_currentView.Model ?? TenantAiConfigService.DefaultModelFor(_currentView.Provider))</code></span>
+                <span>@L.T("hostAiSettings.endpoint") <code>@(_currentView.Endpoint ?? "(provider default)")</code></span>
+                <span>@L.T("hostAiSettings.apiKey") <strong>@(_currentView.HasApiKey ? $"Encrypted ({_currentView.ApiKeyHint})" : "None")</strong></span>
+                <span>@L.T("hostAiSettings.timeout") <strong>@_currentView.TimeoutSeconds s</strong></span>
                 @if (_currentView.UpdatedAtUtc is not null)
                 {
                     <span class="muted">
@@ -131,25 +132,25 @@ else
 
     <div class="panel">
         <div class="panel-header">
-            <h2 class="panel-title">Configure Tenant AI Provider</h2>
-            <span class="muted u-text-xs">API keys are AES-256-GCM encrypted at rest and never shown again</span>
+            <h2 class="panel-title">@L.T("hostAiSettings.configureTenantAiProvider")</h2>
+            <span class="muted u-text-xs">@L.T("hostAiSettings.apiKeysAreAes256Gcm")</span>
         </div>
 
         <div class="u-grid-auto-lg">
             <div class="form-group">
-                <label class="form-label" for="ai-provider-select">AI Provider</label>
+                <label class="form-label" for="ai-provider-select">@L.T("hostAiSettings.aiProvider")</label>
                 <select id="ai-provider-select" class="select" @bind="_provider">
-                    <option value="@AiProviderKind.Local">Local (Built-in PdfPig + Regex — Air-Gap)</option>
-                    <option value="@AiProviderKind.Ollama">Ollama (Self-Hosted Docker / Private Vision Model)</option>
-                    <option value="@AiProviderKind.OpenAiCompatible" disabled="@(_currentView?.PlatformAirGapLocked == true)">OpenAI-Compatible (OpenAI / vLLM / Corporate Gateway)</option>
-                    <option value="@AiProviderKind.AzureOpenAi" disabled="@(_currentView?.PlatformAirGapLocked == true)">Azure OpenAI</option>
-                    <option value="@AiProviderKind.Gemini" disabled="@(_currentView?.PlatformAirGapLocked == true)">Google Gemini (Native PDF + Image)</option>
-                    <option value="@AiProviderKind.Anthropic" disabled="@(_currentView?.PlatformAirGapLocked == true)">Anthropic Claude (Native PDF + Image)</option>
+                    <option value="@AiProviderKind.Local">@L.T("hostAiSettings.localBuiltInPdfpigRegexAir")</option>
+                    <option value="@AiProviderKind.Ollama">@L.T("hostAiSettings.ollamaSelfHostedDocker")</option>
+                    <option value="@AiProviderKind.OpenAiCompatible" disabled="@(_currentView?.PlatformAirGapLocked == true)">@L.T("hostAiSettings.openaiCompatibleOpenaiVllm")</option>
+                    <option value="@AiProviderKind.AzureOpenAi" disabled="@(_currentView?.PlatformAirGapLocked == true)">@L.T("hostAiSettings.azureOpenai")</option>
+                    <option value="@AiProviderKind.Gemini" disabled="@(_currentView?.PlatformAirGapLocked == true)">@L.T("hostAiSettings.googleGeminiNativePdfImage")</option>
+                    <option value="@AiProviderKind.Anthropic" disabled="@(_currentView?.PlatformAirGapLocked == true)">@L.T("hostAiSettings.anthropicClaudeNativePdf")</option>
                 </select>
             </div>
 
             <div class="form-group">
-                <label class="form-label" for="ai-model-input">Model Name</label>
+                <label class="form-label" for="ai-model-input">@L.T("hostAiSettings.modelName")</label>
                 <input id="ai-model-input"
                        class="input"
                        @bind="_model"
@@ -157,7 +158,7 @@ else
             </div>
 
             <div class="form-group">
-                <label class="form-label" for="ai-endpoint-input">Endpoint URL</label>
+                <label class="form-label" for="ai-endpoint-input">@L.T("hostAiSettings.endpointUrl")</label>
                 <input id="ai-endpoint-input"
                        class="input"
                        @bind="_endpoint"
@@ -165,7 +166,7 @@ else
             </div>
 
             <div class="form-group">
-                <label class="form-label" for="ai-timeout-input">Timeout (seconds, 3–120)</label>
+                <label class="form-label" for="ai-timeout-input">@L.T("hostAiSettings.timeoutSeconds3120")</label>
                 <input id="ai-timeout-input"
                        type="number"
                        min="3"
@@ -177,15 +178,15 @@ else
             @if (_provider == AiProviderKind.AzureOpenAi)
             {
                 <div class="form-group">
-                    <label class="form-label" for="ai-azure-deployment">Azure Deployment Name</label>
+                    <label class="form-label" for="ai-azure-deployment">@L.T("hostAiSettings.azureDeploymentName")</label>
                     <input id="ai-azure-deployment"
                            class="input"
                            @bind="_azureDeployment"
-                           placeholder="e.g. gpt-4o-mini-compliance" />
+                           placeholder="@L.T("hostAiSettings.eGGpt4oMiniCompliance")" />
                 </div>
 
                 <div class="form-group">
-                    <label class="form-label" for="ai-azure-version">Azure API Version</label>
+                    <label class="form-label" for="ai-azure-version">@L.T("hostAiSettings.azureApiVersion")</label>
                     <input id="ai-azure-version"
                            class="input"
                            @bind="_azureApiVersion"
@@ -204,12 +205,12 @@ else
                            class="input"
                            @bind="_apiKeyInput"
                            autocomplete="off"
-                           placeholder="Paste new API key..." />
+                           placeholder="@L.T("hostAiSettings.pasteNewApiKey")" />
                     @if (_currentView?.HasApiKey == true)
                     {
                         <label class="u-check-row u-mt-xs u-text-xs">
                             <input type="checkbox" @bind="_clearApiKey" />
-                            <span>Clear stored API key</span>
+                            <span>@L.T("hostAiSettings.clearStoredApiKey")</span>
                         </label>
                     }
                 </div>
@@ -219,17 +220,17 @@ else
         <div class="form-group u-mt-sm">
             <label class="u-row u-text-sm">
                 <input id="ai-vision-checkbox" type="checkbox" @bind="_allowVision" />
-                <span><strong>Enable Multimodal Vision</strong> (send JPEG/PNG/WEBP camera photos to vision-capable models like <code>documenta-ocr</code>, GPT-4o, Gemini, Claude)</span>
+                <span><strong>@L.T("hostAiSettings.enableMultimodalVision")</strong> @L.T("hostAiSettings.sendJpegPngWebpCamera") <code>@L.T("hostAiSettings.documentaOcr")</code>@L.T("hostAiSettings.gpt4oGeminiClaude")</span>
             </label>
         </div>
 
         <div class="form-group">
-            <label class="form-label" for="ai-instructions-input">Tenant Compliance Prompt Hints (optional, max 1000 chars)</label>
+            <label class="form-label" for="ai-instructions-input">@L.T("hostAiSettings.tenantCompliancePrompt")</label>
             <textarea id="ai-instructions-input"
                       class="input"
                       rows="3"
                       @bind="_customInstructions"
-                      placeholder="e.g. Prioritize Argentine ART policy numbers and CUIT format; flag certificates missing insurer stamp."></textarea>
+                      placeholder="@L.T("hostAiSettings.eGPrioritizeArgentineArt")"></textarea>
         </div>
 
         <div class="header-actions u-mt-md">

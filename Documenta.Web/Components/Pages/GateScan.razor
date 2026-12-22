@@ -6,16 +6,17 @@
 @inject GateQrTokenService TokenService
 @inject IGatePassReadStore GatePassStore
 @inject IJSRuntime JS
+@inject IUiLocalizer L
 
-<PageTitle>Gate Scanner — Documenta GatePass</PageTitle>
+<PageTitle>@L.T("gateScan.gateScannerDocumenta")</PageTitle>
 
 <div class="gate-scan-page" data-gp-offline-controller="gate-scan" data-gp-tenant-id="@_tenantId">
     <div class="page-header">
         <div>
-            <h1>Gate Controller Scanner</h1>
+            <h1>@L.T("gateScan.gateControllerScanner")</h1>
             <p class="muted">
-                Tenant <strong>@_tenantId</strong> &middot;
-                ES256 signed QR verification with instant GREEN / RED clearance cards and offline IndexedDB sync.
+                @L.T("gateScan.tenant") <strong>@_tenantId</strong> ·
+                @L.T("gateScan.es256Subtitle")
             </p>
         </div>
         <div class="header-actions">
@@ -48,7 +49,7 @@
     {
         <div class="alert alert-success" role="status">
             <span>@_feedbackMessage</span>
-            <button type="button" class="btn-icon" @onclick="() => _feedbackMessage = null" aria-label="Dismiss status">✕</button>
+            <button type="button" class="btn-icon" @onclick="() => _feedbackMessage = null" aria-label="@L.T("gateScan.dismissStatus")">✕</button>
         </div>
     }
 
@@ -56,7 +57,7 @@
     {
         <div class="alert alert-error" role="alert">
             <span>@_errorMessage</span>
-            <button type="button" class="btn-icon" @onclick="() => _errorMessage = null" aria-label="Dismiss error">✕</button>
+            <button type="button" class="btn-icon" @onclick="() => _errorMessage = null" aria-label="@L.T("gateScan.dismissError")">✕</button>
         </div>
     }
 
@@ -64,10 +65,10 @@
     {
         <div class="alert alert-error" role="alert">
             <div>
-                <strong>Gate Controller authorization required.</strong>
-                Sign in as <code>gate1</code> (Diego Morales (Gate)) or <code>admin</code> to operate the gate scanner and record entry/exit events.
+                <strong>@L.T("gateScan.gateController")</strong>
+                Sign in as <code>@L.T("gateScan.gate1")</code> @L.T("gateScan.diegoMoralesGateOr") <code>@L.T("gateScan.admin")</code> to operate the gate scanner and record entry/exit events.
             </div>
-            <a class="btn btn-sm btn-primary" href="/login">Sign In</a>
+            <a class="btn btn-sm btn-primary" href="/login">@L.T("gateScan.signIn")</a>
         </div>
     }
     else
@@ -86,32 +87,32 @@
         <div class="split-pane">
             <div class="panel">
                 <div class="panel-header">
-                    <h2 class="panel-title">Scanner &amp; Gate Checkpoint</h2>
+                    <h2 class="panel-title">@L.T("gateScan.scannerGateCheckpoint")</h2>
                     <span class="badge badge-role">@ActorService.TenantActor.DisplayName</span>
                 </div>
 
                 <div class="stats-grid u-grid-auto-sm u-mb-14">
                     <div class="form-group u-mb-0">
-                        <label class="form-label" for="gate-site-input">Site ID</label>
+                        <label class="form-label" for="gate-site-input">@L.T("gateScan.siteId")</label>
                         <input id="gate-site-input"
                                class="input"
                                @bind="_siteId"
                                @bind:event="oninput"
-                               placeholder="e.g. plant-north" />
+                               placeholder="@L.T("gateScan.eGPlantNorth")" />
                     </div>
                     <div class="form-group u-mb-0">
-                        <label class="form-label" for="gate-gate-input">Gate / Door ID</label>
+                        <label class="form-label" for="gate-gate-input">@L.T("gateScan.gateDoorId")</label>
                         <input id="gate-gate-input"
                                class="input"
                                @bind="_gateId"
                                @bind:event="oninput"
-                               placeholder="e.g. gate-n1" />
+                               placeholder="@L.T("gateScan.eGGateN1")" />
                     </div>
                 </div>
 
                 <div class="form-group">
-                    <span class="form-label">Movement Direction</span>
-                    <div class="direction-toggle" role="group" aria-label="Gate movement direction">
+                    <span class="form-label">@L.T("gateScan.movementDirection")</span>
+                    <div class="direction-toggle" role="group" aria-label="@L.T("gateScan.gateMovementDirection")">
                         <button id="gate-dir-entry"
                                 type="button"
                                 class="btn btn-lg @(_direction == GateDirection.Entry ? "btn-primary active" : "")"
@@ -131,7 +132,7 @@
 
                 <div class="form-group">
                     <div class="panel-header u-pb-sm u-mb-10">
-                        <span class="form-label u-m-0">Camera QR Viewfinder</span>
+                        <span class="form-label u-m-0">@L.T("gateScan.cameraQrViewfinder")</span>
                         <div class="header-actions">
                             @if (!_cameraActive)
                             {
@@ -157,7 +158,7 @@
                             }
                             else
                             {
-                                <span>Camera standby &middot; Use Start Camera or manual QR token below</span>
+                                <span>@L.T("gateScan.cameraStandbyUseStart")</span>
                             }
                         </div>
                     </div>
@@ -170,12 +171,12 @@
                 @if (_demoOptions.Count > 0)
                 {
                     <div class="form-group">
-                        <label class="form-label" for="gate-demo-picker">Demo Badge Quick-Fill</label>
+                        <label class="form-label" for="gate-demo-picker">@L.T("gateScan.demoBadgeQuickFill")</label>
                         <select id="gate-demo-picker"
                                 class="select"
                                 value="@_selectedDemoKey"
                                 @onchange="OnDemoOptionChanged">
-                            <option value="">-- Select a seeded worker, equipment, or denied test token --</option>
+                            <option value="">@L.T("gateScan.selectASeededWorker")</option>
                             @foreach (var opt in _demoOptions)
                             {
                                 <option value="@opt.Key" disabled="@opt.IsDisabled">@opt.Label</option>
@@ -185,12 +186,12 @@
                 }
 
                 <div class="form-group">
-                    <label class="form-label" for="gate-scan-token-input">Signed QR Token (ES256 JWS)</label>
+                    <label class="form-label" for="gate-scan-token-input">@L.T("gateScan.signedQrTokenEs256Jws")</label>
                     <textarea id="gate-scan-token-input"
                               class="textarea u-min-h-88"
                               @bind="_tokenInput"
                               @bind:event="oninput"
-                              placeholder="Paste compact ES256 JWS token (header.payload.signature)..."></textarea>
+                              placeholder="@L.T("gateScan.pasteCompactEs256JwsToken")"></textarea>
                 </div>
 
                 <div class="header-actions">
@@ -212,7 +213,7 @@
 
             <div class="panel">
                 <div class="panel-header">
-                    <h2 class="panel-title">Access Verdict</h2>
+                    <h2 class="panel-title">@L.T("gateScan.accessVerdict")</h2>
                     @if (_lastVerdict is not null)
                     {
                         <span class="version-badge">@_lastVerdict.CheckedAtUtc.ToString("HH:mm:ss 'UTC'", CultureInfo.InvariantCulture)</span>
@@ -223,7 +224,7 @@
                     @if (_lastVerdict is null)
                     {
                         <div class="empty-state u-p-empty">
-                            <h3>Awaiting QR Scan</h3>
+                            <h3>@L.T("gateScan.awaitingQrScan")</h3>
                             <p class="muted u-mb-0">
                                 Scan a worker or equipment QR badge, select a demo badge, or paste an ES256 token to inspect access clearance.
                             </p>
@@ -252,7 +253,7 @@
                                 <div class="muted u-text-sm u-mt-xs">
                                     @if (!string.IsNullOrWhiteSpace(_lastVerdict.ContractorOrgId))
                                     {
-                                        <span>Org: <strong>@_lastVerdict.ContractorOrgId</strong> &middot; </span>
+                                        <span>@L.T("gateScan.org") <strong>@_lastVerdict.ContractorOrgId</strong> · </span>
                                     }
                                     <span>@_lastVerdict.Direction at <code>@_lastVerdict.SiteId / @_lastVerdict.GateId</code></span>
                                 </div>
@@ -266,15 +267,15 @@
                                     }
                                     @if (_lastVerdict.UsedTemporaryWaiver)
                                     {
-                                        <span class="badge badge-draft">Temporary Waiver</span>
+                                        <span class="badge badge-draft">@L.T("gateScan.temporaryWaiver")</span>
                                     }
                                     @if (_lastVerdict.IsOfflineVerified)
                                     {
-                                        <span class="badge badge-inreview">Offline Verified (ES256)</span>
+                                        <span class="badge badge-inreview">@L.T("gateScan.offlineVerifiedEs256")</span>
                                     }
                                     @if (_lastVerdict.WasDuplicate)
                                     {
-                                        <span class="badge badge-archived">Duplicate Scan</span>
+                                        <span class="badge badge-archived">@L.T("gateScan.duplicateScan")</span>
                                     }
                                 </div>
                             </div>
@@ -282,7 +283,7 @@
                             @if (_lastVerdict.Deficiencies.Count > 0)
                             {
                                 <div class="u-mt-md">
-                                    <strong class="u-text-xs u-upper">Deficiencies</strong>
+                                    <strong class="u-text-xs u-upper">@L.T("gateScan.deficiencies")</strong>
                                     <ul class="u-list-indent">
                                         @foreach (var def in _lastVerdict.Deficiencies)
                                         {
@@ -297,7 +298,7 @@
                             @if (_lastVerdict.Warnings.Count > 0)
                             {
                                 <div class="u-mt-md">
-                                    <strong class="u-text-xs u-upper">Warnings</strong>
+                                    <strong class="u-text-xs u-upper">@L.T("gateScan.warnings")</strong>
                                     <ul class="u-list-indent">
                                         @foreach (var warn in _lastVerdict.Warnings)
                                         {
@@ -316,7 +317,7 @@
 
         <div class="panel u-mt-lg">
             <div class="panel-header">
-                <h2 class="panel-title">Live On-Site Muster List</h2>
+                <h2 class="panel-title">@L.T("gateScan.liveOnSiteMusterList")</h2>
                 <div class="u-row-wrap">
                     <span class="badge badge-published">Total: @((_muster?.TotalOnSite ?? 0).ToString(CultureInfo.InvariantCulture))</span>
                     <span class="badge badge-role">Workers: @((_muster?.WorkersOnSite ?? 0).ToString(CultureInfo.InvariantCulture))</span>
@@ -326,7 +327,7 @@
 
             @if (_muster is null || _muster.Entries.Count == 0)
             {
-                <p class="muted u-m-0">No workers or equipment are currently checked in on site.</p>
+                <p class="muted u-m-0">@L.T("gateScan.noWorkersOrEquipmentAre")</p>
             }
             else
             {
@@ -334,12 +335,12 @@
                     <table class="audit-table">
                         <thead>
                             <tr>
-                                <th>Subject</th>
-                                <th>Scope</th>
-                                <th>Contractor Org</th>
-                                <th>Site / Gate</th>
-                                <th>Checked In (UTC)</th>
-                                <th>Flags</th>
+                                <th>@L.T("gateScan.subject")</th>
+                                <th>@L.T("gateScan.scope")</th>
+                                <th>@L.T("gateScan.contractorOrg")</th>
+                                <th>@L.T("gateScan.siteGate")</th>
+                                <th>@L.T("gateScan.checkedInUtc")</th>
+                                <th>@L.T("gateScan.flags")</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -354,11 +355,11 @@
                                     <td>
                                         @if (entry.HasDiscrepancy)
                                         {
-                                            <span class="badge badge-overdue">Discrepancy</span>
+                                            <span class="badge badge-overdue">@L.T("gateScan.discrepancy")</span>
                                         }
                                         else
                                         {
-                                            <span class="badge badge-published">On Site</span>
+                                            <span class="badge badge-published">@L.T("gateScan.onSite")</span>
                                         }
                                     </td>
                                 </tr>
@@ -372,12 +373,12 @@
         <div class="panel u-mt-lg">
             <div class="panel-header">
                 <h2 class="panel-title">Recent Gate Scans (@_logs.Count)</h2>
-                <a class="btn btn-sm" href="/host/gate-logs">Full Audit Log &rarr;</a>
+                <a class="btn btn-sm" href="/host/gate-logs">@L.T("gateScan.fullAuditLog")</a>
             </div>
 
             @if (_logs.Count == 0)
             {
-                <p class="muted u-m-0">No gate check events recorded yet for this tenant.</p>
+                <p class="muted u-m-0">@L.T("gateScan.noGateCheckEventsRecorded")</p>
             }
             else
             {
@@ -385,13 +386,13 @@
                     <table class="audit-table">
                         <thead>
                             <tr>
-                                <th>Time (UTC)</th>
-                                <th>Site / Gate</th>
-                                <th>Direction</th>
-                                <th>Subject</th>
-                                <th>Org</th>
-                                <th>Outcome</th>
-                                <th>Details</th>
+                                <th>@L.T("gateScan.timeUtc")</th>
+                                <th>@L.T("gateScan.siteGate")</th>
+                                <th>@L.T("gateScan.direction")</th>
+                                <th>@L.T("gateScan.subject")</th>
+                                <th>@L.T("gateScan.org2")</th>
+                                <th>@L.T("gateScan.outcome")</th>
+                                <th>@L.T("gateScan.details")</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -414,11 +415,11 @@
                                         <span class="badge @(granted ? "badge-published" : "badge-overdue")">@log.Outcome</span>
                                         @if (log.IsOfflineSync)
                                         {
-                                            <span class="badge badge-inreview">Synced</span>
+                                            <span class="badge badge-inreview">@L.T("gateScan.synced")</span>
                                         }
                                         @if (log.HasDiscrepancy)
                                         {
-                                            <span class="badge badge-draft">Discrepancy</span>
+                                            <span class="badge badge-draft">@L.T("gateScan.discrepancy")</span>
                                         }
                                     </td>
                                     <td>
@@ -428,7 +429,7 @@
                                         }
                                         else
                                         {
-                                            <span class="muted">Verified</span>
+                                            <span class="muted">@L.T("gateScan.verified")</span>
                                         }
                                     </td>
                                 </tr>

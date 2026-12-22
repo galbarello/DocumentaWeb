@@ -49,7 +49,7 @@ Host companies define mandatory compliance profiles per work risk, country regul
 
 ### Active Milestone — 100% Automated Localization Pipeline (PRs 2–4, [docs/i18n/localization-pipeline.md](i18n/localization-pipeline.md))
 - **PR 1 (`MERGED — PR #27/#28`):** JSON catalogs, `es-AR` / `es-CL` fallback chains, ICU plurals, explicit locale formatting, cookie/Accept-Language resolution, 5-locale UI picker, `scripts/i18n-check.py` ratchet, and FinOps OpEx line.
-- **PR 2 (Next — Zero API Keys Required):** Extract all 551 hardcoded Razor UI literals, `DomainError` API messages, CSV export headers, notification templates, and `WhatsAppPrompts` into `locales/en.json`, driving the hardcoded-literal baseline to `0`.
+- **PR 2 (`DELIVERED`):** Extracted all 551 hardcoded Razor UI literals across 21 `.razor` files into `locales/en.json` with 100% `es` & `pt-BR` coverage (`581` keys), added `DomainErrorLocalizer` (`error.<code>` via `Accept-Language` / cookie), and drove `hardcoded-baseline.json` to **`0`**.
 - **PR 3:** Automated LLM translation & cross-model judge engine (`scripts/i18n-sync.py`), glossary, dialect style guides (`es-AR` voseo, `es-CL` written tuteo, `pt-BR`), translation memory, and empirical engine bake-off (`scripts/i18n-bakeoff.py`: Gemini vs Qwen-MT vs Qwen3 vs GPT/Claude judge), opening **separate review PRs** for catalog updates.
 - **PR 4:** WhatsApp phone-prefix locale routing (`+54` → `es-AR`, `+56` → `es-CL` in-session / `es` Meta templates, `+55` → `pt-BR`), offline PWA locale bundle precaching, localized `LatamCountryPacks` rule keys, per-locale bUnit render tests, and a dedicated Localization dimension in `scripts/code-health-gate.py`.
 

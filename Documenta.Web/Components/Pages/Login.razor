@@ -2,13 +2,14 @@
 @inject UserDirectory Directory
 @inject ICurrentActorService ActorService
 @inject NavigationManager Nav
+@inject IUiLocalizer L
 
-<PageTitle>Sign In — Documenta</PageTitle>
+<PageTitle>@L.T("login.signInDocumenta")</PageTitle>
 
 <div class="login-wrap">
     <div class="panel login-card">
         <div class="panel-header">
-            <h1 class="u-m-0 u-text-lg">Sign In to Documenta</h1>
+            <h1 class="u-m-0 u-text-lg">@L.T("login.signInToDocumenta")</h1>
             @if (ActorService.IsAuthenticated)
             {
                 <span class="badge badge-role">@ActorService.Current.DisplayName (@ActorService.Current.Role)</span>
@@ -31,16 +32,16 @@
             <input type="hidden" name="returnUrl" value="@_returnUrl" />
 
             <div class="form-group">
-                <label class="form-label" for="login-username">Username</label>
-                <input id="login-username" name="username" class="input" autocomplete="username" required placeholder="e.g. alice" />
+                <label class="form-label" for="login-username">@L.T("login.username")</label>
+                <input id="login-username" name="username" class="input" autocomplete="username" required placeholder="@L.T("login.eGAlice")" />
             </div>
 
             <div class="form-group">
-                <label class="form-label" for="login-password">Password</label>
-                <input id="login-password" name="password" type="password" class="input" autocomplete="current-password" required placeholder="Enter password" />
+                <label class="form-label" for="login-password">@L.T("login.password")</label>
+                <input id="login-password" name="password" type="password" class="input" autocomplete="current-password" required placeholder="@L.T("login.enterPassword")" />
             </div>
 
-            <button type="submit" class="btn btn-primary u-w-full">Sign In</button>
+            <button type="submit" class="btn btn-primary u-w-full">@L.T("login.signIn")</button>
         </form>
 
         @if (Directory.OidcEnabled)
@@ -55,9 +56,9 @@
         @if (_demoAccounts.Count > 0)
         {
             <div class="demo-section">
-                <div class="form-label u-mb-sm">Quick Role Switch (Demo / Local RBAC Testing)</div>
+                <div class="form-label u-mb-sm">@L.T("login.quickRoleSwitchDemoLocal")</div>
                 <p class="muted u-text-xs u-mt-0 u-mb-10">
-                    Switch personas to test four-eyes approval (e.g., submit as <strong>Alice · Editor</strong>, then approve as <strong>Bob · Approver</strong>). Default password: <code>documenta</code>.
+                    Switch personas to test four-eyes approval (e.g., submit as <strong>@L.T("login.aliceEditor")</strong>@L.T("login.thenApproveAs") <strong>@L.T("login.bobApprover")</strong>@L.T("login.defaultPassword") <code>@L.T("login.documenta")</code>.
                 </p>
                 <div class="demo-grid">
                     @foreach (var account in _demoAccounts)
@@ -68,7 +69,7 @@
                             <input type="hidden" name="returnUrl" value="@_returnUrl" />
                             <button type="submit" class="demo-account-btn">
                                 <span class="actor-name">@account.DisplayName</span>
-                                <span class="badge badge-role">@(account.GatePassRoles.Count > 0 ? string.Join(" · ", account.GatePassRoles) : account.Role.ToString())</span>
+                                <span class="badge badge-role">@(account.GatePassRoles.Count != 0 ? string.Join(" · ", account.GatePassRoles) : account.Role.ToString())</span>
                             </button>
                         </form>
                     }

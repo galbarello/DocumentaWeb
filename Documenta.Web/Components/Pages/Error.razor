@@ -1,9 +1,10 @@
 @page "/Error"
+@inject IUiLocalizer L
 
-<PageTitle>Error — Documenta</PageTitle>
+<PageTitle>@L.T("error.errorDocumenta")</PageTitle>
 
 <div class="empty-state">
-    <h2>Something went wrong</h2>
-    <p class="muted">An unexpected error occurred while processing your request.</p>
-    <a class="btn btn-primary" href="/">Return to Workspace</a>
+    <h2>@L.T("error.somethingWentWrong")</h2>
+    <p class="muted">@L.T("error.anUnexpectedErrorOccurred")</p>
+    <a class="btn btn-primary" href="/">@L.T("error.returnToWorkspace")</a>
 </div>

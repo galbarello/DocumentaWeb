@@ -6,13 +6,14 @@
 @inject StorageRuntimeInfo StorageInfo
 @inject IServiceProvider Services
 @inject SampleDataSeeder Seeder
+@inject IUiLocalizer L
 
-<PageTitle>System Health — Documenta</PageTitle>
+<PageTitle>@L.T("status.systemHealthDocumenta")</PageTitle>
 
 <div class="page-header">
     <div>
-        <h1>System Health</h1>
-        <p class="muted">Runtime diagnostics for the CQRS event store, read projections, and container probes.</p>
+        <h1>@L.T("status.systemHealth")</h1>
+        <p class="muted">@L.T("status.runtimeDiagnosticsForThe")</p>
     </div>
     <div class="header-actions">
         <button type="button" class="btn" @onclick="CheckConnectivityAsync" disabled="@_isBusy">
@@ -34,38 +35,38 @@
 
 <section class="stats-grid">
     <div class="stat-card">
-        <div class="stat-label">Storage Backend</div>
+        <div class="stat-label">@L.T("status.storageBackend")</div>
         <div class="stat-value u-text-lg">@StorageInfo.Mode</div>
     </div>
     <div class="stat-card">
-        <div class="stat-label">Connectivity</div>
+        <div class="stat-label">@L.T("status.connectivity")</div>
         <div class="stat-value u-text-lg">@_connectivityStatus</div>
     </div>
     <div class="stat-card">
-        <div class="stat-label">Projected Documents</div>
+        <div class="stat-label">@L.T("status.projectedDocuments")</div>
         <div class="stat-value">@_stats.TotalDocuments</div>
     </div>
     <div class="stat-card">
-        <div class="stat-label">Total Domain Events</div>
+        <div class="stat-label">@L.T("status.totalDomainEvents")</div>
         <div class="stat-value">@_stats.TotalEvents</div>
     </div>
 </section>
 
 <div class="panel">
     <div class="panel-header">
-        <h2 class="panel-title">HTTP Endpoints &amp; Probes</h2>
+        <h2 class="panel-title">@L.T("status.httpEndpointsProbes")</h2>
     </div>
     <ul style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px;">
-        <li><code>GET /health/live</code> — Container liveness probe (also invoked via <code>--healthcheck</code>)</li>
-        <li><code>GET /health/ready</code> — Readiness probe (verifies MongoDB connectivity when enabled)</li>
-        <li><code>GET /api/documents</code> — JSON projection of all documents</li>
-        <li><code>GET /api/events</code> — JSON feed of all recorded domain events</li>
+        <li><code>@L.T("status.getHealthLive")</code> @L.T("status.containerLivenessProbeAlso") <code>@L.T("status.healthcheck")</code>)</li>
+        <li><code>@L.T("status.getHealthReady")</code> @L.T("status.readinessProbeVerifies")</li>
+        <li><code>@L.T("status.getApiDocuments")</code> @L.T("status.jsonProjectionOfAll")</li>
+        <li><code>@L.T("status.getApiEvents")</code> @L.T("status.jsonFeedOfAllRecorded")</li>
     </ul>
 </div>
 
 <div class="panel u-mt-lg">
     <div class="panel-header">
-        <h2 class="panel-title">Audit Chain Integrity</h2>
+        <h2 class="panel-title">@L.T("status.auditChainIntegrity")</h2>
         <button type="button"
                 class="btn btn-primary"
                 @onclick="VerifyAuditChainAsync"
@@ -77,8 +78,8 @@
     @if (_integrityResult is null)
     {
         <p class="muted u-m-0">
-            Each aggregate stream uses SHA-256 per-aggregate hash chaining (<code>PreviousHash</code> and <code>EventHash</code>).
-            Click <strong>Verify Audit Chain</strong> to validate hashes, linkage, and version continuity across stored events.
+            Each aggregate stream uses SHA-256 per-aggregate hash chaining (<code>@L.T("status.previoushash")</code> @L.T("status.and") <code>@L.T("status.eventhash")</code>).
+            Click <strong>@L.T("status.verifyAuditChain")</strong> to validate hashes, linkage, and version continuity across stored events.
         </p>
     }
     else
@@ -102,23 +103,23 @@
 
         <section class="stats-grid" style="margin-bottom: @(_integrityResult.CompromisedEvents.Count > 0 ? "18px" : "0");">
             <div class="stat-card">
-                <div class="stat-label">Total Checked</div>
+                <div class="stat-label">@L.T("status.totalChecked")</div>
                 <div class="stat-value">@_integrityResult.TotalEventsChecked</div>
             </div>
             <div class="stat-card">
-                <div class="stat-label">Verified</div>
+                <div class="stat-label">@L.T("status.verified")</div>
                 <div class="stat-value">@_integrityResult.VerifiedEvents</div>
             </div>
             <div class="stat-card">
-                <div class="stat-label">Unhashed</div>
+                <div class="stat-label">@L.T("status.unhashed")</div>
                 <div class="stat-value">@_integrityResult.UnhashedEvents</div>
             </div>
             <div class="stat-card">
-                <div class="stat-label">Aggregates</div>
+                <div class="stat-label">@L.T("status.aggregates")</div>
                 <div class="stat-value">@_integrityResult.AggregatesChecked</div>
             </div>
             <div class="stat-card">
-                <div class="stat-label">Verified At (UTC)</div>
+                <div class="stat-label">@L.T("status.verifiedAtUtc")</div>
                 <div class="stat-value u-text-md">
                     @_integrityResult.VerifiedAtUtc.ToUniversalTime().ToString("yyyy-MM-dd HH:mm:ss 'UTC'", CultureInfo.InvariantCulture)
                 </div>
@@ -131,12 +132,12 @@
                 <table class="audit-table">
                     <thead>
                         <tr>
-                            <th>AggregateId</th>
-                            <th>Version</th>
-                            <th>EventType</th>
-                            <th>Reason</th>
-                            <th>ExpectedHash</th>
-                            <th>ActualHash</th>
+                            <th>@L.T("status.aggregateid")</th>
+                            <th>@L.T("status.version")</th>
+                            <th>@L.T("status.eventtype")</th>
+                            <th>@L.T("status.reason")</th>
+                            <th>@L.T("status.expectedhash")</th>
+                            <th>@L.T("status.actualhash")</th>
                         </tr>
                     </thead>
                     <tbody>

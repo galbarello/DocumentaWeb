@@ -6,12 +6,13 @@
 @inject ExpiryAlertEvaluator ExpiryAlertEvaluator
 @inject GatePassSampleSeeder GatePassSeeder
 @inject ISender Sender
+@inject IUiLocalizer L
 
-<PageTitle>GatePass Compliance — Documenta</PageTitle>
+<PageTitle>@L.T("home.gatepassCompliance")</PageTitle>
 
 <div class="page-header">
     <div>
-        <h1>GatePass Compliance Hub</h1>
+        <h1>@L.T("home.gatepassComplianceHub")</h1>
         <p class="muted">
             Tenant <strong>@_activeTenantId</strong> &middot;
             Real-time contractor, solo worker, and equipment clearance driven by immutable event sourcing.
@@ -24,10 +25,10 @@
                 @(_isBusy ? "Loading..." : "Load GatePass Demo Data")
             </button>
         }
-        <a class="btn" href="/host/policies">Host Safety Policies</a>
+        <a class="btn" href="/host/policies">@L.T("home.hostSafetyPolicies")</a>
         @if (!ActorService.IsAuthenticated)
         {
-            <a class="btn btn-primary" href="/login">Sign In</a>
+            <a class="btn btn-primary" href="/login">@L.T("home.signIn")</a>
         }
     </div>
 </div>
@@ -48,36 +49,36 @@
     </div>
 }
 
-<section class="stats-grid" aria-label="GatePass compliance metrics">
+<section class="stats-grid" aria-label="@L.T("home.gatepassComplianceMetrics")">
     <div class="stat-card">
-        <div class="stat-label">Compliance Profiles</div>
+        <div class="stat-label">@L.T("home.complianceProfiles")</div>
         <div class="stat-value">@_summary.ProfilesCount</div>
     </div>
     <div class="stat-card">
-        <div class="stat-label">Contractor Orgs (Solo)</div>
+        <div class="stat-label">@L.T("home.contractorOrgsSolo")</div>
         <div class="stat-value">@_summary.ContractorOrgsCount <span class="muted u-text-sm u-bold">(@_summary.SoloContractorsCount solo)</span></div>
     </div>
     <div class="stat-card">
-        <div class="stat-label">Workers</div>
+        <div class="stat-label">@L.T("home.workers")</div>
         <div class="stat-value">@_summary.WorkersCount</div>
     </div>
     <div class="stat-card">
-        <div class="stat-label">Equipment Assets</div>
+        <div class="stat-label">@L.T("home.equipmentAssets")</div>
         <div class="stat-value">@_summary.EquipmentCount</div>
     </div>
     <div class="stat-card">
-        <div class="stat-label">Pending Reviews</div>
+        <div class="stat-label">@L.T("home.pendingReviews")</div>
         <div class="stat-value" style="color: @(_summary.PendingReviewsCount > 0 ? "var(--draft-text)" : "inherit")">@_summary.PendingReviewsCount</div>
     </div>
     <div class="stat-card">
-        <div class="stat-label">Approved Credentials</div>
+        <div class="stat-label">@L.T("home.approvedCredentials")</div>
         <div class="stat-value">@_summary.ApprovedCredentialsCount</div>
     </div>
 </section>
 
 <div class="panel u-mb-lg">
     <div class="panel-header">
-        <h2 class="u-m-0 u-text-md">Active Persona Context</h2>
+        <h2 class="u-m-0 u-text-md">@L.T("home.activePersonaContext")</h2>
         <div class="u-row-wrap-xs">
             @foreach (var role in ActorService.TenantActor.Roles)
             {
@@ -95,16 +96,16 @@
 @if (_summary.ProfilesCount == 0)
 {
     <div class="empty-state">
-        <h2>No GatePass compliance rules configured yet</h2>
+        <h2>@L.T("home.noGatepassComplianceRules")</h2>
         <p class="muted">
-            Load the GatePass demo dataset to see <strong>Work at Height</strong>, <strong>Automated Ladder</strong>,
+            Load the GatePass demo dataset to see <strong>@L.T("home.workAtHeight")</strong>, <strong>@L.T("home.automatedLadder")</strong>,
             company-level insurance inheritance, solo contractors, and live gate clearance decisions.
         </p>
         <div class="header-actions u-justify-center">
             <button type="button" class="btn btn-primary" @onclick="SeedDemoAsync" disabled="@_isBusy">
                 Load GatePass Demo Data
             </button>
-            <a class="btn" href="/host/policies">Open Host Safety Policies</a>
+            <a class="btn" href="/host/policies">@L.T("home.openHostSafetyPolicies")</a>
         </div>
     </div>
 }
@@ -115,7 +116,7 @@ else
         <div class="panel u-mb-lg">
             <div class="panel-header">
                 <h2 class="u-m-0 u-text-md">Proactive Expiry Alerts (@_expiryAlerts.Count)</h2>
-                <span class="badge badge-draft">30 / 14 / 7 / 1 Day Thresholds</span>
+                <span class="badge badge-draft">@L.T("home.301471DayThresholds")</span>
             </div>
             <div class="u-stack-sm">
                 @foreach (var alert in _expiryAlerts)
@@ -134,7 +135,7 @@ else
                             </span>
                         </div>
                         <div class="u-row-between">
-                            <span class="muted u-text-xs">Org: <strong>@alert.ContractorOrgId</strong> &middot; Scope: @alert.SubjectScope</span>
+                            <span class="muted u-text-xs">@L.T("home.org") <strong>@alert.ContractorOrgId</strong> &middot; Scope: @alert.SubjectScope</span>
                             @if (CanAcknowledgeAlert(alert))
                             {
                                 <button type="button" class="btn btn-sm" @onclick="() => AcknowledgeAlertAsync(alert)" disabled="@_isBusy">
@@ -153,7 +154,7 @@ else
         <div class="panel u-mb-lg">
             <div class="panel-header">
                 <h2 class="u-m-0 u-text-md">Compliance Review Queue (@_pendingCredentials.Count)</h2>
-                <span class="badge badge-inreview">Four-Eyes Review</span>
+                <span class="badge badge-inreview">@L.T("home.fourEyesReview")</span>
             </div>
             <div class="u-stack-sm">
                 @foreach (var cred in _pendingCredentials)
@@ -171,7 +172,7 @@ else
                             File: <code>@cred.FileName</code>
                             @if (!string.IsNullOrWhiteSpace(cred.PolicyNumber))
                             {
-                                <span> &middot; Policy: <strong>@cred.PolicyNumber</strong></span>
+                                <span> @L.T("home.policy") <strong>@cred.PolicyNumber</strong></span>
                             }
                             @if (cred.ExpiresAtUtc is not null)
                             {
@@ -194,8 +195,8 @@ else
 
     <div class="panel u-mb-lg">
         <div class="panel-header">
-            <h2 class="u-m-0 u-text-md">Live Site Clearance Matrix (Workers &amp; Equipment)</h2>
-            <span class="muted u-text-xs">Evaluated dynamically against assigned profiles &amp; company insurance</span>
+            <h2 class="u-m-0 u-text-md">@L.T("home.liveSiteClearanceMatrix")</h2>
+            <span class="muted u-text-xs">@L.T("home.evaluatedDynamically")</span>
         </div>
 
         <div class="doc-grid">
@@ -208,7 +209,7 @@ else
                             <span class="badge badge-archived">@item.Decision.SubjectScope</span>
                             @if (item.Decision.UsedTemporaryWaiver)
                             {
-                                <span class="badge badge-draft">Waiver Active</span>
+                                <span class="badge badge-draft">@L.T("home.waiverActive")</span>
                             }
                         </div>
                         <span class="version-badge">badge v@(item.Decision.BadgeVersion)</span>
@@ -274,7 +275,7 @@ else
 
     <div class="panel">
         <div class="panel-header">
-            <h2 class="u-m-0 u-text-md">Configured Compliance Profiles</h2>
+            <h2 class="u-m-0 u-text-md">@L.T("home.configuredCompliance")</h2>
             <span class="muted u-text-xs">@_profiles.Count profiles</span>
         </div>
         <div class="doc-grid">

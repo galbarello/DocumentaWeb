@@ -8,9 +8,9 @@
     <NotFound>
         <LayoutView Layout="typeof(MainLayout)">
             <div class="empty-state">
-                <h2>Page not found</h2>
-                <p class="muted">The page you requested does not exist.</p>
-                <a class="btn btn-primary" href="/">Return to Workspace</a>
+                <h2>@L.T("routes.pageNotFound")</h2>
+                <p class="muted">@L.T("routes.thePageYouRequestedDoesNot")</p>
+                <a class="btn btn-primary" href="/">@L.T("routes.returnToWorkspace")</a>
             </div>
         </LayoutView>
     </NotFound>

@@ -169,7 +169,7 @@ def check_catalogs(errors: list[str]) -> dict[str, dict[str, dict]]:
                     f"{code}:{key}: placeholders {sorted(icu_args(text))} != en {sorted(icu_args(en[key]['text']))}"
                 )
             if text == en[key]["text"] and len(text) > 3 and key not in IDENTICAL_OK_KEYS \
-                    and not key.startswith(IDENTICAL_OK_PREFIXES):
+                    and not key.startswith(IDENTICAL_OK_PREFIXES) and not en[key].get("keep"):
                 errors.append(f"{code}:{key}: untranslated (identical to en)")
 
     for code in FULL_COVERAGE:

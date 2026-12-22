@@ -339,6 +339,7 @@ public class ByoaiProviderTests
 
             ctx.Services.AddSingleton(cfgSvc);
             ctx.Services.AddSingleton(verifier);
+            ctx.Services.AddSingleton<Documenta.Web.Localization.IUiLocalizer, Documenta.Web.Localization.UiLocalizer>();
             ctx.Services.AddSingleton<ICurrentActorService>(new StaticCurrentActorService(
                 new ActorContext("contractor1", "Elena", DocumentRole.Viewer), isAuthenticated: true, ContractorAdmin));
 
@@ -360,6 +361,7 @@ public class ByoaiProviderTests
 
             ctx.Services.AddSingleton(cfgSvc);
             ctx.Services.AddSingleton(verifier);
+            ctx.Services.AddSingleton<Documenta.Web.Localization.IUiLocalizer, Documenta.Web.Localization.UiLocalizer>();
             ctx.Services.AddSingleton<ICurrentActorService>(new StaticCurrentActorService(
                 new ActorContext("alice", "Alice Chen", DocumentRole.Editor), isAuthenticated: true, HostAdmin));
 

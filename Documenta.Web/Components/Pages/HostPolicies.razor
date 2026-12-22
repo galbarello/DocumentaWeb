@@ -5,13 +5,14 @@
 @inject SampleDataSeeder Seeder
 @inject ICurrentActorService ActorService
 @inject NavigationManager Nav
+@inject IUiLocalizer L
 
-<PageTitle>Host Safety Policies — Documenta</PageTitle>
+<PageTitle>@L.T("hostPolicies.hostSafetyPolicies")</PageTitle>
 
 <div class="page-header">
     <div>
-        <h1>Host Safety Policies</h1>
-        <p class="muted">Tenant-scoped controlled SOPs and safety regulations with RBAC, four-eyes review, diff/restore, and SHA-256 audit trails.</p>
+        <h1>@L.T("hostPolicies.hostSafetyPolicies2")</h1>
+        <p class="muted">@L.T("hostPolicies.tenantScopedControlledSops")</p>
     </div>
     <div class="header-actions">
         @if (_stats.TotalDocuments == 0)
@@ -28,11 +29,11 @@
         }
         else if (ActorService.IsAuthenticated)
         {
-            <a class="btn" href="/login">Switch to Editor</a>
+            <a class="btn" href="/login">@L.T("hostPolicies.switchToEditor")</a>
         }
         else
         {
-            <a class="btn btn-primary" href="/login">Sign In to Edit</a>
+            <a class="btn btn-primary" href="/login">@L.T("hostPolicies.signInToEdit")</a>
         }
     </div>
 </div>
@@ -45,29 +46,29 @@
     </div>
 }
 
-<section class="stats-grid" aria-label="Workspace statistics">
+<section class="stats-grid" aria-label="@L.T("hostPolicies.workspaceStatistics")">
     <div class="stat-card">
-        <div class="stat-label">Total Documents</div>
+        <div class="stat-label">@L.T("hostPolicies.totalDocuments")</div>
         <div class="stat-value">@_stats.TotalDocuments</div>
     </div>
     <div class="stat-card">
-        <div class="stat-label">Drafts</div>
+        <div class="stat-label">@L.T("hostPolicies.drafts")</div>
         <div class="stat-value">@_stats.DraftCount</div>
     </div>
     <div class="stat-card">
-        <div class="stat-label">In Review</div>
+        <div class="stat-label">@L.T("hostPolicies.inReview")</div>
         <div class="stat-value">@_stats.InReviewCount</div>
     </div>
     <div class="stat-card">
-        <div class="stat-label">Published</div>
+        <div class="stat-label">@L.T("hostPolicies.published")</div>
         <div class="stat-value">@_stats.PublishedCount</div>
     </div>
     <div class="stat-card">
-        <div class="stat-label">Review Overdue</div>
+        <div class="stat-label">@L.T("hostPolicies.reviewOverdue")</div>
         <div class="stat-value" style="color: @(_stats.OverdueReviewCount > 0 ? "var(--danger)" : "inherit")">@_stats.OverdueReviewCount</div>
     </div>
     <div class="stat-card">
-        <div class="stat-label">Stored Events</div>
+        <div class="stat-label">@L.T("hostPolicies.storedEvents")</div>
         <div class="stat-value">@_stats.TotalEvents</div>
     </div>
 </section>
@@ -75,11 +76,11 @@
 <div class="toolbar">
     <input class="input search-input"
            type="search"
-           placeholder="Search titles, content, tags, or authors..."
+           placeholder="@L.T("hostPolicies.searchTitlesContentTagsOr")"
            @bind="_searchQuery"
            @bind:event="oninput" />
 
-    <div class="filter-pills" role="group" aria-label="Filter by status">
+    <div class="filter-pills" role="group" aria-label="@L.T("hostPolicies.filterByStatus")">
         <button type="button" class="pill @(_statusFilter is null && !_overdueOnly ? "active" : "")" @onclick="ShowAll">
             All
         </button>
@@ -101,8 +102,8 @@
 
         @if (_allTags.Count > 0)
         {
-            <select class="select u-w-auto" @bind="_tagFilter" aria-label="Filter by tag">
-                <option value="">All tags</option>
+            <select class="select u-w-auto" @bind="_tagFilter" aria-label="@L.T("hostPolicies.filterByTag")">
+                <option value="">@L.T("hostPolicies.allTags")</option>
                 @foreach (var tag in _allTags)
                 {
                     <option value="@tag">#@tag</option>
@@ -117,25 +118,25 @@
     <div class="empty-state">
         @if (_stats.TotalDocuments == 0)
         {
-            <h2>Your policy library is empty</h2>
-            <p class="muted">Create your first event-sourced safety policy or load sample data to explore CQRS, approval workflows, and time-travel.</p>
+            <h2>@L.T("hostPolicies.yourPolicyLibraryIsEmpty")</h2>
+            <p class="muted">@L.T("hostPolicies.createYourFirstEvent")</p>
             <div class="header-actions u-justify-center">
                 @if (ActorService.Current.CanEdit)
                 {
-                    <button type="button" class="btn btn-primary" @onclick="OpenCreateModal">+ Create First Document</button>
+                    <button type="button" class="btn btn-primary" @onclick="OpenCreateModal">@L.T("hostPolicies.createFirstDocument")</button>
                 }
                 else
                 {
-                    <a class="btn btn-primary" href="/login">Sign In as Editor</a>
+                    <a class="btn btn-primary" href="/login">@L.T("hostPolicies.signInAsEditor")</a>
                 }
-                <button type="button" class="btn" @onclick="SeedSampleDataAsync" disabled="@_isBusy">Load Sample Data</button>
+                <button type="button" class="btn" @onclick="SeedSampleDataAsync" disabled="@_isBusy">@L.T("hostPolicies.loadSampleData")</button>
             </div>
         }
         else
         {
-            <h3>No matching documents</h3>
-            <p class="muted">Try clearing your search or status filters.</p>
-            <button type="button" class="btn" @onclick="ClearFilters">Clear Filters</button>
+            <h3>@L.T("hostPolicies.noMatchingDocuments")</h3>
+            <p class="muted">@L.T("hostPolicies.tryClearingYourSearchOr")</p>
+            <button type="button" class="btn" @onclick="ClearFilters">@L.T("hostPolicies.clearFilters")</button>
         }
     </div>
 }
@@ -151,7 +152,7 @@ else
                         <span class="badge @GetStatusBadgeClass(doc.Status)">@FormatStatus(doc.Status)</span>
                         @if (isOverdue)
                         {
-                            <span class="badge badge-overdue">Review Overdue</span>
+                            <span class="badge badge-overdue">@L.T("hostPolicies.reviewOverdue")</span>
                         }
                     </div>
                     <span class="version-badge">v@(doc.Version)</span>
@@ -190,7 +191,7 @@ else
     <div class="modal-backdrop" @onclick="CloseCreateModal">
         <div class="modal" role="dialog" aria-modal="true" aria-labelledby="create-doc-title" @onclick:stopPropagation="true">
             <div class="modal-header">
-                <h2 id="create-doc-title">New Document</h2>
+                <h2 id="create-doc-title">@L.T("hostPolicies.newDocument")</h2>
                 <button type="button" class="btn-icon" @onclick="CloseCreateModal">✕</button>
             </div>
 
@@ -200,22 +201,22 @@ else
             }
 
             <div class="form-group">
-                <label class="form-label" for="new-doc-title">Title</label>
-                <input id="new-doc-title" class="input" @bind="_newTitle" placeholder="e.g., Work-at-Height Site Safety Policy" />
+                <label class="form-label" for="new-doc-title">@L.T("hostPolicies.title")</label>
+                <input id="new-doc-title" class="input" @bind="_newTitle" placeholder="@L.T("hostPolicies.eGWorkAtHeightSite")" />
             </div>
 
             <div class="form-group">
-                <label class="form-label" for="new-doc-reason">Change Reason (optional)</label>
-                <input id="new-doc-reason" class="input" @bind="_newReason" placeholder="e.g., Initial Q4 compliance policy draft" />
+                <label class="form-label" for="new-doc-reason">@L.T("hostPolicies.changeReasonOptional")</label>
+                <input id="new-doc-reason" class="input" @bind="_newReason" placeholder="@L.T("hostPolicies.eGInitialQ4Compliance")" />
             </div>
 
             <div class="form-group">
-                <label class="form-label" for="new-doc-content">Initial Content (Markdown supported)</label>
+                <label class="form-label" for="new-doc-content">@L.T("hostPolicies.initialContentMarkdown")</label>
                 <textarea id="new-doc-content" class="textarea u-min-h-160" @bind="_newContent" placeholder="# Overview&#10;Write your policy content..."></textarea>
             </div>
 
             <div class="modal-footer">
-                <button type="button" class="btn" @onclick="CloseCreateModal">Cancel</button>
+                <button type="button" class="btn" @onclick="CloseCreateModal">@L.T("hostPolicies.cancel")</button>
                 <button type="button" class="btn btn-primary" @onclick="CreateDocumentAsync" disabled="@_isBusy">
                     @(_isBusy ? "Creating..." : "Create Document")
                 </button>

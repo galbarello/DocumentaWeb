@@ -1,37 +1,38 @@
 @page "/invite/{Token}"
 @inject InvitationService Invitations
 @inject NavigationManager Nav
+@inject IUiLocalizer L
 
-<PageTitle>Accept Invitation — Documenta GatePass</PageTitle>
+<PageTitle>@L.T("redeemInvite.acceptInvitationDocumenta")</PageTitle>
 
 <div class="login-wrap">
     <div class="panel login-card">
         <div class="panel-header">
-            <h1 class="u-m-0 u-text-lg">Accept GatePass Invitation</h1>
+            <h1 class="u-m-0 u-text-lg">@L.T("redeemInvite.acceptGatepassInvitation")</h1>
         </div>
 
         @if (_loading)
         {
-            <p class="muted">Validating invitation token...</p>
+            <p class="muted">@L.T("redeemInvite.validatingInvitationToken")</p>
         }
         else if (_invite is null)
         {
-            <div class="alert alert-error" role="alert">This invitation link is invalid or could not be found.</div>
-            <a class="btn" href="/login">Go to Sign In</a>
+            <div class="alert alert-error" role="alert">@L.T("redeemInvite.thisInvitationLinkIs")</div>
+            <a class="btn" href="/login">@L.T("redeemInvite.goToSignIn")</a>
         }
         else if (_redeemed)
         {
             <div class="alert alert-success" role="status">
                 Account <strong>@_username</strong> is ready! You can now sign in with your new password.
             </div>
-            <a class="btn btn-primary u-w-full u-text-center" href="/login">Sign In Now</a>
+            <a class="btn btn-primary u-w-full u-text-center" href="/login">@L.T("redeemInvite.signInNow")</a>
         }
         else if (!_invite.IsUsable(DateTimeOffset.UtcNow))
         {
             <div class="alert alert-error" role="alert">
                 @(_invite.IsRevoked ? "This invitation has been revoked." : _invite.RedeemedAtUtc is not null ? "This invitation has already been used." : "This invitation has expired.")
             </div>
-            <a class="btn" href="/login">Go to Sign In</a>
+            <a class="btn" href="/login">@L.T("redeemInvite.goToSignIn")</a>
         }
         else
         {
@@ -39,7 +40,7 @@
                 You have been invited to tenant <strong>@_invite.TenantId</strong>
                 @if (!string.IsNullOrWhiteSpace(_invite.ContractorOrgId))
                 {
-                    <span> for contractor org <strong>@_invite.ContractorOrgId</strong></span>
+                    <span> @L.T("redeemInvite.forContractorOrg") <strong>@_invite.ContractorOrgId</strong></span>
                 }
                 with role(s): <strong>@string.Join(", ", _invite.GatePassRoles)</strong>.
             </p>
@@ -50,17 +51,17 @@
             }
 
             <div class="form-group">
-                <label class="form-label" for="invite-username">Username</label>
-                <input id="invite-username" class="input" @bind="_username" placeholder="e.g. maria.safety" />
+                <label class="form-label" for="invite-username">@L.T("redeemInvite.username")</label>
+                <input id="invite-username" class="input" @bind="_username" placeholder="@L.T("redeemInvite.eGMariaSafety")" />
             </div>
 
             <div class="form-group">
-                <label class="form-label" for="invite-display">Full Name</label>
+                <label class="form-label" for="invite-display">@L.T("redeemInvite.fullName")</label>
                 <input id="invite-display" class="input" @bind="_displayName" />
             </div>
 
             <div class="form-group">
-                <label class="form-label" for="invite-password">Password (min 8 characters)</label>
+                <label class="form-label" for="invite-password">@L.T("redeemInvite.passwordMin8Characters")</label>
                 <input id="invite-password" type="password" class="input" @bind="_password" />
             </div>
 

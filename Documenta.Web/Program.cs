@@ -40,6 +40,11 @@ if (!app.Environment.IsDevelopment())
 app.UseResponseCompression();
 app.UseBaselineSecurityHeaders();
 app.UseDocumentaRequestCorrelation();
+app.Use(async (http, next) =>
+{
+    Documenta.Web.Localization.LocaleResolver.Current = Documenta.Web.Localization.LocaleResolver.Resolve(http);
+    await next().ConfigureAwait(false);
+});
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();

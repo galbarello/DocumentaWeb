@@ -1,13 +1,14 @@
 @page "/events"
 @implements IDisposable
 @inject IDocumentReadStore ReadStore
+@inject IUiLocalizer L
 
-<PageTitle>Event Stream — Documenta</PageTitle>
+<PageTitle>@L.T("eventStream.eventStreamDocumenta")</PageTitle>
 
 <div class="page-header">
     <div>
-        <h1>Event Stream</h1>
-        <p class="muted">Live chronological audit log of every attributed, hash-chained domain event.</p>
+        <h1>@L.T("eventStream.eventStream")</h1>
+        <p class="muted">@L.T("eventStream.liveChronologicalAuditLog")</p>
     </div>
     <span class="version-badge">@FilteredEvents.Count of @_events.Count events</span>
 </div>
@@ -15,12 +16,12 @@
 <div class="toolbar">
     <input class="input search-input"
            type="search"
-           placeholder="Filter by actor, summary, payload, or aggregate ID..."
+           placeholder="@L.T("eventStream.filterByActorSummary")"
            @bind="_searchQuery"
            @bind:event="oninput" />
 
-    <select class="select u-w-auto" @bind="_typeFilter" aria-label="Filter by event type">
-        <option value="">All event types</option>
+    <select class="select u-w-auto" @bind="_typeFilter" aria-label="@L.T("eventStream.filterByEventType")">
+        <option value="">@L.T("eventStream.allEventTypes")</option>
         @foreach (var eventType in EventTypes)
         {
             <option value="@eventType">@eventType</option>
@@ -31,9 +32,9 @@
 @if (FilteredEvents.Count == 0)
 {
     <div class="empty-state">
-        <h3>No events recorded yet</h3>
-        <p class="muted">Create or edit a document to see immutable domain events stream in live.</p>
-        <a class="btn btn-primary" href="/">Go to Documents</a>
+        <h3>@L.T("eventStream.noEventsRecordedYet")</h3>
+        <p class="muted">@L.T("eventStream.createOrEditADocumentTo")</p>
+        <a class="btn btn-primary" href="/">@L.T("eventStream.goToDocuments")</a>
     </div>
 }
 else
@@ -67,7 +68,7 @@ else
                 </div>
                 <div class="event-meta">
                     <span>@ev.OccurredAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</span>
-                    <a href="/documents/@ev.AggregateId">Open document →</a>
+                    <a href="/documents/@ev.AggregateId">@L.T("eventStream.openDocument")</a>
                 </div>
 
                 @if (isExpanded)

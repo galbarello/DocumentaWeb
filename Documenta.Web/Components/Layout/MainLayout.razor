@@ -11,8 +11,8 @@
         <div class="brand">
             <div class="brand-mark">D</div>
             <div>
-                <div class="brand-title">Documenta</div>
-                <div class="brand-sub">CQRS &middot; Event Sourcing</div>
+                <div class="brand-title">@L.T("mainLayout.documenta")</div>
+                <div class="brand-sub">@L.T("mainLayout.cqrsEventSourcing")</div>
             </div>
         </div>
 
@@ -44,7 +44,7 @@
         </div>
 
         <div class="sidebar-footer">
-            <div class="storage-pill" title="Active event store backend">
+            <div class="storage-pill" title="@L.T("mainLayout.activeEventStoreBackend")">
                 <span class="dot @(StorageInfo.UsesMongo ? "dot-green" : "dot-amber")"></span>
                 <span>@StorageInfo.Mode</span>
             </div>
@@ -55,7 +55,7 @@
                         <option value="@option.Code" selected="@(option.Code == L.Language)">@L.T("locale.name." + option.Code)</option>
                     }
                 </select>
-                <button type="button" class="btn-icon" @onclick="ToggleThemeAsync" title="Toggle light/dark theme">
+                <button type="button" class="btn-icon" @onclick="ToggleThemeAsync" title="@L.T("mainLayout.toggleLightDarkTheme")">
                     @(_theme == "dark" ? "☀ Light" : "☾ Dark")
                 </button>
             </div>
@@ -69,7 +69,7 @@
 
 <div id="blazor-error-ui" data-nosnippet>
     An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
+    <a href="." class="reload">@L.T("mainLayout.reload")</a>
     <span class="dismiss">✕</span>
 </div>
 
