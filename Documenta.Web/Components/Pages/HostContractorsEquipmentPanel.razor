@@ -1,9 +1,10 @@
 @using System.Globalization
+@inject IUiLocalizer L
 
 <div class="panel">
     <div class="panel-header">
         <h2 class="panel-title">Equipment Assets (@EquipmentItems.Count)</h2>
-        <span class="muted u-text-xs">Live Clearance Posture, Maintenance Hold &amp; Emergency Waivers (&le;72h)</span>
+        <span class="muted u-text-xs">@L.T("hostContractorsEquipmentPanel.liveClearancePosture")</span>
     </div>
 
     @if (EquipmentItems.Count == 0)
@@ -29,7 +30,7 @@
                             <span class="badge @GetEquipmentStatusBadge(eq.Status)">@eq.Status</span>
                             @if (decision.UsedTemporaryWaiver)
                             {
-                                <span class="badge badge-draft">Waiver Active</span>
+                                <span class="badge badge-draft">@L.T("hostContractorsEquipmentPanel.waiverActive")</span>
                             }
                         </div>
                         <span class="version-badge">badge v@(eq.BadgeVersion)</span>
@@ -74,7 +75,7 @@
                     @if (activeWaivers.Count > 0)
                     {
                         <div class="u-subcard u-text-xs">
-                            <strong>Active Waivers:</strong>
+                            <strong>@L.T("hostContractorsEquipmentPanel.activeWaivers")</strong>
                             @foreach (var wv in activeWaivers)
                             {
                                 <div>
@@ -90,7 +91,7 @@
                         <div class="u-mt-auto-div">
                             <input class="input"
                                    aria-label="Status reason for @eq.Label"
-                                   placeholder="Status change reason..."
+                                   placeholder="@L.T("hostContractorsEquipmentPanel.statusChangeReason")"
                                    value="@statusReason"
                                    @onchange="e => StatusReasons[eq.Id] = e.Value?.ToString() ?? string.Empty" />
 
@@ -132,26 +133,26 @@
                                 <div class="u-subcard-stack">
                                     <div class="u-text-xs u-bold">Emergency Waiver (&le; 72h) for @eq.Label</div>
                                     <div>
-                                        <label class="form-label" for="eq-waiver-rule-@eq.Id">Rule Code</label>
+                                        <label class="form-label" for="eq-waiver-rule-@eq.Id">@L.T("hostContractorsEquipmentPanel.ruleCode")</label>
                                         <input id="eq-waiver-rule-@eq.Id"
                                                class="input"
                                                list="all-rule-codes"
                                                @bind="waiverDraft.RuleCode"
-                                               placeholder="e.g., LADDER-OPS-CERT" />
+                                               placeholder="@L.T("hostContractorsEquipmentPanel.eGLadderOpsCert")" />
                                     </div>
                                     <div>
-                                        <label class="form-label" for="eq-waiver-hours-@eq.Id">Duration (Hours, max 72)</label>
+                                        <label class="form-label" for="eq-waiver-hours-@eq.Id">@L.T("hostContractorsEquipmentPanel.durationHoursMax72")</label>
                                         <input id="eq-waiver-hours-@eq.Id"
                                                type="number"
                                                class="input"
                                                @bind="waiverDraft.DurationHours" />
                                     </div>
                                     <div>
-                                        <label class="form-label" for="eq-waiver-just-@eq.Id">Justification</label>
+                                        <label class="form-label" for="eq-waiver-just-@eq.Id">@L.T("hostContractorsEquipmentPanel.justification")</label>
                                         <input id="eq-waiver-just-@eq.Id"
                                                class="input"
                                                @bind="waiverDraft.Justification"
-                                               placeholder="Written emergency justification..." />
+                                               placeholder="@L.T("hostContractorsEquipmentPanel.writtenEmergency")" />
                                     </div>
                                     <div>
                                         <button type="button"

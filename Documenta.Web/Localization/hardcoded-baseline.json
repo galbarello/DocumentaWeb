@@ -1,25 +1,3 @@
 {
-  "files": {
-    "Documenta.Web/Components/App.razor": 1,
-    "Documenta.Web/Components/Layout/MainLayout.razor": 5,
-    "Documenta.Web/Components/Layout/NavMenu.razor": 1,
-    "Documenta.Web/Components/Pages/ContractorWallet.razor": 44,
-    "Documenta.Web/Components/Pages/DocumentDetail.razor": 43,
-    "Documenta.Web/Components/Pages/Error.razor": 4,
-    "Documenta.Web/Components/Pages/EventStream.razor": 10,
-    "Documenta.Web/Components/Pages/GateScan.razor": 53,
-    "Documenta.Web/Components/Pages/Home.razor": 24,
-    "Documenta.Web/Components/Pages/HostAiSettings.razor": 44,
-    "Documenta.Web/Components/Pages/HostContractors.razor": 64,
-    "Documenta.Web/Components/Pages/HostContractorsEquipmentPanel.razor": 9,
-    "Documenta.Web/Components/Pages/HostGateLogs.razor": 57,
-    "Documenta.Web/Components/Pages/HostPolicies.razor": 32,
-    "Documenta.Web/Components/Pages/HostProfiles.razor": 35,
-    "Documenta.Web/Components/Pages/HostReviews.razor": 37,
-    "Documenta.Web/Components/Pages/HostUsers.razor": 26,
-    "Documenta.Web/Components/Pages/Login.razor": 14,
-    "Documenta.Web/Components/Pages/RedeemInvite.razor": 12,
-    "Documenta.Web/Components/Pages/Status.razor": 33,
-    "Documenta.Web/Components/Routes.razor": 3
-  }
+  "files": {}
 }

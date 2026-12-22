@@ -25,20 +25,20 @@
 @if (!ActorService.IsAuthenticated)
 {
     <div class="alert alert-error" role="alert">
-        <span>Sign in as a Host Admin (<code>alice</code> or <code>admin</code>) to view or manage compliance risk profiles.</span>
+        <span>@L.T("hostProfiles.signInAsAHostAdmin")<code>@L.T("hostProfiles.alice")</code> or <code>@L.T("hostProfiles.admin")</code>@L.T("hostProfiles.toViewOrManageCompliance")</span>
         <a class="btn btn-sm btn-primary" href="/login">@L.T("auth.signin")</a>
     </div>
 }
 else if (!CanViewHostData)
 {
     <div class="alert alert-error" role="alert">
-        <span>Access denied: Host-wide reader or Host Admin permissions are required to view compliance risk profiles.</span>
+        <span>@L.T("hostProfiles.accessDeniedHostWideReader")</span>
     </div>
 }
 else if (!CanManageHost)
 {
     <div class="alert alert-error" role="alert">
-        <span>Read-only view: Host Admin or Platform Admin permissions are required to modify compliance profiles.</span>
+        <span>@L.T("hostProfiles.readOnlyViewHostAdminOr")</span>
     </div>
 }
 
@@ -77,7 +77,7 @@ else if (!CanManageHost)
                 <button type="button" class="btn btn-primary" @onclick='() => ProvisionCountryPackAsync("CL")' disabled="@_isBusy">
                     + Chile (F30 / F30-1 · Ley 20.123)
                 </button>
-                <select class="select" aria-label="LATAM country pack" @bind="_selectedCountryPack">
+                <select class="select" aria-label="@L.T("hostProfiles.latamCountryPack")" @bind="_selectedCountryPack">
                     @foreach (var pack in LatamCountryPackCatalog.GetAll())
                     {
                         <option value="@pack.CountryCode">@pack.CountryCode — @pack.CountryName (@pack.TaxIdLabel)</option>
@@ -91,21 +91,21 @@ else if (!CanManageHost)
 
         <div class="panel u-mb-20">
             <div class="panel-header">
-                <h2 class="panel-title">Create Risk Profile</h2>
+                <h2 class="panel-title">@L.T("hostProfiles.createRiskProfile")</h2>
                 <span class="muted u-text-xs">Tenant: @_tenantId</span>
             </div>
             <div class="u-grid-end">
                 <div class="form-group u-mb-0">
-                    <label class="form-label" for="new-profile-code">Profile Code</label>
-                    <input id="new-profile-code" class="input" @bind="_newCode" placeholder="e.g., confined-space" />
+                    <label class="form-label" for="new-profile-code">@L.T("hostProfiles.profileCode")</label>
+                    <input id="new-profile-code" class="input" @bind="_newCode" placeholder="@L.T("hostProfiles.eGConfinedSpace")" />
                 </div>
                 <div class="form-group u-mb-0">
-                    <label class="form-label" for="new-profile-name">Profile Name</label>
-                    <input id="new-profile-name" class="input" @bind="_newName" placeholder="e.g., Confined Space Entry" />
+                    <label class="form-label" for="new-profile-name">@L.T("hostProfiles.profileName")</label>
+                    <input id="new-profile-name" class="input" @bind="_newName" placeholder="@L.T("hostProfiles.eGConfinedSpaceEntry")" />
                 </div>
                 <div class="form-group u-mb-0">
-                    <label class="form-label" for="new-profile-desc">Description</label>
-                    <input id="new-profile-desc" class="input" @bind="_newDescription" placeholder="Mandatory training & atmospheric permit" />
+                    <label class="form-label" for="new-profile-desc">@L.T("hostProfiles.description")</label>
+                    <input id="new-profile-desc" class="input" @bind="_newDescription" placeholder="@L.T("hostProfiles.mandatoryTraining")" />
                 </div>
                 <div>
                     <button type="button" class="btn btn-primary" @onclick="CreateProfileAsync" disabled="@_isBusy">
@@ -119,8 +119,8 @@ else if (!CanManageHost)
     @if (_profiles.Count == 0)
     {
         <div class="empty-state">
-            <h2>No risk profiles configured</h2>
-            <p class="muted">Create a risk profile above, load a LATAM country pack, or load demo data from the <a href="/">GatePass Hub</a>.</p>
+            <h2>@L.T("hostProfiles.noRiskProfilesConfigured")</h2>
+            <p class="muted">@L.T("hostProfiles.createARiskProfileAbove") <a href="/">@L.T("hostProfiles.gatepassHub")</a>.</p>
         </div>
     }
     else
@@ -152,7 +152,7 @@ else if (!CanManageHost)
 
                     @if (profile.Rules.Count == 0)
                     {
-                        <p class="muted u-mt-0 u-mb-14">No rules attached to this profile yet.</p>
+                        <p class="muted u-mt-0 u-mb-14">@L.T("hostProfiles.noRulesAttachedToThis")</p>
                     }
                     else
                     {
@@ -160,15 +160,15 @@ else if (!CanManageHost)
                             <table class="audit-table">
                                 <thead>
                                     <tr>
-                                        <th>Rule Code</th>
-                                        <th>Display Name</th>
-                                        <th>Applies To</th>
-                                        <th>Periodicity</th>
-                                        <th>Warning Window</th>
-                                        <th>Mandatory</th>
+                                        <th>@L.T("hostProfiles.ruleCode")</th>
+                                        <th>@L.T("hostProfiles.displayName")</th>
+                                        <th>@L.T("hostProfiles.appliesTo")</th>
+                                        <th>@L.T("hostProfiles.periodicity")</th>
+                                        <th>@L.T("hostProfiles.warningWindow")</th>
+                                        <th>@L.T("hostProfiles.mandatory")</th>
                                         @if (CanManageHost)
                                         {
-                                            <th>Action</th>
+                                            <th>@L.T("hostProfiles.action")</th>
                                         }
                                     </tr>
                                 </thead>
@@ -206,23 +206,23 @@ else if (!CanManageHost)
                             <h3 class="u-mt-0 u-mb-10 u-text-sm u-bold">Add Rule to @profile.Code</h3>
                             <div class="u-grid-end-sm">
                                 <div>
-                                    <label class="form-label" for="rule-code-@profile.Id">Rule Code</label>
-                                    <input id="rule-code-@profile.Id" class="input" @bind="draft.RuleCode" placeholder="e.g., GAS-TEST-CERT" />
+                                    <label class="form-label" for="rule-code-@profile.Id">@L.T("hostProfiles.ruleCode")</label>
+                                    <input id="rule-code-@profile.Id" class="input" @bind="draft.RuleCode" placeholder="@L.T("hostProfiles.eGGasTestCert")" />
                                 </div>
                                 <div>
-                                    <label class="form-label" for="rule-name-@profile.Id">Display Name</label>
-                                    <input id="rule-name-@profile.Id" class="input" @bind="draft.DisplayName" placeholder="e.g., Gas Detector Calibration" />
+                                    <label class="form-label" for="rule-name-@profile.Id">@L.T("hostProfiles.displayName")</label>
+                                    <input id="rule-name-@profile.Id" class="input" @bind="draft.DisplayName" placeholder="@L.T("hostProfiles.eGGasDetectorCalibration")" />
                                 </div>
                                 <div>
-                                    <label class="form-label" for="rule-scope-@profile.Id">Applies To</label>
+                                    <label class="form-label" for="rule-scope-@profile.Id">@L.T("hostProfiles.appliesTo")</label>
                                     <select id="rule-scope-@profile.Id" class="select" @bind="draft.AppliesTo">
-                                        <option value="@RuleSubjectScope.ContractorOrg">ContractorOrg</option>
-                                        <option value="@RuleSubjectScope.Worker">Worker</option>
-                                        <option value="@RuleSubjectScope.Equipment">Equipment</option>
+                                        <option value="@RuleSubjectScope.ContractorOrg">@L.T("hostProfiles.contractororg")</option>
+                                        <option value="@RuleSubjectScope.Worker">@L.T("hostProfiles.worker")</option>
+                                        <option value="@RuleSubjectScope.Equipment">@L.T("hostProfiles.equipment")</option>
                                     </select>
                                 </div>
                                 <div>
-                                    <label class="form-label" for="rule-period-@profile.Id">Periodicity</label>
+                                    <label class="form-label" for="rule-period-@profile.Id">@L.T("hostProfiles.periodicity")</label>
                                     <select id="rule-period-@profile.Id" class="select" @bind="draft.Periodicity">
                                         <option value="@RulePeriodicity.FixedOrAnnual">@L.T("latam.period.annual")</option>
                                         <option value="@RulePeriodicity.MonthlyRolling">@L.T("latam.period.monthly")</option>
@@ -230,7 +230,7 @@ else if (!CanManageHost)
                                     </select>
                                 </div>
                                 <div>
-                                    <label class="form-label" for="rule-warn-@profile.Id">Warning Days</label>
+                                    <label class="form-label" for="rule-warn-@profile.Id">@L.T("hostProfiles.warningDays")</label>
                                     <input id="rule-warn-@profile.Id" type="number" class="input" @bind="draft.WarningDaysBeforeExpiry" />
                                 </div>
                                 <div class="u-row-wrap-md u-pb-sm">

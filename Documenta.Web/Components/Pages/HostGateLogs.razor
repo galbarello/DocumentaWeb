@@ -3,12 +3,13 @@
 @inherits GatePassComponentBase
 @inject GateCheckService GateCheckService
 @inject IGatePassReadStore GatePassStore
+@inject IUiLocalizer L
 
-<PageTitle>Gate Logs &amp; Muster — Documenta GatePass</PageTitle>
+<PageTitle>@L.T("hostGateLogs.gateLogsMusterDocumenta")</PageTitle>
 
 <div class="page-header">
     <div>
-        <h1>Gate Entry/Exit Audit Logs &amp; Live Muster</h1>
+        <h1>@L.T("hostGateLogs.gateEntryExitAuditLogsLive")</h1>
         <p class="muted">
             Tenant <strong>@_tenantId</strong> &middot;
             Tamper-evident SHA-256 hash-chained door audit trail, offline sync discrepancy reconciliation, and live on-site muster roster.
@@ -17,26 +18,26 @@
     <div class="header-actions">
         @if (ActorService.IsAuthenticated && IsAuthorized)
         {
-            <a class="btn btn-sm" href="/api/v1/tenants/@_tenantId/exports/gate-logs.csv" download>Export Gate Logs CSV</a>
-            <a class="btn btn-sm" href="/api/v1/tenants/@_tenantId/exports/muster.csv" download>Export Muster CSV</a>
-            <a class="btn btn-sm btn-primary" href="/api/v1/tenants/@_tenantId/exports/audit-bundle.zip" download>Audit Bundle (.zip)</a>
+            <a class="btn btn-sm" href="/api/v1/tenants/@_tenantId/exports/gate-logs.csv" download>@L.T("hostGateLogs.exportGateLogsCsv")</a>
+            <a class="btn btn-sm" href="/api/v1/tenants/@_tenantId/exports/muster.csv" download>@L.T("hostGateLogs.exportMusterCsv")</a>
+            <a class="btn btn-sm btn-primary" href="/api/v1/tenants/@_tenantId/exports/audit-bundle.zip" download>@L.T("hostGateLogs.auditBundleZip")</a>
         }
-        <a class="btn" href="/">GatePass Hub</a>
-        <a class="btn" href="/status">System Health</a>
+        <a class="btn" href="/">@L.T("hostGateLogs.gatepassHub")</a>
+        <a class="btn" href="/status">@L.T("hostGateLogs.systemHealth")</a>
     </div>
 </div>
 
 @if (!ActorService.IsAuthenticated)
 {
     <div class="alert alert-error" role="alert">
-        <span>Sign in with a Host Admin, Compliance Reviewer, Gate Controller, or Auditor account to inspect tenant gate logs and on-site muster data.</span>
-        <a class="btn btn-sm btn-primary" href="/login">Sign In</a>
+        <span>@L.T("hostGateLogs.signInWithAHostAdmin")</span>
+        <a class="btn btn-sm btn-primary" href="/login">@L.T("hostGateLogs.signIn")</a>
     </div>
 }
 else if (!IsAuthorized)
 {
     <div class="alert alert-error" role="alert">
-        <span>Access denied: Host-wide reader permissions (Host Admin, Compliance Reviewer, Gate Controller, Auditor, or Platform Admin) are required to view tenant gate logs.</span>
+        <span>@L.T("hostGateLogs.accessDeniedHostWideReader")</span>
     </div>
 }
 else
@@ -55,69 +56,69 @@ else
         {
             <div class="alert alert-success" role="status">
                 <span>
-                    <strong>SHA-256 Gate Chain Verified:</strong>
+                    <strong>@L.T("hostGateLogs.sha256GateChainVerified")</strong>
                     @_logsResponse.TotalLogsReturned.ToString(CultureInfo.InvariantCulture) log entry/entries inspected with zero compromised events.
                 </span>
-                <a href="/status">Verify Full SHA-256 Audit Chain &rarr;</a>
+                <a href="/status">@L.T("hostGateLogs.verifyFullSha256AuditChain")</a>
             </div>
         }
         else
         {
             <div class="alert alert-error" role="alert">
                 <span>
-                    <strong>SHA-256 Gate Chain Compromised:</strong>
+                    <strong>@L.T("hostGateLogs.sha256GateChainCompromised")</strong>
                     @_logsResponse.CompromisedGateEvents.Count.ToString(CultureInfo.InvariantCulture) compromised gate event(s) detected!
                 </span>
-                <a href="/status">Verify Full SHA-256 Audit Chain &rarr;</a>
+                <a href="/status">@L.T("hostGateLogs.verifyFullSha256AuditChain")</a>
             </div>
         }
     }
 
     <div class="panel u-mb-20">
         <div class="panel-header">
-            <h2 class="panel-title">Audit Log Filters</h2>
+            <h2 class="panel-title">@L.T("hostGateLogs.auditLogFilters")</h2>
             <button type="button" class="btn btn-sm btn-primary" @onclick="RefreshAsync" disabled="@_isBusy">
                 @(_isBusy ? "Refreshing..." : "Refresh Logs & Muster")
             </button>
         </div>
         <div class="u-grid-end-sm">
             <div>
-                <label class="form-label" for="log-site-filter">Site ID</label>
+                <label class="form-label" for="log-site-filter">@L.T("hostGateLogs.siteId")</label>
                 <input id="log-site-filter"
                        class="input"
                        list="known-sites-list"
-                       placeholder="All sites (e.g., plant-north)"
+                       placeholder="@L.T("hostGateLogs.allSitesEGPlantNorth")"
                        @bind="_siteFilter"
                        @bind:after="RefreshAsync" />
             </div>
             <div>
-                <label class="form-label" for="log-dir-filter">Direction</label>
+                <label class="form-label" for="log-dir-filter">@L.T("hostGateLogs.direction")</label>
                 <select id="log-dir-filter"
                         class="select"
                         @bind="_directionFilter"
                         @bind:after="RefreshAsync">
-                    <option value="">All Directions</option>
-                    <option value="Entry">Entry</option>
-                    <option value="Exit">Exit</option>
+                    <option value="">@L.T("hostGateLogs.allDirections")</option>
+                    <option value="Entry">@L.T("hostGateLogs.entry")</option>
+                    <option value="Exit">@L.T("hostGateLogs.exit")</option>
                 </select>
             </div>
             <div>
-                <label class="form-label" for="log-scope-filter">Subject Scope</label>
+                <label class="form-label" for="log-scope-filter">@L.T("hostGateLogs.subjectScope")</label>
                 <select id="log-scope-filter"
                         class="select"
                         @bind="_scopeFilter"
                         @bind:after="RefreshAsync">
-                    <option value="">All Scopes</option>
-                    <option value="Worker">Worker</option>
-                    <option value="Equipment">Equipment</option>
+                    <option value="">@L.T("hostGateLogs.allScopes")</option>
+                    <option value="Worker">@L.T("hostGateLogs.worker")</option>
+                    <option value="Equipment">@L.T("hostGateLogs.equipment")</option>
                 </select>
             </div>
             <div>
-                <label class="form-label" for="log-search-filter">Search Subject / Org / Gate</label>
+                <label class="form-label" for="log-search-filter">@L.T("hostGateLogs.searchSubjectOrgGate")</label>
                 <input id="log-search-filter"
                        type="search"
                        class="input"
-                       placeholder="Name, ID, org, or gate..."
+                       placeholder="@L.T("hostGateLogs.nameIdOrgOrGate")"
                        @bind="_searchQuery"
                        @bind:event="oninput" />
             </div>
@@ -126,7 +127,7 @@ else
 
     <div class="panel u-mb-20">
         <div class="panel-header">
-            <h2 class="panel-title">Live On-Site Muster List</h2>
+            <h2 class="panel-title">@L.T("hostGateLogs.liveOnSiteMusterList")</h2>
             <span class="muted u-text-xs">
                 @if (_musterResponse is not null)
                 {
@@ -137,24 +138,24 @@ else
 
         @if (_musterResponse is not null)
         {
-            <section class="stats-grid" aria-label="On-site muster counts">
+            <section class="stats-grid" aria-label="@L.T("hostGateLogs.onSiteMusterCounts")">
                 <div class="stat-card">
-                    <div class="stat-label">Total On-Site</div>
+                    <div class="stat-label">@L.T("hostGateLogs.totalOnSite")</div>
                     <div class="stat-value">@_musterResponse.TotalOnSite</div>
                 </div>
                 <div class="stat-card">
-                    <div class="stat-label">Workers On-Site</div>
+                    <div class="stat-label">@L.T("hostGateLogs.workersOnSite")</div>
                     <div class="stat-value">@_musterResponse.WorkersOnSite</div>
                 </div>
                 <div class="stat-card">
-                    <div class="stat-label">Equipment On-Site</div>
+                    <div class="stat-label">@L.T("hostGateLogs.equipmentOnSite")</div>
                     <div class="stat-value">@_musterResponse.EquipmentOnSite</div>
                 </div>
             </section>
 
             @if (FilteredMusterEntries.Count == 0)
             {
-                <p class="muted u-m-0">No subjects currently inside the selected perimeter.</p>
+                <p class="muted u-m-0">@L.T("hostGateLogs.noSubjectsCurrentlyInside")</p>
             }
             else
             {
@@ -162,14 +163,14 @@ else
                     <table class="audit-table">
                         <thead>
                             <tr>
-                                <th>Subject</th>
-                                <th>Scope</th>
-                                <th>Contractor Org</th>
-                                <th>Site</th>
-                                <th>Entry Gate</th>
-                                <th>Checked In (UTC)</th>
-                                <th>Badge</th>
-                                <th>Flags</th>
+                                <th>@L.T("hostGateLogs.subject")</th>
+                                <th>@L.T("hostGateLogs.scope")</th>
+                                <th>@L.T("hostGateLogs.contractorOrg")</th>
+                                <th>@L.T("hostGateLogs.site")</th>
+                                <th>@L.T("hostGateLogs.entryGate")</th>
+                                <th>@L.T("hostGateLogs.checkedInUtc")</th>
+                                <th>@L.T("hostGateLogs.badge")</th>
+                                <th>@L.T("hostGateLogs.flags")</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -189,7 +190,7 @@ else
                                     <td>
                                         @if (entry.HasDiscrepancy)
                                         {
-                                            <span class="badge badge-overdue">Discrepancy</span>
+                                            <span class="badge badge-overdue">@L.T("hostGateLogs.discrepancy")</span>
                                             @if (entry.DiscrepancyReasons.Count > 0)
                                             {
                                                 <div class="muted u-text-xxs u-mt-xs">
@@ -199,7 +200,7 @@ else
                                         }
                                         else
                                         {
-                                            <span class="badge badge-published">Verified</span>
+                                            <span class="badge badge-published">@L.T("hostGateLogs.verified")</span>
                                         }
                                     </td>
                                 </tr>
@@ -214,12 +215,12 @@ else
     <div class="panel">
         <div class="panel-header">
             <h2 class="panel-title">Gate Entry / Exit Audit Log (@FilteredLogs.Count)</h2>
-            <span class="muted u-text-xs">Immutable event-sourced gate checks</span>
+            <span class="muted u-text-xs">@L.T("hostGateLogs.immutableEventSourcedGate")</span>
         </div>
 
         @if (FilteredLogs.Count == 0)
         {
-            <p class="muted u-m-0">No gate check records match the current filters.</p>
+            <p class="muted u-m-0">@L.T("hostGateLogs.noGateCheckRecordsMatchThe")</p>
         }
         else
         {
@@ -227,16 +228,16 @@ else
                 <table class="audit-table">
                     <thead>
                         <tr>
-                            <th>Checked At (UTC)</th>
-                            <th>Site / Gate</th>
-                            <th>Direction</th>
-                            <th>Subject</th>
-                            <th>Contractor Org</th>
-                            <th>Outcome</th>
-                            <th>Sync / Discrepancy</th>
-                            <th>Deficiencies</th>
-                            <th>Checked By</th>
-                            <th>Chain</th>
+                            <th>@L.T("hostGateLogs.checkedAtUtc")</th>
+                            <th>@L.T("hostGateLogs.siteGate")</th>
+                            <th>@L.T("hostGateLogs.direction")</th>
+                            <th>@L.T("hostGateLogs.subject")</th>
+                            <th>@L.T("hostGateLogs.contractorOrg")</th>
+                            <th>@L.T("hostGateLogs.outcome")</th>
+                            <th>@L.T("hostGateLogs.syncDiscrepancy")</th>
+                            <th>@L.T("hostGateLogs.deficiencies")</th>
+                            <th>@L.T("hostGateLogs.checkedBy")</th>
+                            <th>@L.T("hostGateLogs.chain")</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -265,12 +266,12 @@ else
                                     }
                                     else
                                     {
-                                        <span class="badge badge-archived">Online</span>
+                                        <span class="badge badge-archived">@L.T("hostGateLogs.online")</span>
                                     }
                                     @if (log.HasDiscrepancy)
                                     {
                                         <div class="u-mt-xs">
-                                            <span class="badge badge-overdue">Discrepancy</span>
+                                            <span class="badge badge-overdue">@L.T("hostGateLogs.discrepancy")</span>
                                             @foreach (var reason in log.DiscrepancyReasons)
                                             {
                                                 <div class="u-text-xxs u-text-danger u-mt-xs">@reason</div>

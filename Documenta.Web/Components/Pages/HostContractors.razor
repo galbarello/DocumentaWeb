@@ -4,40 +4,41 @@
 @inject IGatePassReadStore GatePassStore
 @inject ClearanceEvaluator ClearanceEvaluator
 @inject ISender Sender
+@inject IUiLocalizer L
 
-<PageTitle>Contractors &amp; Waivers — Documenta GatePass</PageTitle>
+<PageTitle>@L.T("hostContractors.contractorsWaivers")</PageTitle>
 
 <div class="page-header">
     <div>
-        <h1>Contractors, Workforce &amp; Emergency Waivers</h1>
+        <h1>@L.T("hostContractors.contractorsWorkforce")</h1>
         <p class="muted">
             Tenant <strong>@_tenantId</strong> &middot;
             Onboard contractor companies and solo independents, inspect live clearance posture, suspend/reinstate access, and issue time-boxed (&le;72h) waivers.
         </p>
     </div>
     <div class="header-actions">
-        <a class="btn" href="/">GatePass Hub</a>
-        <a class="btn" href="/host/profiles">Risk Profiles</a>
+        <a class="btn" href="/">@L.T("hostContractors.gatepassHub")</a>
+        <a class="btn" href="/host/profiles">@L.T("hostContractors.riskProfiles")</a>
     </div>
 </div>
 
 @if (!ActorService.IsAuthenticated)
 {
     <div class="alert alert-error" role="alert">
-        <span>Sign in as a Host Admin (<code>alice</code> or <code>admin</code>) to view contractors, onboard companies, or grant emergency waivers.</span>
-        <a class="btn btn-sm btn-primary" href="/login">Sign In</a>
+        <span>@L.T("hostContractors.signInAsAHostAdmin")<code>@L.T("hostContractors.alice")</code> or <code>@L.T("hostContractors.admin")</code>@L.T("hostContractors.toViewContractorsOnboard")</span>
+        <a class="btn btn-sm btn-primary" href="/login">@L.T("hostContractors.signIn")</a>
     </div>
 }
 else if (!CanViewHostData)
 {
     <div class="alert alert-error" role="alert">
-        <span>Access denied: Host-wide reader permissions are required to view contractor organizations, workforce rosters, and waivers.</span>
+        <span>@L.T("hostContractors.accessDeniedHostWideReader")</span>
     </div>
 }
 else if (!CanManageHost && !CanReviewCompliance)
 {
     <div class="alert alert-error" role="alert">
-        <span>Read-only view: Host Admin permissions are required for onboarding and waivers; Host Compliance Reviewer or Host Admin is required for status changes.</span>
+        <span>@L.T("hostContractors.readOnlyViewHostAdmin")</span>
     </div>
 }
 
@@ -63,8 +64,8 @@ else if (!CanManageHost && !CanReviewCompliance)
 {
     <div class="panel u-mb-20">
         <div class="panel-header u-wrap">
-            <h2 class="panel-title">Onboarding &amp; Registration</h2>
-            <div class="filter-pills" role="tablist" aria-label="Onboarding forms">
+            <h2 class="panel-title">@L.T("hostContractors.onboardingRegistration")</h2>
+            <div class="filter-pills" role="tablist" aria-label="@L.T("hostContractors.onboardingForms")">
                 <button type="button"
                         role="tab"
                         aria-selected="@(_activeTab == OnboardingTab.Company)"
@@ -100,27 +101,27 @@ else if (!CanManageHost && !CanReviewCompliance)
         {
             <div class="u-grid-auto">
                 <div>
-                    <label class="form-label" for="org-slug">Organization Slug ID</label>
-                    <input id="org-slug" class="input" @bind="_orgSlug" placeholder="e.g., titan-rigging" />
+                    <label class="form-label" for="org-slug">@L.T("hostContractors.organizationSlugId")</label>
+                    <input id="org-slug" class="input" @bind="_orgSlug" placeholder="@L.T("hostContractors.eGTitanRigging")" />
                 </div>
                 <div>
-                    <label class="form-label" for="org-name">Company Legal Name</label>
-                    <input id="org-name" class="input" @bind="_orgName" placeholder="e.g., Titan Rigging Corp" />
+                    <label class="form-label" for="org-name">@L.T("hostContractors.companyLegalName")</label>
+                    <input id="org-name" class="input" @bind="_orgName" placeholder="@L.T("hostContractors.eGTitanRiggingCorp")" />
                 </div>
                 <div>
-                    <label class="form-label" for="org-tax">Tax ID</label>
-                    <input id="org-tax" class="input" @bind="_orgTaxId" placeholder="e.g., TAX-30-99887766-2" />
+                    <label class="form-label" for="org-tax">@L.T("hostContractors.taxId")</label>
+                    <input id="org-tax" class="input" @bind="_orgTaxId" placeholder="@L.T("hostContractors.eGTax30998877662")" />
                 </div>
                 <div>
-                    <label class="form-label" for="org-sites">Allowed Site IDs (comma-separated)</label>
-                    <input id="org-sites" class="input" @bind="_orgSites" placeholder="plant-north, plant-south" />
+                    <label class="form-label" for="org-sites">@L.T("hostContractors.allowedSiteIdsComma")</label>
+                    <input id="org-sites" class="input" @bind="_orgSites" placeholder="@L.T("hostContractors.plantNorthPlantSouth")" />
                 </div>
                 <div>
-                    <label class="form-label" for="org-start">Contract Start (UTC)</label>
+                    <label class="form-label" for="org-start">@L.T("hostContractors.contractStartUtc")</label>
                     <input id="org-start" type="date" class="input" @bind="_orgStartDate" />
                 </div>
                 <div>
-                    <label class="form-label" for="org-end">Contract End (UTC)</label>
+                    <label class="form-label" for="org-end">@L.T("hostContractors.contractEndUtc")</label>
                     <input id="org-end" type="date" class="input" @bind="_orgEndDate" />
                 </div>
             </div>
@@ -134,31 +135,31 @@ else if (!CanManageHost && !CanReviewCompliance)
         {
             <div class="u-grid-auto">
                 <div>
-                    <label class="form-label" for="solo-slug">Solo Slug ID</label>
-                    <input id="solo-slug" class="input" @bind="_soloSlug" placeholder="e.g., solo-vega" />
+                    <label class="form-label" for="solo-slug">@L.T("hostContractors.soloSlugId")</label>
+                    <input id="solo-slug" class="input" @bind="_soloSlug" placeholder="@L.T("hostContractors.eGSoloVega")" />
                 </div>
                 <div>
-                    <label class="form-label" for="solo-name">Full Name</label>
-                    <input id="solo-name" class="input" @bind="_soloFullName" placeholder="e.g., Laura Vega (Independent)" />
+                    <label class="form-label" for="solo-name">@L.T("hostContractors.fullName")</label>
+                    <input id="solo-name" class="input" @bind="_soloFullName" placeholder="@L.T("hostContractors.eGLauraVegaIndependent")" />
                 </div>
                 <div>
-                    <label class="form-label" for="solo-tax">Tax ID</label>
-                    <input id="solo-tax" class="input" @bind="_soloTaxId" placeholder="e.g., TAX-27-44556677-8" />
+                    <label class="form-label" for="solo-tax">@L.T("hostContractors.taxId")</label>
+                    <input id="solo-tax" class="input" @bind="_soloTaxId" placeholder="@L.T("hostContractors.eGTax27445566778")" />
                 </div>
                 <div>
-                    <label class="form-label" for="solo-doc">Document Number</label>
-                    <input id="solo-doc" class="input" @bind="_soloDocNumber" placeholder="e.g., ID-44556677" />
+                    <label class="form-label" for="solo-doc">@L.T("hostContractors.documentNumber")</label>
+                    <input id="solo-doc" class="input" @bind="_soloDocNumber" placeholder="@L.T("hostContractors.eGId44556677")" />
                 </div>
                 <div>
-                    <label class="form-label" for="solo-sites">Allowed Site IDs (comma-separated)</label>
-                    <input id="solo-sites" class="input" @bind="_soloSites" placeholder="plant-north" />
+                    <label class="form-label" for="solo-sites">@L.T("hostContractors.allowedSiteIdsComma")</label>
+                    <input id="solo-sites" class="input" @bind="_soloSites" placeholder="@L.T("hostContractors.plantNorth")" />
                 </div>
                 <div>
-                    <label class="form-label" for="solo-start">Contract Start (UTC)</label>
+                    <label class="form-label" for="solo-start">@L.T("hostContractors.contractStartUtc")</label>
                     <input id="solo-start" type="date" class="input" @bind="_soloStartDate" />
                 </div>
                 <div>
-                    <label class="form-label" for="solo-end">Contract End (UTC)</label>
+                    <label class="form-label" for="solo-end">@L.T("hostContractors.contractEndUtc")</label>
                     <input id="solo-end" type="date" class="input" @bind="_soloEndDate" />
                 </div>
             </div>
@@ -166,7 +167,7 @@ else if (!CanManageHost && !CanReviewCompliance)
             @if (_profiles.Count > 0)
             {
                 <div class="u-mt-md">
-                    <span class="form-label">Assigned Compliance Profiles</span>
+                    <span class="form-label">@L.T("hostContractors.assignedComplianceProfiles")</span>
                     <div class="tag-list">
                         @foreach (var profile in _profiles)
                         {
@@ -192,9 +193,9 @@ else if (!CanManageHost && !CanReviewCompliance)
         {
             <div class="u-grid-auto">
                 <div>
-                    <label class="form-label" for="worker-org">Contractor Organization</label>
+                    <label class="form-label" for="worker-org">@L.T("hostContractors.contractorOrganization")</label>
                     <select id="worker-org" class="select" @bind="_workerOrgId">
-                        <option value="">Select contractor org...</option>
+                        <option value="">@L.T("hostContractors.selectContractorOrg")</option>
                         @foreach (var org in _orgs)
                         {
                             <option value="@org.ContractorOrgId">@org.Name (@org.ContractorOrgId)</option>
@@ -202,19 +203,19 @@ else if (!CanManageHost && !CanReviewCompliance)
                     </select>
                 </div>
                 <div>
-                    <label class="form-label" for="worker-name">Full Name</label>
-                    <input id="worker-name" class="input" @bind="_workerFullName" placeholder="e.g., Roberto Silva" />
+                    <label class="form-label" for="worker-name">@L.T("hostContractors.fullName")</label>
+                    <input id="worker-name" class="input" @bind="_workerFullName" placeholder="@L.T("hostContractors.eGRobertoSilva")" />
                 </div>
                 <div>
-                    <label class="form-label" for="worker-doc">Document Number</label>
-                    <input id="worker-doc" class="input" @bind="_workerDocNumber" placeholder="e.g., ID-90112233" />
+                    <label class="form-label" for="worker-doc">@L.T("hostContractors.documentNumber")</label>
+                    <input id="worker-doc" class="input" @bind="_workerDocNumber" placeholder="@L.T("hostContractors.eGId90112233")" />
                 </div>
             </div>
 
             @if (_profiles.Count > 0)
             {
                 <div class="u-mt-md">
-                    <span class="form-label">Assigned Compliance Profiles</span>
+                    <span class="form-label">@L.T("hostContractors.assignedComplianceProfiles")</span>
                     <div class="tag-list">
                         @foreach (var profile in _profiles)
                         {
@@ -240,9 +241,9 @@ else if (!CanManageHost && !CanReviewCompliance)
         {
             <div class="u-grid-auto">
                 <div>
-                    <label class="form-label" for="eq-org">Contractor Organization</label>
+                    <label class="form-label" for="eq-org">@L.T("hostContractors.contractorOrganization")</label>
                     <select id="eq-org" class="select" @bind="_eqOrgId">
-                        <option value="">Select contractor org...</option>
+                        <option value="">@L.T("hostContractors.selectContractorOrg")</option>
                         @foreach (var org in _orgs)
                         {
                             <option value="@org.ContractorOrgId">@org.Name (@org.ContractorOrgId)</option>
@@ -250,23 +251,23 @@ else if (!CanManageHost && !CanReviewCompliance)
                     </select>
                 </div>
                 <div>
-                    <label class="form-label" for="eq-category">Asset Category</label>
-                    <input id="eq-category" class="input" @bind="_eqCategory" placeholder="e.g., Automated Ladder" />
+                    <label class="form-label" for="eq-category">@L.T("hostContractors.assetCategory")</label>
+                    <input id="eq-category" class="input" @bind="_eqCategory" placeholder="@L.T("hostContractors.eGAutomatedLadder")" />
                 </div>
                 <div>
-                    <label class="form-label" for="eq-serial">Serial Number</label>
-                    <input id="eq-serial" class="input" @bind="_eqSerialNumber" placeholder="e.g., SN-LAD-9001" />
+                    <label class="form-label" for="eq-serial">@L.T("hostContractors.serialNumber")</label>
+                    <input id="eq-serial" class="input" @bind="_eqSerialNumber" placeholder="@L.T("hostContractors.eGSnLad9001")" />
                 </div>
                 <div>
-                    <label class="form-label" for="eq-label">Display Label</label>
-                    <input id="eq-label" class="input" @bind="_eqLabel" placeholder="e.g., Automated Ladder #L-90" />
+                    <label class="form-label" for="eq-label">@L.T("hostContractors.displayLabel")</label>
+                    <input id="eq-label" class="input" @bind="_eqLabel" placeholder="@L.T("hostContractors.eGAutomatedLadderL90")" />
                 </div>
             </div>
 
             @if (_profiles.Count > 0)
             {
                 <div class="u-mt-md">
-                    <span class="form-label">Assigned Compliance Profiles</span>
+                    <span class="form-label">@L.T("hostContractors.assignedComplianceProfiles")</span>
                     <div class="tag-list">
                         @foreach (var profile in _profiles)
                         {
@@ -294,7 +295,7 @@ else if (!CanManageHost && !CanReviewCompliance)
 <div class="panel u-mb-20">
     <div class="panel-header">
         <h2 class="panel-title">Contractor Organizations (@_orgs.Count)</h2>
-        <span class="muted u-text-xs">Companies &amp; Independent / Solo Contractors</span>
+        <span class="muted u-text-xs">@L.T("hostContractors.companiesIndependentSolo")</span>
     </div>
 
     @if (_orgs.Count == 0)
@@ -313,7 +314,7 @@ else if (!CanManageHost && !CanReviewCompliance)
                             <span class="badge @GetSubjectStatusBadge(org.Status)">@org.Status</span>
                             @if (org.IsIndependent)
                             {
-                                <span class="badge badge-inreview">Solo</span>
+                                <span class="badge badge-inreview">@L.T("hostContractors.solo")</span>
                             }
                         </div>
                         <span class="version-badge">v@(org.Version)</span>
@@ -346,7 +347,7 @@ else if (!CanManageHost && !CanReviewCompliance)
                         <div class="u-mt-auto-div">
                             <input class="input"
                                    aria-label="Status reason for @org.ContractorOrgId"
-                                   placeholder="Reason for status change..."
+                                   placeholder="@L.T("hostContractors.reasonForStatusChange")"
                                    value="@reason"
                                    @onchange="e => _orgStatusReasons[org.Id] = e.Value?.ToString() ?? string.Empty" />
                             <div class="header-actions">
@@ -380,7 +381,7 @@ else if (!CanManageHost && !CanReviewCompliance)
 <div class="panel u-mb-20">
     <div class="panel-header">
         <h2 class="panel-title">Workers &amp; Solo Personnel (@_workers.Count)</h2>
-        <span class="muted u-text-xs">Live Clearance Posture, Status Controls &amp; Emergency Waivers (&le;72h)</span>
+        <span class="muted u-text-xs">@L.T("hostContractors.liveClearancePostureStatus")</span>
     </div>
 
     @if (_workers.Count == 0)
@@ -406,7 +407,7 @@ else if (!CanManageHost && !CanReviewCompliance)
                             <span class="badge @GetSubjectStatusBadge(w.Status)">@w.Status</span>
                             @if (decision.UsedTemporaryWaiver)
                             {
-                                <span class="badge badge-draft">Waiver Active</span>
+                                <span class="badge badge-draft">@L.T("hostContractors.waiverActive")</span>
                             }
                         </div>
                         <span class="version-badge">badge v@(w.BadgeVersion)</span>
@@ -451,7 +452,7 @@ else if (!CanManageHost && !CanReviewCompliance)
                     @if (activeWaivers.Count > 0)
                     {
                         <div class="u-subcard u-text-xs">
-                            <strong>Active Waivers:</strong>
+                            <strong>@L.T("hostContractors.activeWaivers")</strong>
                             @foreach (var wv in activeWaivers)
                             {
                                 <div>
@@ -467,7 +468,7 @@ else if (!CanManageHost && !CanReviewCompliance)
                         <div class="u-mt-auto-div">
                             <input class="input"
                                    aria-label="Status reason for @w.FullName"
-                                   placeholder="Status change reason..."
+                                   placeholder="@L.T("hostContractors.statusChangeReason")"
                                    value="@statusReason"
                                    @onchange="e => _workerStatusReasons[w.Id] = e.Value?.ToString() ?? string.Empty" />
 
@@ -509,26 +510,26 @@ else if (!CanManageHost && !CanReviewCompliance)
                                 <div class="u-subcard-stack">
                                     <div class="u-text-xs u-bold">Emergency Waiver (&le; 72h) for @w.FullName</div>
                                     <div>
-                                        <label class="form-label" for="worker-waiver-rule-@w.Id">Rule Code</label>
+                                        <label class="form-label" for="worker-waiver-rule-@w.Id">@L.T("hostContractors.ruleCode")</label>
                                         <input id="worker-waiver-rule-@w.Id"
                                                class="input"
                                                list="all-rule-codes"
                                                @bind="waiverDraft.RuleCode"
-                                               placeholder="e.g., WORK-AT-HEIGHT-INS" />
+                                               placeholder="@L.T("hostContractors.eGWorkAtHeightIns")" />
                                     </div>
                                     <div>
-                                        <label class="form-label" for="worker-waiver-hours-@w.Id">Duration (Hours, max 72)</label>
+                                        <label class="form-label" for="worker-waiver-hours-@w.Id">@L.T("hostContractors.durationHoursMax72")</label>
                                         <input id="worker-waiver-hours-@w.Id"
                                                type="number"
                                                class="input"
                                                @bind="waiverDraft.DurationHours" />
                                     </div>
                                     <div>
-                                        <label class="form-label" for="worker-waiver-just-@w.Id">Justification</label>
+                                        <label class="form-label" for="worker-waiver-just-@w.Id">@L.T("hostContractors.justification")</label>
                                         <input id="worker-waiver-just-@w.Id"
                                                class="input"
                                                @bind="waiverDraft.Justification"
-                                               placeholder="Written emergency justification..." />
+                                               placeholder="@L.T("hostContractors.writtenEmergency")" />
                                     </div>
                                     <div>
                                         <button type="button"

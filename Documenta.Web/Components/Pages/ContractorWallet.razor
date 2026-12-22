@@ -10,8 +10,9 @@
 @inject GateQrRenderer QrRenderer
 @inject ISender Sender
 @inject IJSRuntime JS
+@inject IUiLocalizer L
 
-<PageTitle>Contractor Wallet — Documenta GatePass</PageTitle>
+<PageTitle>@L.T("contractorWallet.contractorWalletDocumenta")</PageTitle>
 
 <div class="wallet-page"
      data-gp-offline-controller="contractor-wallet"
@@ -19,7 +20,7 @@
      data-gp-subject-id="@(_selectedWorker?.Id.ToString() ?? string.Empty)">
     <div class="page-header">
         <div>
-            <h1>Contractor Digital Wallet</h1>
+            <h1>@L.T("contractorWallet.contractorDigitalWallet")</h1>
             <p class="muted">
                 Tenant <strong>@_tenantId</strong> &middot;
                 Signed ES256 QR access badges, expiry countdowns, mobile evidence upload, and equipment stickers.
@@ -34,7 +35,7 @@
             }
             @if (!ActorService.IsAuthenticated)
             {
-                <a class="btn btn-primary" href="/login">Sign In</a>
+                <a class="btn btn-primary" href="/login">@L.T("contractorWallet.signIn")</a>
             }
         </div>
     </div>
@@ -43,7 +44,7 @@
     {
         <div class="alert alert-success" role="status">
             <span>@_feedbackMessage</span>
-            <button type="button" class="btn-icon" @onclick="() => _feedbackMessage = null" aria-label="Dismiss status">✕</button>
+            <button type="button" class="btn-icon" @onclick="() => _feedbackMessage = null" aria-label="@L.T("contractorWallet.dismissStatus")">✕</button>
         </div>
     }
 
@@ -51,7 +52,7 @@
     {
         <div class="alert alert-error" role="alert">
             <span>@_errorMessage</span>
-            <button type="button" class="btn-icon" @onclick="() => _errorMessage = null" aria-label="Dismiss error">✕</button>
+            <button type="button" class="btn-icon" @onclick="() => _errorMessage = null" aria-label="@L.T("contractorWallet.dismissError")">✕</button>
         </div>
     }
 
@@ -59,20 +60,20 @@
     {
         <div class="alert alert-error" role="alert">
             <div>
-                <strong>Contractor or Host Admin sign-in required.</strong>
-                Sign in as <code>worker1</code>, <code>solo1</code>, <code>contractor1</code>, or <code>alice</code> to view digital QR badges and upload credentials.
+                <strong>@L.T("contractorWallet.contractorOrHostAdminSign")</strong>
+                Sign in as <code>@L.T("contractorWallet.worker1")</code>, <code>@L.T("contractorWallet.solo1")</code>, <code>@L.T("contractorWallet.contractor1")</code>, or <code>@L.T("contractorWallet.alice")</code> to view digital QR badges and upload credentials.
             </div>
-            <a class="btn btn-sm btn-primary" href="/login">Sign In</a>
+            <a class="btn btn-sm btn-primary" href="/login">@L.T("contractorWallet.signIn")</a>
         </div>
     }
     else if (_orgs.Count == 0)
     {
         <div class="empty-state">
-            <h2>No contractor organizations found</h2>
+            <h2>@L.T("contractorWallet.noContractorOrganizations")</h2>
             <p class="muted">
                 Load the GatePass demo data on the Hub or register a contractor organization to view digital badges and compliance checklists.
             </p>
-            <a class="btn btn-primary" href="/">Open GatePass Hub</a>
+            <a class="btn btn-primary" href="/">@L.T("contractorWallet.openGatepassHub")</a>
         </div>
     }
     else
@@ -82,7 +83,7 @@
                 @if (IsHostViewer && _orgs.Count > 1)
                 {
                     <div class="inline-form">
-                        <label class="form-label u-m-0" for="wallet-org-select">Organization:</label>
+                        <label class="form-label u-m-0" for="wallet-org-select">@L.T("contractorWallet.organization")</label>
                         <select id="wallet-org-select"
                                 class="select u-min-w-220"
                                 value="@_selectedOrgId"
@@ -103,14 +104,14 @@
                     </span>
                     @if (_selectedOrg.IsIndependent)
                     {
-                        <span class="badge badge-inreview">Solo / Independent</span>
+                        <span class="badge badge-inreview">@L.T("contractorWallet.soloIndependent")</span>
                     }
                 }
 
                 @if (_orgWorkers.Count > 1)
                 {
                     <div class="inline-form">
-                        <label class="form-label u-m-0" for="wallet-worker-select">Worker:</label>
+                        <label class="form-label u-m-0" for="wallet-worker-select">@L.T("contractorWallet.worker")</label>
                         <select id="wallet-worker-select"
                                 class="select u-min-w-200"
                                 value="@(_selectedWorker?.Id.ToString() ?? string.Empty)"
@@ -141,7 +142,7 @@
         <div class="split-pane">
             <div class="panel">
                 <div class="panel-header">
-                    <h2 class="panel-title">Digital QR Access Badge</h2>
+                    <h2 class="panel-title">@L.T("contractorWallet.digitalQrAccessBadge")</h2>
                     @if (_selectedWorker is not null)
                     {
                         <span class="version-badge">v@(_selectedWorker.BadgeVersion.ToString(CultureInfo.InvariantCulture))</span>
@@ -152,7 +153,7 @@
                     @if (_selectedWorker is null)
                     {
                         <div class="empty-state u-p-empty">
-                            <h3>No worker profile in this organization</h3>
+                            <h3>@L.T("contractorWallet.noWorkerProfileInThis")</h3>
                             <p class="muted u-mb-0">Register a worker under @_selectedOrg?.Name to issue a personal QR badge.</p>
                         </div>
                     }
@@ -173,7 +174,7 @@
                             </div>
 
                             <div class="u-row-center u-mb-md">
-                                <div class="qr-svg-wrap" aria-label="Signed ES256 QR SVG Badge">
+                                <div class="qr-svg-wrap" aria-label="@L.T("contractorWallet.signedEs256QrSvgBadge")">
                                     @((MarkupString)_workerQrSvg)
                                 </div>
                                 <img class="u-qr-thumb" src="/api/v1/tenants/@_tenantId/workers/@_selectedWorker.Id/qr.png"
@@ -212,7 +213,7 @@
                     else if (_workerDecision is not null)
                     {
                         <div class="verdict-card verdict-denied">
-                            <div class="verdict-status">BADGE LOCKED</div>
+                            <div class="verdict-status">@L.T("contractorWallet.badgeLocked")</div>
                             <div class="verdict-meta">
                                 <strong>@_selectedWorker.FullName</strong>
                                 <span class="muted"> (@_selectedWorker.ContractorOrgId)</span>
@@ -238,14 +239,14 @@
 
             <div class="panel">
                 <div class="panel-header">
-                    <h2 class="panel-title">Upload Renewed Evidence</h2>
-                    <span class="badge badge-inreview">PDF / Image (&le; 10 MB)</span>
+                    <h2 class="panel-title">@L.T("contractorWallet.uploadRenewedEvidence")</h2>
+                    <span class="badge badge-inreview">@L.T("contractorWallet.pdfImage10Mb")</span>
                 </div>
 
                 @if (_selectedOrg is not null)
                 {
                     <div class="form-group">
-                        <label class="form-label" for="wallet-upload-scope">Subject Scope</label>
+                        <label class="form-label" for="wallet-upload-scope">@L.T("contractorWallet.subjectScope")</label>
                         <select id="wallet-upload-scope"
                                 class="select"
                                 value="@_uploadScope"
@@ -258,7 +259,7 @@
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label" for="wallet-upload-subject">Subject</label>
+                        <label class="form-label" for="wallet-upload-subject">@L.T("contractorWallet.subject")</label>
                         @if (_uploadScope == RuleSubjectScope.ContractorOrg)
                         {
                             <input id="wallet-upload-subject"
@@ -287,12 +288,12 @@
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label" for="wallet-rule-code-input">Compliance Rule Code</label>
+                        <label class="form-label" for="wallet-rule-code-input">@L.T("contractorWallet.complianceRuleCode")</label>
                         <input id="wallet-rule-code-input"
                                list="wallet-rule-codes"
                                class="input"
                                @bind="_uploadRuleCode"
-                               placeholder="e.g. WORK-AT-HEIGHT-INS" />
+                               placeholder="@L.T("contractorWallet.eGWorkAtHeightIns")" />
                         <datalist id="wallet-rule-codes">
                             @foreach (var rule in AvailableRulesForUploadScope)
                             {
@@ -302,26 +303,26 @@
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label" for="wallet-policy-input">Policy / Certificate Number</label>
+                        <label class="form-label" for="wallet-policy-input">@L.T("contractorWallet.policyCertificateNumber")</label>
                         <input id="wallet-policy-input"
                                class="input"
                                @bind="_uploadPolicyNumber"
-                               placeholder="e.g. POL-WH-2026-01" />
+                               placeholder="@L.T("contractorWallet.eGPolWh202601")" />
                     </div>
 
                     <div class="stats-grid u-grid-auto-sm u-mb-14">
                         <div class="form-group u-mb-0">
-                            <label class="form-label" for="wallet-issued-input">Issued Date (UTC)</label>
+                            <label class="form-label" for="wallet-issued-input">@L.T("contractorWallet.issuedDateUtc")</label>
                             <input id="wallet-issued-input" type="date" class="input" @bind="_uploadIssuedDate" />
                         </div>
                         <div class="form-group u-mb-0">
-                            <label class="form-label" for="wallet-expires-input">Expires Date (optional)</label>
+                            <label class="form-label" for="wallet-expires-input">@L.T("contractorWallet.expiresDateOptional")</label>
                             <input id="wallet-expires-input" type="date" class="input" @bind="_uploadExpiresDate" />
                         </div>
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label" for="wallet-evidence-file">Certificate File (Camera or Document)</label>
+                        <label class="form-label" for="wallet-evidence-file">@L.T("contractorWallet.certificateFileCameraOr")</label>
                         <input id="wallet-evidence-file"
                                type="file"
                                class="input"
@@ -358,11 +359,11 @@
                         <table class="audit-table">
                             <thead>
                                 <tr>
-                                    <th>Rule</th>
-                                    <th>Scope</th>
-                                    <th>Status</th>
-                                    <th>Expiry Countdown</th>
-                                    <th>Evidence / Policy</th>
+                                    <th>@L.T("contractorWallet.rule")</th>
+                                    <th>@L.T("contractorWallet.scope")</th>
+                                    <th>@L.T("contractorWallet.status")</th>
+                                    <th>@L.T("contractorWallet.expiryCountdown")</th>
+                                    <th>@L.T("contractorWallet.evidencePolicy")</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -378,7 +379,7 @@
                                             <span class="badge @GetCredentialStatusBadgeClass(item.StatusText)">@item.StatusText</span>
                                             @if (item.HasActiveWaiver)
                                             {
-                                                <span class="badge badge-draft u-ml-xs">Waiver Active</span>
+                                                <span class="badge badge-draft u-ml-xs">@L.T("contractorWallet.waiverActive")</span>
                                             }
                                         </td>
                                         <td>@item.CountdownText</td>
@@ -393,7 +394,7 @@
                                             }
                                             else
                                             {
-                                                <span class="muted">None uploaded</span>
+                                                <span class="muted">@L.T("contractorWallet.noneUploaded")</span>
                                             }
                                         </td>
                                     </tr>
@@ -433,14 +434,14 @@
                                     }
                                     else
                                     {
-                                        <span>Not yet acknowledged</span>
+                                        <span>@L.T("contractorWallet.notYetAcknowledged")</span>
                                     }
                                 </div>
                             </div>
                             <div class="u-row">
                                 @if (isUpToDate)
                                 {
-                                    <span class="badge badge-published">Acknowledged</span>
+                                    <span class="badge badge-published">@L.T("contractorWallet.acknowledged")</span>
                                 }
                                 else
                                 {
@@ -528,7 +529,7 @@
                             }
                             <div class="u-mt-md u-divider-top u-text-left u-text-xs">
                                 <div class="u-row-between u-mb-xs">
-                                    <strong>Daily Pre-Use Safety Check</strong>
+                                    <strong>@L.T("contractorWallet.dailyPreUseSafetyCheck")</strong>
                                     @if (eq.Equipment.LastPreUseCheckUtc is not null)
                                     {
                                         <span class="badge @(eq.Equipment.LastPreUseCheckPassed == true ? "badge-published" : "badge-overdue")">
@@ -538,15 +539,15 @@
                                 </div>
                                 <label class="u-check-row">
                                     <input type="checkbox" @bind="checkDraft.HydraulicsOk" />
-                                    <span>Hydraulics &amp; Structure OK (Critical)</span>
+                                    <span>@L.T("contractorWallet.hydraulicsStructureOk")</span>
                                 </label>
                                 <label class="u-check-row">
                                     <input type="checkbox" @bind="checkDraft.BrakesOk" />
-                                    <span>Brakes &amp; Stabilizers OK (Critical)</span>
+                                    <span>@L.T("contractorWallet.brakesStabilizersOk")</span>
                                 </label>
                                 <label class="u-check-row u-mb-sm">
                                     <input type="checkbox" @bind="checkDraft.EmergencyStopOk" />
-                                    <span>Emergency Stop &amp; Guards OK (Critical)</span>
+                                    <span>@L.T("contractorWallet.emergencyStopGuardsOk")</span>
                                 </label>
                                 <button type="button"
                                         class="btn btn-sm u-w-full"

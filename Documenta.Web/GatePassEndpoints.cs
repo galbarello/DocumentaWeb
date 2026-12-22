@@ -173,28 +173,28 @@ internal static partial class GatePassEndpoints
         catch (DomainError ex) when (ex.Name == "tenant-forbidden")
         {
             DocumentaTelemetry.SecurityDenied.Add(1, new KeyValuePair<string, object?>("code", ex.Name));
-            return Results.Json(new { Code = ex.Name, Error = ex.Message }, statusCode: StatusCodes.Status403Forbidden);
+            return Results.Json(new { Code = ex.Name, Error = Localization.DomainErrorLocalizer.Localize(ex.Name, ex.Message) }, statusCode: StatusCodes.Status403Forbidden);
         }
         catch (DomainError ex) when (ex.Name == "alert-not-found")
         {
-            return Results.NotFound(new { Code = ex.Name, Error = ex.Message });
+            return Results.NotFound(new { Code = ex.Name, Error = Localization.DomainErrorLocalizer.Localize(ex.Name, ex.Message) });
         }
         catch (DomainError ex) when (ex.Name is "four-eyes-violation" or "clearance-denied")
         {
             DocumentaTelemetry.SecurityDenied.Add(1, new KeyValuePair<string, object?>("code", ex.Name));
-            return Results.Json(new { Code = ex.Name, Error = ex.Message }, statusCode: StatusCodes.Status409Conflict);
+            return Results.Json(new { Code = ex.Name, Error = Localization.DomainErrorLocalizer.Localize(ex.Name, ex.Message) }, statusCode: StatusCodes.Status409Conflict);
         }
         catch (DomainError ex)
         {
-            return Results.BadRequest(new { Code = ex.Name, Error = ex.Message });
+            return Results.BadRequest(new { Code = ex.Name, Error = Localization.DomainErrorLocalizer.Localize(ex.Name, ex.Message) });
         }
         catch (AggregateNotFoundException ex)
         {
-            return Results.NotFound(new { Code = "not-found", Error = ex.Message });
+            return Results.NotFound(new { Code = "not-found", Error = Localization.DomainErrorLocalizer.Localize("not-found", ex.Message) });
         }
         catch (ConcurrencyException ex)
         {
-            return Results.Json(new { Code = "concurrency-conflict", Error = ex.Message }, statusCode: StatusCodes.Status409Conflict);
+            return Results.Json(new { Code = "concurrency-conflict", Error = Localization.DomainErrorLocalizer.Localize("concurrency-conflict", ex.Message) }, statusCode: StatusCodes.Status409Conflict);
         }
     }
 

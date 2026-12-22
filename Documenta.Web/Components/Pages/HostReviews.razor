@@ -10,49 +10,49 @@
 @inject IUiLocalizer L
 @inject IServiceProvider Services
 
-<PageTitle>Review Inbox — Documenta GatePass</PageTitle>
+<PageTitle>@L.T("hostReviews.reviewInboxDocumenta")</PageTitle>
 
 <div class="page-header">
     <div>
-        <h1>Compliance Review Inbox</h1>
+        <h1>@L.T("hostReviews.complianceReviewInbox")</h1>
         <p class="muted">
             Tenant <strong>@_tenantId</strong> &middot;
-            Four-eyes compliance verification (<code>Submitter &ne; Approver</code>), evidence inspection, and credential revocation.
+            Four-eyes compliance verification (<code>@L.T("hostReviews.submitterApprover")</code>), evidence inspection, and credential revocation.
         </p>
     </div>
     <div class="header-actions">
         @if (_activeAiConfig is not null)
         {
-            <span class="badge badge-inreview" title="Active AI Pre-Verification Provider">
+            <span class="badge badge-inreview" title="@L.T("hostReviews.activeAiPreVerification")">
                 AI: @_activeAiConfig.Provider (@(_activeAiConfig.Model ?? TenantAiConfigService.DefaultModelFor(_activeAiConfig.Provider)))
             </span>
         }
         @if (ActorService.IsAuthenticated && ActorService.TenantActor.CanManageHostTenant(_tenantId))
         {
-            <a class="btn" href="/host/ai">Configure BYOAI</a>
+            <a class="btn" href="/host/ai">@L.T("hostReviews.configureByoai")</a>
         }
-        <a class="btn" href="/">GatePass Hub</a>
-        <a class="btn" href="/host/contractors">Contractors &amp; Waivers</a>
+        <a class="btn" href="/">@L.T("hostReviews.gatepassHub")</a>
+        <a class="btn" href="/host/contractors">@L.T("hostReviews.contractorsWaivers")</a>
     </div>
 </div>
 
 @if (!ActorService.IsAuthenticated)
 {
     <div class="alert alert-error" role="alert">
-        <span>Sign in as a Host Compliance Reviewer (<code>bob</code>) or Host Admin (<code>alice</code> / <code>admin</code>) to view or review credentials.</span>
-        <a class="btn btn-sm btn-primary" href="/login">Sign In</a>
+        <span>@L.T("hostReviews.signInAsAHostCompliance")<code>@L.T("hostReviews.bob")</code>@L.T("hostReviews.orHostAdmin")<code>@L.T("hostReviews.alice")</code> / <code>@L.T("hostReviews.admin")</code>@L.T("hostReviews.toViewOrReviewCredentials")</span>
+        <a class="btn btn-sm btn-primary" href="/login">@L.T("hostReviews.signIn")</a>
     </div>
 }
 else if (!CanViewHostData)
 {
     <div class="alert alert-error" role="alert">
-        <span>Access denied: Host Compliance Reviewer or Host-wide reader permissions are required to view the compliance review inbox.</span>
+        <span>@L.T("hostReviews.accessDeniedHostCompliance")</span>
     </div>
 }
 else if (!CanReview)
 {
     <div class="alert alert-error" role="alert">
-        <span>Read-only view: Host Compliance Reviewer or Host Admin role is required to approve, reject, or revoke credentials.</span>
+        <span>@L.T("hostReviews.readOnlyViewHostCompliance")</span>
     </div>
 }
 
@@ -134,7 +134,7 @@ else if (!CanReview)
     }
 
     <div class="toolbar">
-        <div class="filter-pills" role="group" aria-label="Filter credentials by status">
+        <div class="filter-pills" role="group" aria-label="@L.T("hostReviews.filterCredentialsByStatus")">
             <button type="button"
                     class="pill @(_statusFilter == CredentialStatus.Submitted ? "active" : "")"
                     @onclick="() => _statusFilter = CredentialStatus.Submitted">
@@ -166,15 +166,15 @@ else if (!CanReview)
     @if (FilteredCredentials.Count == 0)
     {
         <div class="empty-state">
-            <h2>No credentials in this queue</h2>
+            <h2>@L.T("hostReviews.noCredentialsInThisQueue")</h2>
             <p class="muted">
                 @if (_statusFilter == CredentialStatus.Submitted)
                 {
-                    <span>All submitted compliance evidence has been reviewed.</span>
+                    <span>@L.T("hostReviews.allSubmittedCompliance")</span>
                 }
                 else
                 {
-                    <span>No credentials match the selected status filter.</span>
+                    <span>@L.T("hostReviews.noCredentialsMatchThe")</span>
                 }
             </p>
         </div>
@@ -201,7 +201,7 @@ else if (!CanReview)
                             <span class="muted">(@cred.ContractorOrgId)</span>
                             @if (isSelfSubmitted)
                             {
-                                <span class="badge badge-draft">Self-submitted</span>
+                                <span class="badge badge-draft">@L.T("hostReviews.selfSubmitted")</span>
                             }
                         </div>
                         <div class="u-row">
@@ -214,10 +214,10 @@ else if (!CanReview)
                     </div>
 
                     <div class="u-row-wrap-md u-mb-md u-text-sm">
-                        <span>File: <code>@cred.FileName</code></span>
+                        <span>@L.T("hostReviews.file") <code>@cred.FileName</code></span>
                         @if (!string.IsNullOrWhiteSpace(cred.PolicyNumber))
                         {
-                            <span>Policy: <strong>@cred.PolicyNumber</strong></span>
+                            <span>@L.T("hostReviews.policy") <strong>@cred.PolicyNumber</strong></span>
                         }
                         <span>Issued: @cred.IssuedAtUtc.ToUniversalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</span>
                         <span>
@@ -226,7 +226,7 @@ else if (!CanReview)
                                 ? cred.ExpiresAtUtc.Value.ToUniversalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
                                 : "No expiry")
                         </span>
-                        <span title="@cred.Sha256Hex">SHA-256: <code class="hash-code">@shortHash</code></span>
+                        <span title="@cred.Sha256Hex">@L.T("hostReviews.sha256") <code class="hash-code">@shortHash</code></span>
                         <a class="btn btn-sm"
                            href="/api/v1/tenants/@_tenantId/evidence/@cred.StorageKey"
                            target="_blank"
@@ -244,7 +244,7 @@ else if (!CanReview)
                         }
                         @if (isSeedFile)
                         {
-                            <span class="muted u-text-xs">(seeded demo metadata — not uploaded to blob storage)</span>
+                            <span class="muted u-text-xs">@L.T("hostReviews.seededDemoMetadataNot")</span>
                         }
                     </div>
 
@@ -252,20 +252,20 @@ else if (!CanReview)
                     {
                         <div class="u-subcard u-mb-md u-text-xs">
                             <div class="u-row-wrap u-mb-xs">
-                                <strong>AI Pre-Verification Assistant</strong>
+                                <strong>@L.T("hostReviews.aiPreVerificationAssistant")</strong>
                                 <span class="badge badge-inreview">@ai.Provider</span>
                                 <span class="badge badge-archived">Confidence: @((int)Math.Round(ai.ConfidenceScore * 100))%</span>
                                 @if (!string.IsNullOrWhiteSpace(ai.ExtractedPolicyNumber))
                                 {
-                                    <span>Extracted Policy: <code>@ai.ExtractedPolicyNumber</code></span>
+                                    <span>@L.T("hostReviews.extractedPolicy") <code>@ai.ExtractedPolicyNumber</code></span>
                                 }
                                 @if (!string.IsNullOrWhiteSpace(ai.ExtractedTaxId))
                                 {
-                                    <span>Tax ID: <code>@ai.ExtractedTaxId</code></span>
+                                    <span>@L.T("hostReviews.taxId") <code>@ai.ExtractedTaxId</code></span>
                                 }
                                 @if (ai.ExtractedExpiresAtUtc is not null)
                                 {
-                                    <span>Extracted Expiry: <strong>@ai.ExtractedExpiresAtUtc.Value.ToUniversalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</strong></span>
+                                    <span>@L.T("hostReviews.extractedExpiry") <strong>@ai.ExtractedExpiresAtUtc.Value.ToUniversalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</strong></span>
                                 }
                             </div>
                             <div class="muted">@ai.Summary</div>
@@ -291,7 +291,7 @@ else if (!CanReview)
                         <div class="u-subcard u-mb-md u-text-xs">
                             @if (!string.IsNullOrWhiteSpace(cred.ReviewedByDisplayName))
                             {
-                                <span>Reviewed by <strong>@cred.ReviewedByDisplayName</strong></span>
+                                <span>@L.T("hostReviews.reviewedBy") <strong>@cred.ReviewedByDisplayName</strong></span>
                             }
                             @if (!string.IsNullOrWhiteSpace(cred.ReviewNotes))
                             {
@@ -304,25 +304,25 @@ else if (!CanReview)
                     {
                         <div class="u-grid-end u-divider-top">
                             <div>
-                                <label class="form-label" for="verify-exp-@cred.Id">Verified Expiry Date (blank = none)</label>
+                                <label class="form-label" for="verify-exp-@cred.Id">@L.T("hostReviews.verifiedExpiryDateBlank")</label>
                                 <input id="verify-exp-@cred.Id"
                                        type="date"
                                        class="input"
                                        @bind="draft.VerifiedExpiresAt" />
                             </div>
                             <div>
-                                <label class="form-label" for="approve-notes-@cred.Id">Approval Notes (optional)</label>
+                                <label class="form-label" for="approve-notes-@cred.Id">@L.T("hostReviews.approvalNotesOptional")</label>
                                 <input id="approve-notes-@cred.Id"
                                        class="input"
                                        @bind="draft.Notes"
-                                       placeholder="Verified against policy & issuer..." />
+                                       placeholder="@L.T("hostReviews.verifiedAgainstPolicy")" />
                             </div>
                             <div>
-                                <label class="form-label" for="reject-reason-@cred.Id">Rejection Reason (mandatory to reject)</label>
+                                <label class="form-label" for="reject-reason-@cred.Id">@L.T("hostReviews.rejectionReasonMandatoryTo")</label>
                                 <input id="reject-reason-@cred.Id"
                                        class="input"
                                        @bind="draft.Reason"
-                                       placeholder="Reason if rejecting..." />
+                                       placeholder="@L.T("hostReviews.reasonIfRejecting")" />
                             </div>
                             <div class="header-actions">
                                 <button type="button"
@@ -344,11 +344,11 @@ else if (!CanReview)
                     {
                         <div class="u-row-end u-divider-top">
                             <div class="u-flex-1-lg">
-                                <label class="form-label" for="revoke-reason-@cred.Id">Revocation Reason (mandatory)</label>
+                                <label class="form-label" for="revoke-reason-@cred.Id">@L.T("hostReviews.revocationReasonMandatory")</label>
                                 <input id="revoke-reason-@cred.Id"
                                        class="input"
                                        @bind="draft.Reason"
-                                       placeholder="Reason for revoking approved credential..." />
+                                       placeholder="@L.T("hostReviews.reasonForRevokingApproved")" />
                             </div>
                             <button type="button"
                                     class="btn btn-danger"
