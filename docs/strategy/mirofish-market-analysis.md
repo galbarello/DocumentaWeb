@@ -1,7 +1,7 @@
 # MiroFish Multi-Agent Swarm Market Analysis — DocumentaWeb (Documenta GatePass)
 
-> **Engine Methodology:** MiroFish Multi-Agent Swarm Simulation (`ReportAgent` Synthesis — Rounds 1–6 + Live Persona Interviews)  
-> **Date:** `2026-12-21` · **Baseline Product:** [PRD v3.2](../PRD.md) · [Pan-LATAM Strategy](latam-expansion-plan.md) · [Solopreneur Heavy-AI OpEx Plan](../finops/solopreneur-heavy-ai-operating-plan.md)
+> **Engine Methodology:** MiroFish Multi-Agent Swarm Simulation (`ReportAgent` Synthesis — Rounds 1–6 + **v2 Post-PR #38 Re-Simulation Rounds 7–10**)  
+> **Date:** `2026-12-23` *(v1: `2026-12-21`)* · **Baseline Product:** [PRD v3.4](../PRD.md) · [Pan-LATAM Strategy](latam-expansion-plan.md) · [Solopreneur Heavy-AI OpEx Plan](../finops/solopreneur-heavy-ai-operating-plan.md)
 
 ---
 
@@ -119,3 +119,45 @@ xychart-beta
 | **P1 (Security)** | **Pull `ADR-0024` ClamAV Malware Scanning forward + "Sensitive PII Link-Only" WhatsApp toggle** + **Automated Container SBOM/CVE Scan (Trivy/Syft) in CI** | Unlocks Mining CISOs & *Ley 25.326* / *Ley 21.719* / `LGPD` (`D`: `+25 → +68`) | Ahead of Wave 2 (`L3`) |
 | **P1 (Finance)** | **Pre-built AP Templates (Tango / Softland CSV + SAP/TOTVS REST adapter) + Local-Currency Official-FX Invoicing (`dLocal` / local partner CUIT)** | Neutralizes Incumbent ERP bundling & FX friction (`C`, `E`) | Wave 1–2 (`L3`) |
 | **P2 (Field & BR)** | **"Garita-in-a-Box" (`\$150` rugged PWA scanner kit)**, Tier-2 subcontractor chains (`ParentContractorOrgId`), and native Brazil *eSocial* XML + `sa-east-1` residency | Unlocks Tier-1 mines (`A`) & Wave 3 Brazil (`WeHandle`/`Bernhoeft`) | Wave 2–3 (`L4`) |
+
+---
+
+## 7. MiroFish v2 Re-Simulation — Post-PR #38 (`origin/master da8523b`, Rounds 7–10)
+
+After shipping **PR #35 (`ADR-0029` 1-Tap 72h Emergency Waiver)**, **PR #36 (`ADR-0024` ClamAV `INSTREAM` + Sensitive PII Link-Only + Trivy/Syft SBOM/CVE)**, **PR #37 (Marketing/Docs sync)**, and **PR #38 (LOC PR 2: `0` hardcoded Razor literals, `581` keys, `100% es/pt-BR`, `DomainErrorLocalizer`)**, we re-ran `/grill-me` and a 3-cohort MiroFish v2 swarm simulation grounded in the actual `da8523b` codebase.
+
+### 7.1 Updated Sentiment Scorecard (R6 Baseline → Post-PR #38 / R10)
+
+| Stakeholder Cohort | R6 Baseline | Post-PR #38 (R10) | Delta | Primary Driver |
+|---|---:|---:|---:|---|
+| **A. Plant HSE & Ops** | `+82` | **`+88`** | **`+6`** | Shipped `waiver:72h` queue (`/host/reviews`), `0` English error leaks (`581` keys) |
+| **B. Subcontractors & Gate Guards** | `+78` | **`+89`** | **`+11`** | 1-tap `waiver:72h` / `waiver:skip` WhatsApp buttons + localized `DomainErrorLocalizer` |
+| **C. CFO & Procurement** | `+58` | **`+75`** | **`+17`** | Managed OCR on Growth (`\$499`), Tango/Softland AP templates + Legal Audit Pack rebuttal |
+| **D. Mining CISOs & Legal** | `+68` | **`+81`** | **`+13`** | Fail-closed ClamAV `INSTREAM`, Sensitive PII Link-Only / Air-Gap, Trivy/Syft SBOM |
+| **E. Legacy BPO Incumbents** | `-62` | **`-76`** | **`-14`** | Losing Finance sticky layer (AP holds) + Broker channel poaching |
+| **F. HSE & ART Channel Brokers** | `+85` *(R6: `+90`)* | **`+92`** | **`+7`** | 48h zero-IT onboarding (`\$149.70/mo` recurring per Growth plant) with pilot caps |
+
+### 7.2 Codebase-Verified Gap Audit (`origin/master da8523b`)
+
+| Commercial / GTM Requirement (`/grill-me`) | Status in `da8523b` | Shipped Primitives | Remaining Code / Artifact Gap |
+|---|---|---|---|
+| **1-Tap 72h Waiver + ClamAV + PII Link-Only + SBOM + LOC PR 2** | **100% Shipped** | `EmergencyWaiverEscalationService`, `ClamAvMalwareScanner`, `TenantPrivacyPolicy`, `ci-security-scan.sh`, `DomainErrorLocalizer` (`0` Razor literals) | None — verified across 224 unit/bUnit + 8 E2E phases |
+| **Platform-Managed Gemini Flash OCR on `\$499` Growth** | **Partial** | `TenantAiConfigService.ResolveEffectiveAsync` + `PluggableDocumentPreVerifier.AnalyzeWithGeminiAsync` | `appsettings.json` defaults `Provider` to `"Local"`; no platform-managed Gemini Flash fallback without tenant key |
+| **30-Day Shadow-Mode Pilot Quotas (`<= 25` contractors, `200` WhatsApp conv/mo)** | **Missing** | `AiTokenOptimizer.IsOverMonthlyBudget` (LLM token budget only) | Needs tenant pilot TTL + `<= 25` subject cap + `200` WhatsApp conv/mo hard guard in `WhatsAppIngestService` |
+| **Pre-built Tango / Softland / SAP AP-Hold Templates** | **Missing** | `PaymentClearanceEvaluator` + JSON `GET /payment-clearance` | Needs turnkey CSV export templates & SAP/Tango/Softland field mappings |
+| **1-Click Legal Audit Pack (Art. 30 LCT / Ley 20.123)** | **Partial** | `GET /exports/audit-bundle.zip` (`manifest.sha256`, `events.json`, `gate-logs.json`, `evidence/*`) | Needs dedicated `/legal-audit-pack` endpoint with period clearance history + human-readable cover sheet |
+| **Pluricentric Dialect Deltas (`es-AR` / `es-CL`)** | **Skeleton** | `es.json` (`581` keys), `es-AR.json` (`1` key), `es-CL.json` (`0` keys) | Populate regional *voseo* (`es-AR`) & Chilean (`es-CL`) deltas (`LOC PR 3`) |
+| **External Commercial Gates** | **Pending** | Internal Trivy SBOM/CVE + `ci-local.sh` | Independent 3rd-party Pentest (Mining Tier-1), 7-day 3G field pilot, local CUIT/RUT billing (`dLocal`/partner) |
+
+### 7.3 Unit Economics Stress-Test (`\$499` Growth Managed OCR + 30-Day Shadow Pilot)
+- **Growth (`\$499/mo`, `5` sites, `750` subjects, `2,500` docs/mo at `50%` Tier-0 `\$0` + `50%` Gemini 2.5 Flash, `1,500` WhatsApp utility convs):**
+  - Managed OCR COGS: **`-\$1.25/mo`** (`<= \$2.50` worst-case raw images)
+  - WhatsApp Cloud API (`1,500` convs `@ \$0.025`): **`-\$37.50/mo`**
+  - Infra/S3/ClamAV share + Stripe/dLocal (`3.4%`): **`-\$28.97/mo`**
+  - **Net Contribution Margin:** **`+\$431.28/mo` (`86.4%`) Direct** | **`+\$281.58/mo` (`56.4%`) via `30%` Broker** (`2` Growth tenants cover the `\$552/mo` Stage-0 OpEx).
+- **30-Day Shadow-Mode Pilot (`<= 25` contractors, `200` WhatsApp conv cap):** `~\$3.80` typical / **`\$7.75` worst-case COGS per pilot**. Profitable and safe from abuse **only** when the `200`-conv / `25`-contractor / `30`-day hard kill-switch is enforced in code (preventing `30+` squatted pilots from adding `+42%` OpEx).
+
+### 7.4 Reprioritized Next Sprint (Post-PR #38)
+1. **Next Engineering PR (Wave 1 Deal-Closer Pack):** Platform-managed Gemini Flash OCR default (with `MonthlyTokenBudget` → `Tier-0` fallback) + hard-enforced 30-day Shadow-Mode Pilot quotas (`<= 25` contractors, `200` WhatsApp conv/mo) + **Tango/Softland CSV AP-hold export templates** + **1-click Legal Audit Pack** (`audit-bundle.zip` cover sheet + clearance history).
+2. **Next Commercial / Security Artifacts:** Run 7-day Neuquén/Calama 3G field pilot, commission independent 3rd-party Pentest for Tier-1 mining procurement, and finalize local CUIT/RUT billing via Broker/MoR.
+3. **Follow-On Engineering:** `LOC PR 3` (`es-AR` / `es-CL` dialect deltas + Gemini/Qwen bake-off once keys provided) → `LATAM Phase L3` (Mexico, Colombia, Peru).

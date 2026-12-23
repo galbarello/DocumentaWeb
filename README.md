@@ -77,7 +77,7 @@ See [docs/marketing/google-vids-process.md](docs/marketing/google-vids-process.m
 
 ## Documentation
 
-- **Product Requirements Document (PRD v3.3):** [docs/PRD.md](docs/PRD.md)
+- **Product Requirements Document (PRD v3.4):** [docs/PRD.md](docs/PRD.md)
 - **Automated Localization Pipeline Spec:** [docs/i18n/localization-pipeline.md](docs/i18n/localization-pipeline.md)
 - **Pan-LATAM Market Strategy & MiroFish Swarm Analysis:** [docs/strategy/latam-expansion-plan.md](docs/strategy/latam-expansion-plan.md) · [docs/strategy/mirofish-market-analysis.md](docs/strategy/mirofish-market-analysis.md)
 - **FinOps — Cloud Spend & Solopreneur Heavy-AI Plan:** [docs/finops/cloud-cost-comparison.md](docs/finops/cloud-cost-comparison.md) · [docs/finops/solopreneur-heavy-ai-operating-plan.md](docs/finops/solopreneur-heavy-ai-operating-plan.md)
