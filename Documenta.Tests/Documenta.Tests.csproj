@@ -8,6 +8,7 @@
   <ItemGroup>
     <PackageReference Include="bunit" />
     <PackageReference Include="CompareNETObjects" />
+    <PackageReference Include="CsCheck" />
     <PackageReference Include="coverlet.collector">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>

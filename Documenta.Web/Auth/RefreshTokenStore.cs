@@ -24,8 +24,6 @@ public sealed class RefreshTokenRecord
     public bool IsExpired(DateTimeOffset nowUtc) => ExpiresAtUtc <= nowUtc;
 }
 
-public sealed record IssuedRefreshToken(string RawToken, RefreshTokenRecord Record);
-
 public interface IRefreshTokenStore
 {
     Task SaveAsync(RefreshTokenRecord record, CancellationToken cancellationToken = default);
