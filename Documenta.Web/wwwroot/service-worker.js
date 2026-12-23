@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'documenta-gatepass-shell-v2';
+const SHELL_CACHE = 'documenta-gatepass-shell-v1';
 const DATA_CACHE = 'documenta-gatepass-data-v1';
 
 const PRECACHE_URLS = [
