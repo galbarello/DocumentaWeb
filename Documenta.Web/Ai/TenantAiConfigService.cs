@@ -8,7 +8,8 @@ namespace Documenta.Web.Ai;
 public sealed class TenantAiConfigService(
     ITenantAiConfigStore configStore,
     AiPreVerificationOptions platformOptions,
-    AiSecretProtector protector)
+    AiSecretProtector protector,
+    IEntitlementEvaluator? entitlements = null)
 {
     public async Task<EffectiveAiSettings> ResolveEffectiveAsync(string tenantId, CancellationToken ct = default)
     {
@@ -41,10 +42,30 @@ public sealed class TenantAiConfigService(
         }
 
         var platformKey = string.IsNullOrWhiteSpace(platformOptions.ApiKey) ? null : platformOptions.ApiKey.Trim();
+        var platformProvider = platformOptions.ParseProviderKind();
+        var platformModel = string.IsNullOrWhiteSpace(platformOptions.Model) ? null : platformOptions.Model.Trim();
+
+        // Zero-config Managed Gemini Flash OCR fallback when tenant has no BYOAI key and plan includes ManagedOcr
+        if (platformProvider == AiProviderKind.Local
+            && !platformOptions.LockToLocalOnly
+            && !string.IsNullOrWhiteSpace(platformOptions.PlatformManagedGeminiApiKey))
+        {
+            var managedEnabled = entitlements is null
+                || (await entitlements.ResolveAsync(tenantId, ct: ct).ConfigureAwait(false)).HasFeature(EntitlementFeature.ManagedOcr);
+            if (managedEnabled)
+            {
+                platformProvider = AiProviderKind.Gemini;
+                platformModel = string.IsNullOrWhiteSpace(platformOptions.PlatformManagedGeminiModel)
+                    ? "gemini-2.5-flash"
+                    : platformOptions.PlatformManagedGeminiModel.Trim();
+                platformKey = platformOptions.PlatformManagedGeminiApiKey.Trim();
+            }
+        }
+
         return new EffectiveAiSettings(
-            Provider: platformOptions.ParseProviderKind(),
+            Provider: platformProvider,
             Endpoint: string.IsNullOrWhiteSpace(platformOptions.Endpoint) ? null : platformOptions.Endpoint.Trim(),
-            Model: string.IsNullOrWhiteSpace(platformOptions.Model) ? null : platformOptions.Model.Trim(),
+            Model: platformModel,
             ApiKey: platformKey,
             ApiKeyHint: platformKey is null ? null : AiSecretProtector.BuildHint(platformKey),
             AzureDeployment: string.IsNullOrWhiteSpace(platformOptions.AzureDeployment) ? null : platformOptions.AzureDeployment.Trim(),

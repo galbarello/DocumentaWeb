@@ -30,6 +30,8 @@ public sealed class AiPreVerificationOptions
     public int MaxOutputTokens { get; set; } = 256;
     public int TextFirstPdfMinChars { get; set; } = 120;
     public long MonthlyTokenBudgetPerTenant { get; set; }
+    public string PlatformManagedGeminiApiKey { get; set; } = string.Empty;
+    public string PlatformManagedGeminiModel { get; set; } = "gemini-2.5-flash";
 
     public AiProviderKind ParseProviderKind() =>
         Enum.TryParse<AiProviderKind>(Provider?.Trim(), ignoreCase: true, out var parsed)

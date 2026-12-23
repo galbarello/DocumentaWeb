@@ -13,12 +13,91 @@ public sealed class AuditExportService(
     IGatePassReadStore readStore,
     IEventStore eventStore,
     IBlobStorage blobStorage,
-    ClearanceEvaluator clearanceEvaluator)
+    ClearanceEvaluator clearanceEvaluator,
+    PaymentClearanceEvaluator? paymentEvaluator = null,
+    IEmergencyWaiverRequestStore? waiverStore = null)
 {
     private static readonly JsonSerializerOptions PrettyJson = new(JsonSerializerDefaults.Web)
     {
         WriteIndented = true
     };
+
+    public async Task<byte[]> BuildLegalAuditPackZipAsync(
+        string tenantId,
+        string? period = null,
+        CancellationToken ct = default)
+    {
+        var normTenant = SlugNormalizer.Normalize(tenantId);
+        var generatedAtUtc = DateTimeOffset.UtcNow;
+        var integrity = await eventStore.VerifyIntegrityAsync(ct).ConfigureAwait(false);
+        var orgs = await readStore.GetContractorOrgsAsync(normTenant, ct).ConfigureAwait(false);
+        var waivers = waiverStore is not null
+            ? await waiverStore.GetByTenantAsync(normTenant, ct: ct).ConfigureAwait(false)
+            : [];
+
+        var clearanceHistory = new List<PaymentClearanceDecision>();
+        if (paymentEvaluator is not null)
+        {
+            foreach (var org in orgs)
+            {
+                clearanceHistory.Add(await paymentEvaluator.EvaluateAsync(normTenant, org.ContractorOrgId, period, ct: ct).ConfigureAwait(false));
+            }
+        }
+
+        var cover = new StringBuilder();
+        cover.AppendLine($"# Legal Defense & Statutory Compliance Audit Pack — Tenant `{normTenant}`");
+        cover.AppendLine($"- **Generated UTC:** {generatedAtUtc:yyyy-MM-dd HH:mm:ss} UTC");
+        cover.AppendLine($"- **Statutory Frameworks:** Argentina Art. 30 LCT / Decreto 911/96 · Chile Ley 20.123 / F30-1 · Brazil Súmula 331 TST");
+        cover.AppendLine($"- **SHA-256 Event Chain Integrity:** {(integrity.IsValid ? "VERIFIED (INTACT)" : "COMPROMISED")} ({integrity.TotalEventsChecked} events)");
+        cover.AppendLine($"- **Four-Eyes Control Invariant:** Submitter != Approver enforced on every credential; AI OCR never auto-approves.");
+        cover.AppendLine($"- **72h Emergency Waiver Governance:** {waivers.Count} total escalation(s) | {waivers.Count(w => w.Status == EmergencyWaiverRequestStatus.Approved)} HostAdmin-approved (hard-capped <= 72h) | {waivers.Count(w => w.Status == EmergencyWaiverRequestStatus.Denied)} denied.");
+        cover.AppendLine($"- **ERP Payment Clearance Summary:** {clearanceHistory.Count(c => c.IsPaymentCleared)} CLEARED / {clearanceHistory.Count(c => !c.IsPaymentCleared)} HOLD across {orgs.Count} contractor(s).");
+
+        var baseZip = await BuildAuditBundleZipAsync(normTenant, ct: ct).ConfigureAwait(false);
+        using var inStream = new MemoryStream(baseZip);
+        using var outStream = new MemoryStream();
+        using (var inZip = new ZipArchive(inStream, ZipArchiveMode.Read))
+        using (var outZip = new ZipArchive(outStream, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            var manifestLines = new List<string>();
+            foreach (var entry in inZip.Entries)
+            {
+                if (string.Equals(entry.FullName, "manifest.sha256", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                using var src = entry.Open();
+                using var buf = new MemoryStream();
+                await src.CopyToAsync(buf, ct).ConfigureAwait(false);
+                var bytes = buf.ToArray();
+
+                var dstEntry = outZip.CreateEntry(entry.FullName, CompressionLevel.Optimal);
+                using var dst = dstEntry.Open();
+                await dst.WriteAsync(bytes, ct).ConfigureAwait(false);
+                manifestLines.Add($"{Convert.ToHexStringLower(SHA256.HashData(bytes))}  {entry.FullName}");
+            }
+
+            void AddExtra(string path, byte[] bytes)
+            {
+                var e = outZip.CreateEntry(path, CompressionLevel.Optimal);
+                using var s = e.Open();
+                s.Write(bytes, 0, bytes.Length);
+                manifestLines.Add($"{Convert.ToHexStringLower(SHA256.HashData(bytes))}  {path}");
+            }
+
+            AddExtra("LEGAL_DEFENSE_COVER.md", Encoding.UTF8.GetBytes(cover.ToString()));
+            AddExtra("waiver-escalations.json", JsonSerializer.SerializeToUtf8Bytes(waivers, PrettyJson));
+            AddExtra("payment-clearance-history.json", JsonSerializer.SerializeToUtf8Bytes(clearanceHistory, PrettyJson));
+
+            var manifestEntry = outZip.CreateEntry("manifest.sha256", CompressionLevel.Optimal);
+            using var msStream = manifestEntry.Open();
+            var manifestBytes = Encoding.UTF8.GetBytes(string.Join("\n", manifestLines) + "\n");
+            msStream.Write(manifestBytes, 0, manifestBytes.Length);
+        }
+
+        return outStream.ToArray();
+    }
 
     public async Task<byte[]> BuildAuditBundleZipAsync(
         string tenantId,
