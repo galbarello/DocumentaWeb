@@ -4,7 +4,7 @@ namespace Documenta.Web;
 
 internal static class LatamL2ServiceExtensions
 {
-    private static readonly string[] RegistryCountries = ["AR", "CL"];
+    private static readonly string[] RegistryCountries = ["AR", "CL", "MX", "CO", "PE"];
 
     public static void AddLatamL2Services(this WebApplicationBuilder builder)
     {
