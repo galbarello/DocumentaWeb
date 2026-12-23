@@ -75,6 +75,22 @@ internal static class PrivacyPolicyEndpoints
                 UpdatedByActorId: actor.ActorId);
 
             await store.UpsertAsync(updated, ct).ConfigureAwait(false);
+
+            var auditRecorder = http.RequestServices.GetService<TenantGovernanceAuditRecorder>();
+            if (auditRecorder is not null)
+            {
+                await auditRecorder.RecordAsync(normTenant, new TenantPrivacyPolicyUpdatedEvent
+                {
+                    TenantId = normTenant,
+                    OccurredAtUtc = updated.UpdatedAtUtc,
+                    ActorId = actor.ActorId,
+                    ActorDisplayName = actor.DisplayName,
+                    WhatsAppLinkOnlyForSensitivePii = updated.WhatsAppLinkOnlyForSensitivePii,
+                    BlockAllWhatsAppMedia = updated.BlockAllWhatsAppMedia,
+                    SensitiveRulePatterns = updated.SensitiveRulePatterns
+                }, ct).ConfigureAwait(false);
+            }
+
             return Results.Ok(updated);
         })).RequireAuthorization(auth).DisableAntiforgery();
     }

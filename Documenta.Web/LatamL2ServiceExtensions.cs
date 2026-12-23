@@ -38,6 +38,7 @@ internal static class LatamL2ServiceExtensions
             sp.GetRequiredService<ITenantUsageMeter>(),
             sp.GetRequiredService<IConfiguration>()["Entitlements:DefaultPlanSku"] ?? DefaultPackageCatalog.GrowthSku));
 
+        builder.Services.AddSingleton<TenantGovernanceAuditRecorder>();
         builder.Services.AddSingleton<EmergencyWaiverEscalationService>();
 
         builder.Services.AddHttpClient("DocumentaWhatsAppMedia")
