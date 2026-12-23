@@ -1,17 +1,22 @@
-const SHELL_CACHE = 'documenta-gatepass-shell-v1';
+const SHELL_CACHE = 'documenta-gatepass-shell-v2';
 const DATA_CACHE = 'documenta-gatepass-data-v1';
 
 const PRECACHE_URLS = [
     '/',
     '/gate/scan',
     '/contractor/wallet',
+    '/host/reviews',
     '/app.css',
     '/manifest.webmanifest',
     '/js/gp-indexeddb.js',
     '/js/gp-crypto.js',
     '/js/gp-offline-ui.js',
     '/js/qr-scanner.js',
-    '/icons/gatepass-icon.svg'
+    '/js/gp-install.js',
+    '/icons/gatepass-icon.svg',
+    '/icons/icon-192.png',
+    '/icons/icon-512.png',
+    '/icons/apple-touch-icon.png'
 ];
 
 const APP_CSS_REGEX = /\/app(\.[^.]+)?\.css$/;
@@ -51,8 +56,15 @@ function isOfflineDataPath(pathname) {
 function isShellNavigationPath(pathname) {
     return pathname === '/'
         || pathname === '/gate/scan'
-        || pathname === '/contractor/wallet';
+        || pathname === '/contractor/wallet'
+        || pathname === '/host/reviews';
 }
+
+self.addEventListener('message', (event) => {
+    if (event.data && event.data.type === 'SKIP_WAITING') {
+        self.skipWaiting();
+    }
+});
 
 self.addEventListener('install', (event) => {
     event.waitUntil((async () => {

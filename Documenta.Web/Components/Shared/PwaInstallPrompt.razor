@@ -1,0 +1,65 @@
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+@inject IUiLocalizer L
+
+@if (_state.HasUpdate)
+{
+    <div class="alert alert-info pwa-install-banner" role="status">
+        <span>@L.T("pwaInstall.updateAvailable")</span>
+        <button type="button" class="btn btn-sm btn-primary" @onclick="ApplyUpdateAsync">
+            @L.T("pwaInstall.reloadNow")
+        </button>
+    </div>
+}
+else if (ShouldShowPrompt)
+{
+    <div class="card pwa-install-banner" role="region" aria-label="@L.T("pwaInstall.bannerAria")">
+        <div class="pwa-install-body">
+            <div>
+                <strong>@ResolveRoleTitle()</strong>
+                <p class="muted u-m-0">@ResolveRoleSubtitle()</p>
+            </div>
+            <div class="header-actions">
+                @if (_state.IsEmbeddedWebView)
+                {
+                    <button type="button" class="btn btn-sm btn-primary" @onclick="CopyLinkAsync">
+                        @(_copied ? L.T("pwaInstall.linkCopied") : L.T("pwaInstall.copyLink"))
+                    </button>
+                }
+                else if (_state.CanPromptNative)
+                {
+                    <button type="button" class="btn btn-sm btn-primary" @onclick="PromptNativeInstallAsync">
+                        @L.T("pwaInstall.installNow")
+                    </button>
+                }
+                else if (_state.IsIos)
+                {
+                    <button type="button" class="btn btn-sm btn-primary" @onclick="() => _showIosModal = true">
+                        @L.T("pwaInstall.howToInstallIos")
+                    </button>
+                }
+                <button type="button" class="btn-icon" @onclick="DismissAsync" aria-label="@L.T("pwaInstall.dismiss")">
+                    &#10005;
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (_showIosModal)
+{
+    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-label="@L.T("pwaInstall.iosModalTitle")">
+        <div class="card modal-card">
+            <h3>@L.T("pwaInstall.iosModalTitle")</h3>
+            <ol>
+                <li>@L.T("pwaInstall.iosStep1")</li>
+                <li>@L.T("pwaInstall.iosStep2")</li>
+            </ol>
+            <div class="header-actions">
+                <button type="button" class="btn btn-primary" @onclick="() => _showIosModal = false">
+                    @L.T("pwaInstall.gotIt")
+                </button>
+            </div>
+        </div>
+    </div>
+}
