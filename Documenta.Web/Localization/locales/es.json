@@ -627,7 +627,7 @@
   "adminPlans.edit": "Editar",
   "adminPlans.delete": "Eliminar",
   "adminPlans.assignTenantTitle": "Asignar Plan y Add-Ons a Tenant",
-  "adminPlans.tenantId": "Tenant ID",
+  "adminPlans.tenantId": "ID de Tenant",
   "adminPlans.planSku": "Plan Base",
   "adminPlans.pilotExpires": "Vencimiento Piloto (YYYY-MM-DD)",
   "adminPlans.addOns": "Add-Ons Adjuntos",
