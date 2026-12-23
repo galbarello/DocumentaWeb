@@ -76,5 +76,43 @@ internal static class LatamEndpoints
             var decision = await evaluator.EvaluateAsync(tenantId, contractorOrgId, period, ct: ct).ConfigureAwait(false);
             return Results.Ok(decision);
         }));
+
+        tenants.MapGet("/exports/ap-clearance.csv", (
+            string tenantId,
+            string? template,
+            string? period,
+            HttpContext http,
+            IGatePassReadStore readStore,
+            PaymentClearanceEvaluator evaluator,
+            CancellationToken ct) => GatePassEndpoints.ExecuteAsync(async () =>
+        {
+            var actor = http.User.ToTenantActorContext();
+            TenantAuthorizationGuard.EnsureTenantAccess(actor, tenantId);
+            if (!GatePassEndpoints.IsHostWideReader(actor, tenantId))
+            {
+                return Results.Forbid();
+            }
+
+            var entitlements = http.RequestServices.GetService<IEntitlementEvaluator>();
+            if (entitlements is not null)
+            {
+                await entitlements.EnsureFeatureAsync(tenantId, EntitlementFeature.MonthlyComplianceAndErpClearance, ct: ct).ConfigureAwait(false);
+            }
+
+            var orgs = await readStore.GetContractorOrgsAsync(tenantId, ct).ConfigureAwait(false);
+            var rows = new List<(ContractorOrgView Org, PaymentClearanceDecision Decision)>(orgs.Count);
+            foreach (var org in orgs)
+            {
+                var decision = await evaluator.EvaluateAsync(tenantId, org.ContractorOrgId, period, ct: ct).ConfigureAwait(false);
+                rows.Add((org, decision));
+            }
+
+            var tpl = string.IsNullOrWhiteSpace(template) ? "tango" : template.Trim().ToLowerInvariant();
+            var csv = Exports.ApErpExportBuilder.BuildCsv(tpl, rows);
+            return Results.File(
+                System.Text.Encoding.UTF8.GetBytes(csv),
+                "text/csv; charset=utf-8",
+                $"ap-clearance-{tpl}-{tenantId}.csv");
+        }));
     }
 }
