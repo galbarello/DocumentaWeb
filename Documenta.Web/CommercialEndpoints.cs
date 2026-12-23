@@ -123,6 +123,26 @@ internal static class CommercialEndpoints
             return Results.File(bytes, "application/zip", $"documenta-audit-{tenantId}-{stamp}.zip");
         }));
 
+        tenants.MapGet("/exports/legal-audit-pack.zip", (
+            string tenantId,
+            string? period,
+            HttpContext http,
+            AuditExportService exports,
+            CancellationToken ct) => GatePassEndpoints.ExecuteAsync(async () =>
+        {
+            var actor = http.User.ToTenantActorContext();
+            EnsureAuditorOrHostReviewer(actor, tenantId);
+            var entitlements = http.RequestServices.GetService<IEntitlementEvaluator>();
+            if (entitlements is not null)
+            {
+                await entitlements.EnsureFeatureAsync(tenantId, EntitlementFeature.WebhooksAndLegalAuditPack, ct: ct).ConfigureAwait(false);
+            }
+
+            var bytes = await exports.BuildLegalAuditPackZipAsync(tenantId, period, ct).ConfigureAwait(false);
+            var stamp = DateTimeOffset.UtcNow.ToString("yyyyMMdd-HHmmss");
+            return Results.File(bytes, "application/zip", $"documenta-legal-pack-{tenantId}-{stamp}.zip");
+        }));
+
         tenants.MapGet("/exports/gate-logs.csv", (
             string tenantId,
             string? siteId,
