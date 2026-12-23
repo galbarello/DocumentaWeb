@@ -90,25 +90,10 @@ internal static class LatamEndpoints
             PaymentClearanceEvaluator evaluator,
             CancellationToken ct) => GatePassEndpoints.ExecuteAsync(async () =>
         {
-            var actor = http.User.ToTenantActorContext();
-            TenantAuthorizationGuard.EnsureTenantAccess(actor, tenantId);
-            if (!GatePassEndpoints.IsHostWideReader(actor, tenantId))
+            var rows = await LoadApClearanceRowsAsync(tenantId, http, readStore, evaluator, ct).ConfigureAwait(false);
+            if (rows is null)
             {
                 return Results.Forbid();
-            }
-
-            var entitlements = http.RequestServices.GetService<IEntitlementEvaluator>();
-            if (entitlements is not null)
-            {
-                await entitlements.EnsureFeatureAsync(tenantId, EntitlementFeature.MonthlyComplianceAndErpClearance, ct: ct).ConfigureAwait(false);
-            }
-
-            var orgs = await readStore.GetContractorOrgsAsync(tenantId, ct).ConfigureAwait(false);
-            var rows = new List<(ContractorOrgView Org, PaymentClearanceDecision Decision)>(orgs.Count);
-            foreach (var org in orgs)
-            {
-                var decision = await evaluator.EvaluateAsync(tenantId, org.ContractorOrgId, period, ct: ct).ConfigureAwait(false);
-                rows.Add((org, decision));
             }
 
             var tpl = string.IsNullOrWhiteSpace(template) ? "tango" : template.Trim().ToLowerInvariant();
@@ -118,5 +103,61 @@ internal static class LatamEndpoints
                 "text/csv; charset=utf-8",
                 $"ap-clearance-{tpl}-{tenantId}.csv");
         }));
+
+        tenants.MapGet("/exports/ap-clearance.json", (
+            string tenantId,
+            string? template,
+            string? period,
+            HttpContext http,
+            IGatePassReadStore readStore,
+            PaymentClearanceEvaluator evaluator,
+            CancellationToken ct) => GatePassEndpoints.ExecuteAsync(async () =>
+        {
+            var rows = await LoadApClearanceRowsAsync(tenantId, http, readStore, evaluator, ct).ConfigureAwait(false);
+            if (rows is null)
+            {
+                return Results.Forbid();
+            }
+
+            var tpl = string.IsNullOrWhiteSpace(template) ? "sap" : template.Trim().ToLowerInvariant();
+            return Results.Ok(new
+            {
+                tenantId,
+                template = tpl,
+                items = Exports.ApErpExportBuilder.BuildJsonItems(tpl, rows)
+            });
+        }));
+    }
+
+    private static async Task<IReadOnlyList<(ContractorOrgView Org, PaymentClearanceDecision Decision)>?> LoadApClearanceRowsAsync(
+        string tenantId,
+        HttpContext http,
+        IGatePassReadStore readStore,
+        PaymentClearanceEvaluator evaluator,
+        CancellationToken ct)
+    {
+        var actor = http.User.ToTenantActorContext();
+        TenantAuthorizationGuard.EnsureTenantAccess(actor, tenantId);
+        if (!GatePassEndpoints.IsHostWideReader(actor, tenantId))
+        {
+            return null;
+        }
+
+        var entitlements = http.RequestServices.GetService<IEntitlementEvaluator>();
+        if (entitlements is not null)
+        {
+            await entitlements.EnsureFeatureAsync(tenantId, EntitlementFeature.MonthlyComplianceAndErpClearance, ct: ct).ConfigureAwait(false);
+        }
+
+        var period = http.Request.Query["period"].FirstOrDefault();
+        var orgs = await readStore.GetContractorOrgsAsync(tenantId, ct).ConfigureAwait(false);
+        var rows = new List<(ContractorOrgView Org, PaymentClearanceDecision Decision)>(orgs.Count);
+        foreach (var org in orgs)
+        {
+            var decision = await evaluator.EvaluateAsync(tenantId, org.ContractorOrgId, period, ct: ct).ConfigureAwait(false);
+            rows.Add((org, decision));
+        }
+
+        return rows;
     }
 }

@@ -32,10 +32,14 @@ public static partial class WhatsAppPrompts
             return new WhatsAppDocumentHint(null, null, null, null);
         }
 
-        var arReport = StatutoryClauseAnalyzer.Analyze("AR", text, hostTaxId: null);
-        var clReport = StatutoryClauseAnalyzer.Analyze("CL", text, hostTaxId: null);
-        var docType = clReport.DocumentType is "F30-1" or "F30" ? clReport.DocumentType : arReport.DocumentType;
-        var period = arReport.BillingPeriod ?? clReport.BillingPeriod;
+        string? docType = null;
+        string? period = null;
+        foreach (var cc in new[] { "CL", "AR", "MX", "CO", "PE" })
+        {
+            var report = StatutoryClauseAnalyzer.Analyze(cc, text, hostTaxId: null);
+            docType ??= report.DocumentType;
+            period ??= report.BillingPeriod;
+        }
 
         var policyMatch = PolicyRegex().Match(text);
         var policy = policyMatch.Success ? policyMatch.Value.ToUpperInvariant() : null;
@@ -70,6 +74,23 @@ public static partial class WhatsAppPrompts
         if (docType == "NO-REPETICION")
         {
             return rules.FirstOrDefault(r => r.RuleCode.Contains("NOREP", StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (docType is not null)
+        {
+            var token = docType switch
+            {
+                "SAT-32D" => "32D",
+                "IMSS-SUA" => "SUA",
+                "DC-3" => "DC3",
+                "ALTURAS-4272" => "4272",
+                _ => docType
+            };
+            var byType = rules.FirstOrDefault(r => r.RuleCode.Contains(token, StringComparison.OrdinalIgnoreCase));
+            if (byType is not null)
+            {
+                return byType;
+            }
         }
 
         return rules.FirstOrDefault(r => text.Contains(r.RuleCode, StringComparison.OrdinalIgnoreCase));

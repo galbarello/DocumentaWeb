@@ -13,15 +13,16 @@ public sealed record StatutoryClauseReport(
     bool HostTaxIdMatched,
     string? BillingPeriod,
     IReadOnlyList<string> TaxIdsFound,
-    IReadOnlyList<string> Findings)
+    IReadOnlyList<string> Findings,
+    bool PositiveComplianceStatement = false)
 {
     public bool IsClean => Findings.Count == 0;
 }
 
 /// <summary>
-/// Deterministic (zero-token) verifier for Southern Cone statutory clauses: Argentina
-/// "Cláusula de No Repetición", ARCA F.931, Chile F30 / F30-1 "sin multas / cumplimiento previsional".
-/// Confirms the host company CUIT/RUT appears, the billing period (YYYY-MM) matches, and the clause exists.
+/// Deterministic (zero-token) verifier for LATAM statutory clauses & compliance documents:
+/// Southern Cone (AR "Cláusula de No Repetición" & ARCA F.931; CL F30 / F30-1 "sin multas")
+/// and Wave 2 Nearshoring & Andean (MX REPSE, SAT 32-D, IMSS/SUA, DC-3; CO ARL, PILA, Res. 4272; PE SCTR, PLAME, EMO).
 /// </summary>
 public static partial class StatutoryClauseAnalyzer
 {
@@ -33,6 +34,15 @@ public static partial class StatutoryClauseAnalyzer
 
     [GeneratedRegex(@"\b\d{1,2}\.?\d{3}\.?\d{3}-[\dkK]\b")]
     private static partial Regex ClRutRegex();
+
+    [GeneratedRegex(@"\b[A-Za-z&Ññ]{3,4}\d{6}[A-Za-z0-9]{3}\b")]
+    private static partial Regex MxRfcRegex();
+
+    [GeneratedRegex(@"\b\d{1,3}(?:\.?\d{3}){2,3}-?\d\b")]
+    private static partial Regex CoNitRegex();
+
+    [GeneratedRegex(@"\b(?:10|15|17|20)\d{9}\b")]
+    private static partial Regex PeRucRegex();
 
     [GeneratedRegex(@"periodo\s*(?:fiscal|de|devengado)?\s*:?\s*(0[1-9]|1[0-2])\s*[/-]\s*(20\d{2})\b")]
     private static partial Regex PeriodMonthYearRegex();
@@ -58,8 +68,9 @@ public static partial class StatutoryClauseAnalyzer
             || folded.Contains("no registra multas", StringComparison.Ordinal)
             || folded.Contains("no registra deudas", StringComparison.Ordinal)
             || folded.Contains("cumplimiento de obligaciones previsionales", StringComparison.Ordinal);
+        var positiveCompliance = HasPositiveCompliance(folded);
 
-        var docType = DetectDocumentType(folded, noRepetition);
+        var docType = DetectDocumentType(cc, folded, noRepetition);
         var taxIds = ExtractTaxIds(cc, text ?? string.Empty);
         var hostMatched = HostMatches(cc, hostTaxId, taxIds);
         var period = DetectPeriod(folded);
@@ -76,6 +87,8 @@ public static partial class StatutoryClauseAnalyzer
         {
             findings.Add("no-fines-statement-missing: F30-1 lacks a 'sin multas / cumplimiento previsional' statement.");
         }
+
+        ApplyWave2RuleChecks(rule, folded, positiveCompliance, findings);
 
         if (!string.IsNullOrWhiteSpace(hostTaxId) && !hostMatched)
         {
@@ -94,25 +107,74 @@ public static partial class StatutoryClauseAnalyzer
             }
         }
 
-        return new StatutoryClauseReport(cc, docType, noRepetition, noFines, hostMatched, period, taxIds, findings);
+        return new StatutoryClauseReport(cc, docType, noRepetition, noFines, hostMatched, period, taxIds, findings, positiveCompliance);
     }
 
-    private static string? DetectDocumentType(string folded, bool noRepetition)
+    private static bool HasPositiveCompliance(string folded) =>
+        folded.Contains("sentido positivo", StringComparison.Ordinal)
+        || folded.Contains("opinion positiva", StringComparison.Ordinal)
+        || folded.Contains("sin adeudos", StringComparison.Ordinal)
+        || folded.Contains("pila pagada", StringComparison.Ordinal)
+        || folded.Contains("planilla pagada", StringComparison.Ordinal)
+        || folded.Contains("estado pagado", StringComparison.Ordinal)
+        || folded.Contains("apto sin restricciones", StringComparison.Ordinal)
+        || folded.Contains("resultado: apto", StringComparison.Ordinal)
+        || folded.Contains("condicion: apto", StringComparison.Ordinal);
+
+    private static void ApplyWave2RuleChecks(string rule, string folded, bool positiveCompliance, List<string> findings)
     {
-        if (folded.Contains("f30-1", StringComparison.Ordinal))
+        if (rule.Contains("REPSE", StringComparison.Ordinal)
+            && !folded.Contains("repse", StringComparison.Ordinal))
         {
-            return "F30-1";
+            findings.Add("repse-registration-missing: document lacks a STPS REPSE registration reference.");
         }
 
-        if (folded.Contains("f.931", StringComparison.Ordinal) || folded.Contains("f931", StringComparison.Ordinal)
-            || folded.Contains("formulario 931", StringComparison.Ordinal))
+        if (rule.Contains("32D", StringComparison.Ordinal) && !positiveCompliance)
         {
-            return "F931";
+            findings.Add("sat-32d-positive-opinion-missing: Opinión de Cumplimiento 32-D must indicate 'sentido positivo'.");
         }
 
-        if (folded.Contains("f30", StringComparison.Ordinal))
+        if (rule.Contains("PILA", StringComparison.Ordinal)
+            && !positiveCompliance
+            && !folded.Contains("pagada", StringComparison.Ordinal)
+            && !folded.Contains("liquidada", StringComparison.Ordinal))
         {
-            return "F30";
+            findings.Add("pila-payment-confirmation-missing: PILA filing lacks paid/settled confirmation.");
+        }
+
+        if (rule.Contains("EMO", StringComparison.Ordinal)
+            && !folded.Contains("apto", StringComparison.Ordinal))
+        {
+            findings.Add("emo-fitness-verdict-missing: Occupational Medical Exam (EMO) lacks an 'APTO' fitness verdict.");
+        }
+    }
+
+    private static readonly (string Country, string DocType, string[] Keywords)[] DocTypeRules =
+    [
+        ("MX", "REPSE", ["repse"]),
+        ("MX", "SAT-32D", ["32-d", "32d"]),
+        ("MX", "IMSS-SUA", ["sua", "imss"]),
+        ("MX", "DC-3", ["dc-3", "dc3", "nom-009"]),
+        ("CO", "PILA", ["pila"]),
+        ("CO", "ALTURAS-4272", ["4272", "trabajo seguro en alturas"]),
+        ("CO", "ARL", ["arl"]),
+        ("PE", "SCTR", ["sctr"]),
+        ("PE", "PLAME", ["plame", "t-registro"]),
+        ("PE", "EMO", ["emo", "examen medico ocupacional"]),
+        ("CL", "F30-1", ["f30-1"]),
+        ("AR", "F931", ["f.931", "f931", "formulario 931"]),
+        ("CL", "F30", ["f30"])
+    ];
+
+    private static string? DetectDocumentType(string cc, string folded, bool noRepetition)
+    {
+        foreach (var (country, docType, keywords) in DocTypeRules)
+        {
+            if ((string.IsNullOrEmpty(cc) || cc == country || keywords.Any(k => folded.Contains(k, StringComparison.Ordinal)))
+                && keywords.Any(k => folded.Contains(k, StringComparison.Ordinal)))
+            {
+                return docType;
+            }
         }
 
         return noRepetition ? "NO-REPETICION" : null;
@@ -124,6 +186,9 @@ public static partial class StatutoryClauseAnalyzer
         {
             "AR" => ArCuitRegex(),
             "CL" => ClRutRegex(),
+            "MX" => MxRfcRegex(),
+            "CO" => CoNitRegex(),
+            "PE" => PeRucRegex(),
             _ => null
         };
         var found = new List<string>();
