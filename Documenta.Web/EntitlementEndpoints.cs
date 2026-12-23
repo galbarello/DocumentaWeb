@@ -30,6 +30,12 @@ internal static class EntitlementEndpoints
 {
     public static void MapEntitlementEndpoints(this RouteGroupBuilder apiV1, AuthorizeAttribute auth)
     {
+        MapPackageCatalogEndpoints(apiV1, auth);
+        MapTenantEntitlementEndpoints(apiV1, auth);
+    }
+
+    private static void MapPackageCatalogEndpoints(RouteGroupBuilder apiV1, AuthorizeAttribute auth)
+    {
         apiV1.MapGet("/admin/packages", (
             IPackageCatalogStore catalog,
             CancellationToken ct) => GatePassEndpoints.ExecuteAsync(async () =>
@@ -119,6 +125,10 @@ internal static class EntitlementEndpoints
 
             return Results.Ok(await store.GetAllAsync(ct).ConfigureAwait(false));
         })).RequireAuthorization(auth);
+    }
+
+    private static void MapTenantEntitlementEndpoints(RouteGroupBuilder apiV1, AuthorizeAttribute auth)
+    {
 
         apiV1.MapGet("/tenants/{tenantId}/entitlements", (
             string tenantId,
