@@ -182,11 +182,3 @@ public sealed class UnavailableMediaSource : IWhatsAppMediaSource
     public Task<MediaFetchResult> FetchAsync(string mediaId, CancellationToken ct = default) =>
         Task.FromResult(MediaFetchResult.Reject("media-not-configured"));
 }
-
-internal static class MediaText
-{
-    public static string Describe(string contentType, int bytes) =>
-        $"{Extension(contentType)} {Math.Max(1, bytes / 1024).ToString(System.Globalization.CultureInfo.InvariantCulture)} KB";
-
-    private static string Extension(string ct) => MediaSniffer.Extension(ct).TrimStart('.').ToUpperInvariant();
-}

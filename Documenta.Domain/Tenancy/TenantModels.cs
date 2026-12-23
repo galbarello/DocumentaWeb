@@ -13,24 +13,6 @@ public enum GatePassRole
     Auditor = 6
 }
 
-public sealed record SiteDefinition(
-    string SiteId,
-    string Name,
-    IReadOnlyList<string> Gates);
-
-public sealed record HostTenant(
-    string TenantId,
-    string Name,
-    IReadOnlyList<SiteDefinition> Sites,
-    bool IsActive = true);
-
-public sealed record ContractorOrganization(
-    string ContractorOrgId,
-    string Name,
-    string TaxId,
-    IReadOnlyList<string> AuthorizedTenantIds,
-    bool IsActive = true);
-
 public sealed record TenantActorContext(
     string ActorId,
     string DisplayName,
