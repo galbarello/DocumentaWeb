@@ -37,6 +37,7 @@ This directory captures the architectural and engineering decisions made while m
 | [ADR-0029](0029-whatsapp-emergency-waiver-escalation.md) | 1-Tap WhatsApp 72h Emergency Waiver Escalation | Accepted | 2026-12-21 |
 | [ADR-0030](0030-dynamic-feature-packaging-and-entitlements.md) | Dynamic Feature Packaging & Entitlement Engine | Accepted | 2026-12-23 |
 | [ADR-0031](0031-wave1-deal-closer-pack.md) | Wave 1 Deal-Closer Pack — Managed Gemini Flash OCR, Tango/Softland AP Exports & Legal Audit Pack | Accepted | 2026-12-23 |
+| [ADR-0032](0032-pragmatic-cqrs-traceability-boundary.md) | Pragmatic CQRS+ES Boundary — Legal Traceability vs. Operational CRUD | Accepted | 2026-12-23 |
 
 ## Adding a New ADR
 

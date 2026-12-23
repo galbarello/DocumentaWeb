@@ -322,7 +322,8 @@ public sealed class EmergencyWaiverEscalationService(
     IEmergencyWaiverRequestStore store,
     IGatePassReadStore readStore,
     ISender commandBus,
-    INotificationDispatcher notifications)
+    INotificationDispatcher notifications,
+    TenantGovernanceAuditRecorder? auditRecorder = null)
 {
     public const int MaxWaiverHours = 72;
 
@@ -395,6 +396,26 @@ public sealed class EmergencyWaiverEscalationService(
             RequestedAtUtc: now);
 
         await store.CreateAsync(request, ct).ConfigureAwait(false);
+
+        if (auditRecorder is not null)
+        {
+            await auditRecorder.RecordAsync(normTenant, new EmergencyWaiverRequestedEvent
+            {
+                TenantId = normTenant,
+                OccurredAtUtc = now,
+                ActorId = actor.ActorId,
+                ActorDisplayName = actor.DisplayName,
+                RequestId = request.Id,
+                CredentialId = request.CredentialId,
+                ContractorOrgId = request.ContractorOrgId,
+                SubjectScope = request.SubjectScope,
+                SubjectId = request.SubjectId,
+                RuleCode = request.RuleCode,
+                RequestedHours = request.RequestedHours,
+                Reason = request.Reason,
+                RequestedByPhone = request.RequestedByPhone
+            }, ct).ConfigureAwait(false);
+        }
 
         var metadata = new Dictionary<string, string>
         {
@@ -521,6 +542,23 @@ public sealed class EmergencyWaiverEscalationService(
             ResolutionNote = reason.Trim()
         };
         await store.UpdateAsync(updated, ct).ConfigureAwait(false);
+
+        if (auditRecorder is not null)
+        {
+            await auditRecorder.RecordAsync(normTenant, new EmergencyWaiverDeniedEvent
+            {
+                TenantId = normTenant,
+                OccurredAtUtc = now,
+                ActorId = actor.ActorId,
+                ActorDisplayName = actor.DisplayName,
+                RequestId = updated.Id,
+                CredentialId = updated.CredentialId,
+                ContractorOrgId = updated.ContractorOrgId,
+                SubjectId = updated.SubjectId,
+                RuleCode = updated.RuleCode,
+                Reason = updated.ResolutionNote ?? reason.Trim()
+            }, ct).ConfigureAwait(false);
+        }
 
         await notifications.DispatchAsync(new NotificationPayload(
             NotificationId: Guid.NewGuid(),
