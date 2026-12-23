@@ -144,6 +144,10 @@ public partial class GateScan
         {
             await JS.InvokeVoidAsync("documentaGatePass.registerConnectivity", _dotNetRef);
             await JS.InvokeVoidAsync("documentaGatePass.initOfflineController", _tenantId);
+            if (Nav.Uri.Contains("kiosk=1", StringComparison.OrdinalIgnoreCase))
+            {
+                await JS.InvokeAsync<bool>("documentaInstall.requestWakeLock");
+            }
             await RefreshPendingCountAsync();
             if (!_disposed)
             {

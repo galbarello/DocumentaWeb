@@ -8,10 +8,12 @@
     <meta name="theme-color" content="#4f46e5" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="GatePass" />
     <base href="/" />
     <title>@L.T("app.documentaGatepassEvent")</title>
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="icons/gatepass-icon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
     <script>
         (function () {
             try {
@@ -41,6 +43,7 @@
     <script src="@Assets["js/gp-crypto.js"]"></script>
     <script src="@Assets["js/gp-offline-ui.js"]"></script>
     <script src="@Assets["js/qr-scanner.js"]"></script>
+    <script src="@Assets["js/gp-install.js"]"></script>
     <script>
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('/service-worker.js').catch(function () { });
