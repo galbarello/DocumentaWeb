@@ -95,6 +95,12 @@ public static class DocumentaTelemetry
             unit: "{scan}",
             description: "Inbound evidence malware scan results by outcome (clean, infected, error).");
 
+    public static readonly Counter<long> EntitlementDenials =
+        Meter.CreateCounter<long>(
+            name: "documenta.entitlement.denials",
+            unit: "{denial}",
+            description: "Total feature or quota entitlement denials by kind (feature, quota, pilot-expired).");
+
     public static void RecordException(Activity? activity, Exception ex)
     {
         if (activity is null)

@@ -579,5 +579,10 @@
   "error.forbidden-waiver-role": "Solo HostAdmin o PlatformAdmin puede aprobar o rechazar solicitudes de excepción de emergencia.",
   "error.invalid-waiver-duration": "La duración de la excepción de emergencia debe estar entre 1 y 72 horas.",
   "error.forbidden-privacy-policy": "Solo HostAdmin o PlatformAdmin puede actualizar la política de privacidad del tenant.",
-  "error.evidence-malware-detected": "La evidencia cargada falló el escaneo antimalware y fue rechazada."
+  "error.evidence-malware-detected": "La evidencia cargada falló el escaneo antimalware y fue rechazada.",
+  "error.forbidden-entitlement-admin": "Solo PlatformAdmin puede modificar paquetes comerciales o asignaciones de clientes.",
+  "error.unknown-package-sku": "No se encontró el SKU de paquete comercial solicitado.",
+  "error.entitlement-feature-disabled": "Esta función no está habilitada en tu plan actual. Actualiza tu plan o agrega un complemento.",
+  "error.entitlement-quota-exceeded": "Se superó el cupo del plan para sujetos activos, sitios o conversaciones mensuales.",
+  "error.entitlement-pilot-expired": "El Piloto Shadow-Mode de 30 días venció. Actualiza a Starter o Growth para continuar."
 }

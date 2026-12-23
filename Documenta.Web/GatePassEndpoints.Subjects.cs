@@ -40,6 +40,7 @@ internal static partial class GatePassEndpoints
             CancellationToken ct) => ExecuteAsync(async () =>
         {
             var actor = http.User.ToTenantActorContext();
+            await EnsureSiteEntitlementAsync(http, tenantId, readStore, req.AllowedSiteIds, ct).ConfigureAwait(false);
             var id = Guid.NewGuid();
             await sender.SendAsync(new RegisterContractorOrgCommand(
                 id, tenantId, req.ContractorOrgId, req.Name, req.TaxId ?? string.Empty,
@@ -57,6 +58,7 @@ internal static partial class GatePassEndpoints
             CancellationToken ct) => ExecuteAsync(async () =>
         {
             var actor = http.User.ToTenantActorContext();
+            await EnsureSubjectEntitlementAsync(http, tenantId, readStore, req.AllowedSiteIds, ct).ConfigureAwait(false);
             var orgAggregateId = Guid.NewGuid();
             var workerId = Guid.NewGuid();
             await sender.SendAsync(new RegisterSoloContractorCommand(
@@ -113,6 +115,7 @@ internal static partial class GatePassEndpoints
             CancellationToken ct) => ExecuteAsync(async () =>
         {
             var actor = http.User.ToTenantActorContext();
+            await EnsureSubjectEntitlementAsync(http, tenantId, readStore, null, ct).ConfigureAwait(false);
             var id = Guid.NewGuid();
             await sender.SendAsync(new RegisterWorkerCommand(
                 id, tenantId, req.ContractorOrgId, req.FullName, req.DocumentNumber,
@@ -203,6 +206,7 @@ internal static partial class GatePassEndpoints
             CancellationToken ct) => ExecuteAsync(async () =>
         {
             var actor = http.User.ToTenantActorContext();
+            await EnsureSubjectEntitlementAsync(http, tenantId, readStore, null, ct).ConfigureAwait(false);
             var id = Guid.NewGuid();
             await sender.SendAsync(new RegisterEquipmentCommand(
                 id, tenantId, req.ContractorOrgId, req.AssetCategory, req.SerialNumber, req.Label,
@@ -266,5 +270,60 @@ internal static partial class GatePassEndpoints
             return Results.Ok(await readStore.GetEquipmentByIdAsync(tenantId, equipmentId, ct));
         })).DisableAntiforgery();
 
+    }
+
+    private static async Task EnsureSiteEntitlementAsync(
+        HttpContext http,
+        string tenantId,
+        IGatePassReadStore readStore,
+        IReadOnlyList<string>? requestedSiteIds,
+        CancellationToken ct)
+    {
+        var entitlements = http.RequestServices.GetService<IEntitlementEvaluator>();
+        if (entitlements is null)
+        {
+            return;
+        }
+
+        var orgs = await readStore.GetContractorOrgsAsync(tenantId, ct).ConfigureAwait(false);
+        var existingSites = orgs.SelectMany(o => o.AllowedSiteIds)
+            .Concat(requestedSiteIds ?? [])
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Count();
+        var workers = await readStore.GetWorkersAsync(tenantId, cancellationToken: ct).ConfigureAwait(false);
+        var equip = await readStore.GetEquipmentAsync(tenantId, cancellationToken: ct).ConfigureAwait(false);
+        var activeCount = workers.Count(w => w.Status == SubjectStatus.Active) + equip.Count(e => e.Status != EquipmentStatus.Revoked);
+        await entitlements.EnsureSubjectAndSiteQuotaAsync(
+            tenantId,
+            Math.Max(0, activeCount - 1),
+            requestedSiteIds,
+            existingSites,
+            ct: ct).ConfigureAwait(false);
+    }
+
+    private static async Task EnsureSubjectEntitlementAsync(
+        HttpContext http,
+        string tenantId,
+        IGatePassReadStore readStore,
+        IReadOnlyList<string>? requestedSiteIds,
+        CancellationToken ct)
+    {
+        var entitlements = http.RequestServices.GetService<IEntitlementEvaluator>();
+        if (entitlements is null)
+        {
+            return;
+        }
+
+        var workers = await readStore.GetWorkersAsync(tenantId, cancellationToken: ct).ConfigureAwait(false);
+        var equip = await readStore.GetEquipmentAsync(tenantId, cancellationToken: ct).ConfigureAwait(false);
+        var activeCount = workers.Count(w => w.Status == SubjectStatus.Active) + equip.Count(e => e.Status != EquipmentStatus.Revoked);
+        var orgs = await readStore.GetContractorOrgsAsync(tenantId, ct).ConfigureAwait(false);
+        var existingSites = orgs.SelectMany(o => o.AllowedSiteIds)
+            .Concat(requestedSiteIds ?? [])
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Count();
+        await entitlements.EnsureSubjectAndSiteQuotaAsync(tenantId, activeCount, requestedSiteIds, existingSites, ct: ct).ConfigureAwait(false);
     }
 }

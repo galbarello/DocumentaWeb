@@ -48,6 +48,15 @@ internal static class PrivacyPolicyEndpoints
                 throw DomainError.Named("forbidden-privacy-policy", "Only HostAdmin or PlatformAdmin may update tenant privacy policy.");
             }
 
+            if (req.WhatsAppLinkOnlyForSensitivePii || req.BlockAllWhatsAppMedia)
+            {
+                var entitlements = http.RequestServices.GetService<IEntitlementEvaluator>();
+                if (entitlements is not null)
+                {
+                    await entitlements.EnsureFeatureAsync(normTenant, EntitlementFeature.SensitivePiiLinkOnly, ct: ct).ConfigureAwait(false);
+                }
+            }
+
             var patterns = req.SensitiveRulePatterns is { Count: > 0 }
                 ? req.SensitiveRulePatterns
                     .Where(p => !string.IsNullOrWhiteSpace(p))

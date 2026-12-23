@@ -9,7 +9,8 @@ public sealed class CredentialPreVerificationCoordinator(
     IBlobStorage blobStorage,
     IDocumentPreVerifier verifier,
     IDocumentPreVerificationStore preVerificationStore,
-    IConfiguration? configuration = null)
+    IConfiguration? configuration = null,
+    IEntitlementEvaluator? entitlements = null)
 {
     private const int MaxAnalyzedBytes = 4 * 1024 * 1024;
 
@@ -64,7 +65,26 @@ public sealed class CredentialPreVerificationCoordinator(
             ExpectedSubjectLabel: credential.SubjectId,
             ContentSha256Hex: credential.Sha256Hex);
 
-        var result = await verifier.AnalyzeAsync(request, ct).ConfigureAwait(false);
+        DocumentPreVerificationResult result;
+        if (entitlements is not null && verifier is not LocalHeuristicPreVerifier)
+        {
+            var eff = await entitlements.ResolveAsync(tenantId, ct: ct).ConfigureAwait(false);
+            var canUseByoai = eff.HasFeature(EntitlementFeature.ByoaiCustomKey) && !eff.IsPilotExpired;
+            var canUseManaged = await entitlements.TryConsumeManagedOcrDocAsync(tenantId, ct: ct).ConfigureAwait(false);
+            if (!canUseByoai && !canUseManaged)
+            {
+                var fallback = await new LocalHeuristicPreVerifier().AnalyzeAsync(request, ct).ConfigureAwait(false);
+                result = fallback with { OptimizationApplied = "entitlement-ocr-cap-tier0" };
+            }
+            else
+            {
+                result = await verifier.AnalyzeAsync(request, ct).ConfigureAwait(false);
+            }
+        }
+        else
+        {
+            result = await verifier.AnalyzeAsync(request, ct).ConfigureAwait(false);
+        }
         result = ApplyStatutoryClauseChecks(result, credential, contentBytes);
         await preVerificationStore.SaveAsync(result, ct).ConfigureAwait(false);
         return result;

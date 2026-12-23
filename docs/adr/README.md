@@ -35,6 +35,7 @@ This directory captures the architectural and engineering decisions made while m
 | [ADR-0027](0027-phase-mounted-e2e-and-ocr-ai-fidelity-harness.md) | Phase-Mounted Black-Box E2E Functional & OCR/AI Fidelity Test Harness | Accepted | 2026-12-19 |
 | [ADR-0028](0028-marketing-site-and-google-vids-process.md) | Commercial Marketing Website & Repeatable Google Vids Production Process | Accepted | 2026-12-19 |
 | [ADR-0029](0029-whatsapp-emergency-waiver-escalation.md) | 1-Tap WhatsApp 72h Emergency Waiver Escalation | Accepted | 2026-12-21 |
+| [ADR-0030](0030-dynamic-feature-packaging-and-entitlements.md) | Dynamic Feature Packaging & Entitlement Engine | Accepted | 2026-12-23 |
 
 ## Adding a New ADR
 

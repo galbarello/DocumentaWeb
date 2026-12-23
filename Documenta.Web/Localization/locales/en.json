@@ -579,5 +579,10 @@
   "error.forbidden-waiver-role": {"text": "Only HostAdmin or PlatformAdmin actors may approve or deny emergency waiver requests.", "context": "HTTP 400/403 DomainError message", "maxLength": 130},
   "error.invalid-waiver-duration": {"text": "Emergency waiver duration must be between 1 and 72 hours.", "context": "HTTP 400 DomainError message", "maxLength": 100},
   "error.forbidden-privacy-policy": {"text": "Only HostAdmin or PlatformAdmin may update tenant privacy policy.", "context": "HTTP 400/403 DomainError message", "maxLength": 110},
-  "error.evidence-malware-detected": {"text": "Uploaded evidence failed malware scanning and was rejected.", "context": "HTTP 400 DomainError message", "maxLength": 110}
+  "error.evidence-malware-detected": {"text": "Uploaded evidence failed malware scanning and was rejected.", "context": "HTTP 400 DomainError message", "maxLength": 110},
+  "error.forbidden-entitlement-admin": {"text": "Only PlatformAdmin may modify commercial packages or tenant entitlements.", "context": "HTTP 400/403 DomainError message", "maxLength": 110},
+  "error.unknown-package-sku": {"text": "The requested commercial package SKU was not found.", "context": "HTTP 400 DomainError message", "maxLength": 90},
+  "error.entitlement-feature-disabled": {"text": "This feature is not enabled on your current plan. Upgrade or attach an add-on.", "context": "HTTP 400 DomainError message", "maxLength": 120},
+  "error.entitlement-quota-exceeded": {"text": "Plan quota exceeded for active subjects, sites, or monthly conversations.", "context": "HTTP 400 DomainError message", "maxLength": 120},
+  "error.entitlement-pilot-expired": {"text": "The 30-day Shadow-Mode Pilot has expired. Upgrade to Starter or Growth to continue.", "context": "HTTP 400 DomainError message", "maxLength": 125}
 }

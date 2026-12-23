@@ -579,5 +579,10 @@
   "error.forbidden-waiver-role": "Apenas HostAdmin ou PlatformAdmin pode aprovar ou negar solicitações de exceção de emergência.",
   "error.invalid-waiver-duration": "A duração da exceção de emergência deve ser entre 1 e 72 horas.",
   "error.forbidden-privacy-policy": "Apenas HostAdmin ou PlatformAdmin pode atualizar a política de privacidade do tenant.",
-  "error.evidence-malware-detected": "A evidência enviada falhou na verificação antimalware e foi rejeitada."
+  "error.evidence-malware-detected": "A evidência enviada falhou na verificação antimalware e foi rejeitada.",
+  "error.forbidden-entitlement-admin": "Apenas PlatformAdmin pode alterar pacotes comerciais ou atribuições de clientes.",
+  "error.unknown-package-sku": "O SKU de pacote comercial solicitado não foi encontrado.",
+  "error.entitlement-feature-disabled": "Este recurso não está habilitado no seu plano atual. Faça upgrade ou adicione um complemento.",
+  "error.entitlement-quota-exceeded": "Cota do plano excedida para sujeitos ativos, unidades ou conversas mensais.",
+  "error.entitlement-pilot-expired": "O Piloto Shadow-Mode de 30 dias expirou. Faça upgrade para Starter ou Growth para continuar."
 }
