@@ -19,6 +19,7 @@ internal static class LatamL2ServiceExtensions
             builder.Services.AddSingleton<IPackageCatalogStore>(sp => new MongoPackageCatalogStore(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
             builder.Services.AddSingleton<ITenantEntitlementStore>(sp => new MongoTenantEntitlementStore(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
             builder.Services.AddSingleton<ITenantUsageMeter>(sp => new MongoTenantUsageMeter(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
+            builder.Services.AddSingleton<IProjectionEpochStore>(sp => new MongoProjectionEpochStore(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
         }
         else
         {
@@ -30,6 +31,7 @@ internal static class LatamL2ServiceExtensions
             builder.Services.AddSingleton<IPackageCatalogStore, InMemoryPackageCatalogStore>();
             builder.Services.AddSingleton<ITenantEntitlementStore, InMemoryTenantEntitlementStore>();
             builder.Services.AddSingleton<ITenantUsageMeter, InMemoryTenantUsageMeter>();
+            builder.Services.AddSingleton<IProjectionEpochStore, InMemoryProjectionEpochStore>();
         }
 
         builder.Services.AddSingleton<IEntitlementEvaluator>(sp => new EntitlementEvaluator(

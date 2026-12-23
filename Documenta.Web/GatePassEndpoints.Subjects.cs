@@ -23,12 +23,24 @@ internal static partial class GatePassEndpoints
         {
             var actor = http.User.ToTenantActorContext();
             TenantAuthorizationGuard.EnsureTenantAccess(actor, tenantId);
-            var all = await readStore.GetContractorOrgsAsync(tenantId, ct);
-            if (!IsHostWideReader(actor, tenantId) && !string.IsNullOrWhiteSpace(actor.ContractorOrgId))
-            {
-                all = all.Where(o => string.Equals(o.ContractorOrgId, actor.ContractorOrgId, StringComparison.OrdinalIgnoreCase)).ToList();
-            }
-            return Results.Ok(all);
+            var scopeOrg = !IsHostWideReader(actor, tenantId) && !string.IsNullOrWhiteSpace(actor.ContractorOrgId)
+                ? actor.ContractorOrgId
+                : string.Empty;
+            return await ProjectionETagHelper.ExecuteWithETagAsync(
+                http,
+                tenantId,
+                scopeKey: $"contractors:{scopeOrg}",
+                async () =>
+                {
+                    var all = await readStore.GetContractorOrgsAsync(tenantId, ct).ConfigureAwait(false);
+                    if (!string.IsNullOrWhiteSpace(scopeOrg))
+                    {
+                        all = all.Where(o => string.Equals(o.ContractorOrgId, scopeOrg, StringComparison.OrdinalIgnoreCase)).ToList();
+                    }
+
+                    return all;
+                },
+                ct).ConfigureAwait(false);
         }));
 
         tenants.MapPost("/contractors", (
@@ -103,7 +115,12 @@ internal static partial class GatePassEndpoints
             var actor = http.User.ToTenantActorContext();
             TenantAuthorizationGuard.EnsureTenantAccess(actor, tenantId);
             var effectiveOrg = ResolveEffectiveContractorOrgFilter(actor, tenantId, contractorOrgId);
-            return Results.Ok(await readStore.GetWorkersAsync(tenantId, effectiveOrg, ct));
+            return await ProjectionETagHelper.ExecuteWithETagAsync(
+                http,
+                tenantId,
+                scopeKey: $"workers:{effectiveOrg ?? "*"}",
+                () => readStore.GetWorkersAsync(tenantId, effectiveOrg, ct),
+                ct).ConfigureAwait(false);
         }));
 
         tenants.MapPost("/workers", (
@@ -194,7 +211,12 @@ internal static partial class GatePassEndpoints
             var actor = http.User.ToTenantActorContext();
             TenantAuthorizationGuard.EnsureTenantAccess(actor, tenantId);
             var effectiveOrg = ResolveEffectiveContractorOrgFilter(actor, tenantId, contractorOrgId);
-            return Results.Ok(await readStore.GetEquipmentAsync(tenantId, effectiveOrg, ct));
+            return await ProjectionETagHelper.ExecuteWithETagAsync(
+                http,
+                tenantId,
+                scopeKey: $"equipment:{effectiveOrg ?? "*"}",
+                () => readStore.GetEquipmentAsync(tenantId, effectiveOrg, ct),
+                ct).ConfigureAwait(false);
         }));
 
         tenants.MapPost("/equipment", (

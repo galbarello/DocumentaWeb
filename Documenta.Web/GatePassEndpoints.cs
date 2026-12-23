@@ -37,8 +37,12 @@ internal static partial class GatePassEndpoints
         {
             var actor = http.User.ToTenantActorContext();
             TenantAuthorizationGuard.EnsureTenantAccess(actor, tenantId);
-            var summary = await readStore.GetSummaryAsync(tenantId, ct);
-            return Results.Ok(summary);
+            return await ProjectionETagHelper.ExecuteWithETagAsync(
+                http,
+                tenantId,
+                scopeKey: "summary",
+                () => readStore.GetSummaryAsync(tenantId, ct),
+                ct).ConfigureAwait(false);
         }));
 
         // --- Compliance Profiles ---
@@ -50,7 +54,12 @@ internal static partial class GatePassEndpoints
         {
             var actor = http.User.ToTenantActorContext();
             TenantAuthorizationGuard.EnsureTenantAccess(actor, tenantId);
-            return Results.Ok(await readStore.GetProfilesAsync(tenantId, ct));
+            return await ProjectionETagHelper.ExecuteWithETagAsync(
+                http,
+                tenantId,
+                scopeKey: "profiles",
+                () => readStore.GetProfilesAsync(tenantId, ct),
+                ct).ConfigureAwait(false);
         }));
 
         tenants.MapPost("/profiles", (

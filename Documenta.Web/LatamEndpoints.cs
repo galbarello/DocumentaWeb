@@ -73,8 +73,12 @@ internal static class LatamEndpoints
                 await entitlements.EnsureFeatureAsync(tenantId, EntitlementFeature.MonthlyComplianceAndErpClearance, ct: ct).ConfigureAwait(false);
             }
 
-            var decision = await evaluator.EvaluateAsync(tenantId, contractorOrgId, period, ct: ct).ConfigureAwait(false);
-            return Results.Ok(decision);
+            return await ProjectionETagHelper.ExecuteWithETagAsync(
+                http,
+                tenantId,
+                scopeKey: $"pay:{contractorOrgId}:{period ?? "current"}",
+                () => evaluator.EvaluateAsync(tenantId, contractorOrgId, period, ct: ct),
+                ct).ConfigureAwait(false);
         }));
 
         tenants.MapGet("/exports/ap-clearance.csv", (
