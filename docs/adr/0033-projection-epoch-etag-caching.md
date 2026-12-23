@@ -1,6 +1,6 @@
 # ADR-0033: Phased Per-Tenant Projection Epoch & Conditional ETag Caching
 
-- **Status:** Accepted (Phase 1 Implemented; Phase 2 Queued)
+- **Status:** Accepted (Phase 1 & Phase 2 Implemented)
 - **Date:** 2026-12-23
 - **Deciders:** DocumentaWeb Engineering & Architecture
 - **Related:** [ADR-0012](0012-mobile-pwa-gatepass-and-offline-verification.md), [ADR-0019](0019-performance-baseline-and-throughput-optimization.md), [ADR-0032](0032-pragmatic-cqrs-traceability-boundary.md)
@@ -24,9 +24,9 @@ We adopt a **two-phase caching architecture** driven by a lightweight per-tenant
    - On match, the endpoint immediately returns **`304 Not Modified`** with `ETag` and `Cache-Control: private, no-cache` — skipping MongoDB collection scans, `ClearanceEvaluator` loops, and JSON serialization.
    - Multi-tenant safety: `Cache-Control: private, no-cache` ensures shared proxies/CDNs never cache tenant responses across tenants.
 
-### Phase 2 — In-Process `IMemoryCache` Read-Store Decorator + 3G Polling Benchmark *(Queued)*
-- Wrap `IGatePassReadStore` hot read methods (`GetProfilesAsync`, `GetSummaryAsync`) in an `IMemoryCache` decorator keyed by `(tenantId, ProjectionEpoch)` so Blazor `InteractiveServer` pages and `WhatsAppConversationEngine` also avoid redundant MongoDB roundtrips.
-- Add a `k6` conditional-`ETag` polling scenario to `perf/` comparing `200` vs. `304` throughput and MongoDB opcounters.
+### Phase 2 — In-Process `IMemoryCache` Read-Store Decorator + 3G Polling Benchmark *(Implemented)*
+- `CachedGatePassReadStore` wraps `IGatePassReadStore` with an `IMemoryCache` (`60s` TTL) keyed by `(tenantId, ProjectionEpoch)` for `GetSummaryAsync`, `GetProfilesAsync`, `GetContractorOrgsAsync`, `GetWorkersAsync`, and `GetEquipmentAsync`, eliminating redundant MongoDB roundtrips for Blazor `InteractiveServer` pages, `WhatsAppConversationEngine`, and REST endpoints while preserving immediate read-after-write freshness and SignalR `Changed` notifications.
+- Added `perf/k6/07-etag-3g-polling.js` to benchmark conditional `If-None-Match` (`304 Not Modified`) 3G polling (`p95 < 25ms`, `> 90%` 304 hit rate).
 
 ## Consequences
 

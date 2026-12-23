@@ -120,8 +120,12 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<IEventStore>(sp => sp.GetRequiredService<MongoStore>());
         services.AddSingleton(sp => new MongoRefreshTokenStore(sp.GetRequiredService<IMongoDatabase>()));
         services.AddSingleton<IRefreshTokenStore>(sp => sp.GetRequiredService<MongoRefreshTokenStore>());
+        services.AddMemoryCache();
         services.AddSingleton(sp => new MongoGatePassReadStore(sp.GetRequiredService<IMongoDatabase>()));
-        services.AddSingleton<IGatePassReadStore>(sp => sp.GetRequiredService<MongoGatePassReadStore>());
+        services.AddSingleton<IGatePassReadStore>(sp => new CachedGatePassReadStore(
+            sp.GetRequiredService<MongoGatePassReadStore>(),
+            sp.GetRequiredService<IProjectionEpochStore>(),
+            sp.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>()));
         services.AddSingleton(sp => new MongoTenantSigningKeyStore(sp.GetRequiredService<IMongoDatabase>()));
         services.AddSingleton<ITenantSigningKeyStore>(sp => sp.GetRequiredService<MongoTenantSigningKeyStore>());
         services.AddSingleton(sp => new MongoExpiryAlertStore(sp.GetRequiredService<IMongoDatabase>()));
@@ -143,7 +147,12 @@ internal static class ServiceCollectionExtensions
     {
         services.AddSingleton<IEventStore>(sp => new InMemoryEventStore(sp.GetRequiredService<IPublisher>()));
         services.AddSingleton<IRefreshTokenStore, InMemoryRefreshTokenStore>();
-        services.AddSingleton<IGatePassReadStore, InMemoryGatePassReadStore>();
+        services.AddMemoryCache();
+        services.AddSingleton<InMemoryGatePassReadStore>();
+        services.AddSingleton<IGatePassReadStore>(sp => new CachedGatePassReadStore(
+            sp.GetRequiredService<InMemoryGatePassReadStore>(),
+            sp.GetRequiredService<IProjectionEpochStore>(),
+            sp.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>()));
         services.AddSingleton<ITenantSigningKeyStore, InMemoryTenantSigningKeyStore>();
         services.AddSingleton<IExpiryAlertStore, InMemoryExpiryAlertStore>();
         services.AddSingleton<ITenantDirectory>(_ => new InMemoryTenantDirectory(authOptions));
