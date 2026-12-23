@@ -39,6 +39,7 @@ This directory captures the architectural and engineering decisions made while m
 | [ADR-0031](0031-wave1-deal-closer-pack.md) | Wave 1 Deal-Closer Pack — Managed Gemini Flash OCR, Tango/Softland AP Exports & Legal Audit Pack | Accepted | 2026-12-23 |
 | [ADR-0032](0032-pragmatic-cqrs-traceability-boundary.md) | Pragmatic CQRS+ES Boundary — Legal Traceability vs. Operational CRUD | Accepted | 2026-12-23 |
 | [ADR-0033](0033-projection-epoch-etag-caching.md) | Phased Per-Tenant Projection Epoch & Conditional ETag Caching | Accepted | 2026-12-23 |
+| [ADR-0034](0034-latam-phase-l3-mexico-colombia-peru.md) | LATAM Phase L3 — Wave 2 Expansion (Mexico, Colombia & Peru) | Accepted | 2026-12-23 |
 
 ## Adding a New ADR
 

@@ -27,7 +27,7 @@ dotnet run --project Documenta.Web
 # Phase-mounted E2E functional & OCR/AI fidelity harness (default $0 mock vision sidecar; or --ai-mode ollama|live):
 ./scripts/e2e-harness.sh
 
-# Full 4-stage local pre-merge CI pipeline (Stage 1 + MongoDB 8.0 integration + chiseled smoke + 8-phase E2E OCR/AI):
+# Full 4-stage local pre-merge CI pipeline (Stage 1 + MongoDB 8.0 integration + chiseled smoke + 12-phase E2E OCR/AI):
 ./scripts/ci-local.sh --report-github
 
 # Optional Stage 5 CISO container CycloneDX SBOM & CVE scan (Trivy / Syft):
@@ -83,7 +83,7 @@ See [docs/marketing/google-vids-process.md](docs/marketing/google-vids-process.m
 - **Pan-LATAM Market Strategy & MiroFish Swarm Analysis:** [docs/strategy/latam-expansion-plan.md](docs/strategy/latam-expansion-plan.md) · [docs/strategy/mirofish-market-analysis.md](docs/strategy/mirofish-market-analysis.md)
 - **FinOps — Cloud Spend & Solopreneur Heavy-AI Plan:** [docs/finops/cloud-cost-comparison.md](docs/finops/cloud-cost-comparison.md) · [docs/finops/solopreneur-heavy-ai-operating-plan.md](docs/finops/solopreneur-heavy-ai-operating-plan.md)
 - **Commercial Website & Google Vids Marketing Process:** [site/index.html](site/index.html) (`compose.marketing.yaml`) · [docs/marketing/google-vids-process.md](docs/marketing/google-vids-process.md) · [docs/marketing/google-vids-storyboards.md](docs/marketing/google-vids-storyboards.md) · [docs/marketing/screenshot-manifest.json](docs/marketing/screenshot-manifest.json)
-- **Architecture Decision Records (`ADR-0001`–`ADR-0030`):** [docs/adr/README.md](docs/adr/README.md)
+- **Architecture Decision Records (`ADR-0001`–`ADR-0034`):** [docs/adr/README.md](docs/adr/README.md)
 - **Deployment, Self-Hosted Runner & Operations Runbook:** [DEPLOYMENT.md](DEPLOYMENT.md)
 - **Staged GitHub Actions Workflows:** [docs/workflows/ci.yml](docs/workflows/ci.yml) · [docs/workflows/docker-publish.yml](docs/workflows/docker-publish.yml)
 - **Antigravity Multi-Agent Factory Guide:** [AGENTS.md](AGENTS.md)
