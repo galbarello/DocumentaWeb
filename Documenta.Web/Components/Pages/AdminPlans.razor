@@ -1,0 +1,282 @@
+@page "/admin/plans"
+@inject IPackageCatalogStore CatalogStore
+@inject ITenantEntitlementStore EntitlementStore
+@inject ITenantUsageMeter UsageMeter
+@inject IEntitlementEvaluator EntitlementEvaluator
+@inject ICurrentActorService ActorService
+@inject IUiLocalizer L
+
+<PageTitle>@L.T("adminPlans.pageTitle")</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1>@L.T("adminPlans.heading")</h1>
+        <p class="muted">@L.T("adminPlans.subtitle")</p>
+    </div>
+    @if (IsPlatformAdmin)
+    {
+        <div class="header-actions">
+            <button type="button" class="btn" @onclick="RefreshAsync" disabled="@_isBusy">
+                @L.T("adminPlans.refresh")
+            </button>
+            <button type="button" class="btn btn-primary" @onclick="StartNewOffering">
+                @L.T("adminPlans.newOffering")
+            </button>
+        </div>
+    }
+</div>
+
+@if (!IsPlatformAdmin)
+{
+    <div class="card">
+        <div class="alert alert-error" role="alert">
+            <span>@L.T("adminPlans.forbidden")</span>
+        </div>
+        <a class="btn btn-primary" href="/login">@L.T("adminPlans.signIn")</a>
+    </div>
+}
+else
+{
+    @if (!string.IsNullOrEmpty(_errorMessage))
+    {
+        <div class="alert alert-error" role="alert">
+            <span>@_errorMessage</span>
+            <button type="button" class="btn-icon" @onclick="() => _errorMessage = null">&#10005;</button>
+        </div>
+    }
+
+    @if (!string.IsNullOrEmpty(_statusMessage))
+    {
+        <div class="alert alert-success" role="status">
+            <span>@_statusMessage</span>
+            <button type="button" class="btn-icon" @onclick="() => _statusMessage = null">&#10005;</button>
+        </div>
+    }
+
+    <div class="stats-grid" style="margin-bottom: 1.5rem;">
+        <div class="card stat-card">
+            <div class="muted">@L.T("adminPlans.kpiActivePlans")</div>
+            <div class="stat-value">@_activePlansCount</div>
+        </div>
+        <div class="card stat-card">
+            <div class="muted">@L.T("adminPlans.kpiActiveAddOns")</div>
+            <div class="stat-value">@_activeAddOnsCount</div>
+        </div>
+        <div class="card stat-card">
+            <div class="muted">@L.T("adminPlans.kpiAssignedTenants")</div>
+            <div class="stat-value">@_assignments.Count</div>
+        </div>
+        <div class="card stat-card">
+            <div class="muted">@L.T("adminPlans.kpiExpiringPilots")</div>
+            <div class="stat-value">@_expiringPilotsCount</div>
+        </div>
+        <div class="card stat-card">
+            <div class="muted">@L.T("adminPlans.kpiEstimatedMrr")</div>
+            <div class="stat-value">$@_estimatedMrrUsd.ToString("N0")</div>
+        </div>
+    </div>
+
+    <div class="tabs" style="margin-bottom: 1rem;">
+        <button type="button" class="btn @(_activeTab == TabCatalog ? "btn-primary" : string.Empty)" @onclick="() => _activeTab = TabCatalog">
+            @L.T("adminPlans.tabCatalog")
+        </button>
+        <button type="button" class="btn @(_activeTab == TabTenants ? "btn-primary" : string.Empty)" @onclick="() => _activeTab = TabTenants">
+            @L.T("adminPlans.tabTenants")
+        </button>
+    </div>
+
+    @if (_activeTab == TabCatalog)
+    {
+        <div class="card" style="margin-bottom: 1.5rem;">
+            <h2>@(_isEditingExisting ? L.T("adminPlans.editOffering") : L.T("adminPlans.createOffering"))</h2>
+            <div class="form-grid">
+                <label>
+                    <span>@L.T("adminPlans.sku")</span>
+                    <input type="text" @bind="_editSku" disabled="@_isEditingExisting" />
+                </label>
+                <label>
+                    <span>@L.T("adminPlans.kind")</span>
+                    <select @bind="_editKind">
+                        <option value="@PackageKind.Plan">@L.T("adminPlans.kindPlan")</option>
+                        <option value="@PackageKind.AddOn">@L.T("adminPlans.kindAddOn")</option>
+                    </select>
+                </label>
+                <label>
+                    <span>@L.T("adminPlans.displayName")</span>
+                    <input type="text" @bind="_editDisplayName" />
+                </label>
+                <label>
+                    <span>@L.T("adminPlans.monthlyPriceUsd")</span>
+                    <input type="number" step="1" min="0" @bind="_editPriceUsd" />
+                </label>
+                <label>
+                    <span>@L.T("adminPlans.maxSites")</span>
+                    <input type="number" @bind="_editMaxSites" />
+                </label>
+                <label>
+                    <span>@L.T("adminPlans.maxSubjects")</span>
+                    <input type="number" @bind="_editMaxSubjects" />
+                </label>
+                <label>
+                    <span>@L.T("adminPlans.maxOcrDocs")</span>
+                    <input type="number" @bind="_editMaxOcrDocs" />
+                </label>
+                <label>
+                    <span>@L.T("adminPlans.maxWhatsAppConvs")</span>
+                    <input type="number" @bind="_editMaxWhatsAppConvs" />
+                </label>
+                <label>
+                    <span>@L.T("adminPlans.pilotDays")</span>
+                    <input type="number" min="0" @bind="_editPilotDays" />
+                </label>
+                <label style="display:flex;align-items:center;gap:0.5rem;">
+                    <input type="checkbox" @bind="_editIsActive" />
+                    <span>@L.T("adminPlans.isActive")</span>
+                </label>
+            </div>
+
+            <div style="margin-top: 1rem;">
+                <strong>@L.T("adminPlans.features")</strong>
+                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:0.4rem;margin-top:0.5rem;">
+                    @foreach (var feature in Enum.GetValues<EntitlementFeature>())
+                    {
+                        <label style="display:flex;align-items:center;gap:0.4rem;">
+                            <input type="checkbox" checked="@_editFeatures.Contains(feature)" @onchange="e => ToggleEditFeature(feature, e.Value is bool b && b)" />
+                            <span>@feature.ToString()</span>
+                        </label>
+                    }
+                </div>
+            </div>
+
+            <div class="header-actions" style="margin-top: 1rem;">
+                <button type="button" class="btn btn-primary" @onclick="SaveOfferingAsync" disabled="@_isBusy">
+                    @L.T("adminPlans.saveOffering")
+                </button>
+                @if (_isEditingExisting)
+                {
+                    <button type="button" class="btn" @onclick="StartNewOffering">
+                        @L.T("adminPlans.cancel")
+                    </button>
+                }
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>@L.T("adminPlans.catalogTableTitle")</h2>
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>@L.T("adminPlans.sku")</th>
+                        <th>@L.T("adminPlans.kind")</th>
+                        <th>@L.T("adminPlans.displayName")</th>
+                        <th>@L.T("adminPlans.monthlyPriceUsd")</th>
+                        <th>@L.T("adminPlans.quotas")</th>
+                        <th>@L.T("adminPlans.status")</th>
+                        <th>@L.T("adminPlans.actions")</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var pkg in _packages)
+                    {
+                        <tr>
+                            <td><code>@pkg.Sku</code></td>
+                            <td><span class="badge">@pkg.Kind</span></td>
+                            <td>@pkg.DisplayName</td>
+                            <td>$@pkg.MonthlyPriceUsd.ToString("N0")</td>
+                            <td>@FormatQuotas(pkg.Quotas)</td>
+                            <td>@(pkg.IsActive ? L.T("adminPlans.active") : L.T("adminPlans.archived"))</td>
+                            <td>
+                                <button type="button" class="btn btn-sm" @onclick="() => LoadForEdit(pkg)">@L.T("adminPlans.edit")</button>
+                                <button type="button" class="btn btn-sm btn-danger" @onclick="() => DeleteOfferingAsync(pkg.Sku)" disabled="@_isBusy">@L.T("adminPlans.delete")</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    else
+    {
+        <div class="card" style="margin-bottom: 1.5rem;">
+            <h2>@L.T("adminPlans.assignTenantTitle")</h2>
+            <div class="form-grid">
+                <label>
+                    <span>@L.T("adminPlans.tenantId")</span>
+                    <input type="text" @bind="_assignTenantId" />
+                </label>
+                <label>
+                    <span>@L.T("adminPlans.planSku")</span>
+                    <select @bind="_assignPlanSku">
+                        @foreach (var plan in _packages.Where(p => p.Kind == PackageKind.Plan))
+                        {
+                            <option value="@plan.Sku">@plan.DisplayName ($@plan.MonthlyPriceUsd.ToString("N0"))</option>
+                        }
+                    </select>
+                </label>
+                <label>
+                    <span>@L.T("adminPlans.pilotExpires")</span>
+                    <input type="text" @bind="_assignPilotExpiresIso" placeholder="2027-01-31" />
+                </label>
+            </div>
+
+            <div style="margin-top: 0.85rem;">
+                <strong>@L.T("adminPlans.addOns")</strong>
+                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:0.4rem;margin-top:0.5rem;">
+                    @foreach (var addon in _packages.Where(p => p.Kind == PackageKind.AddOn))
+                    {
+                        <label style="display:flex;align-items:center;gap:0.4rem;">
+                            <input type="checkbox" checked="@_assignAddOnSkus.Contains(addon.Sku)" @onchange="e => ToggleAssignAddOn(addon.Sku, e.Value is bool b && b)" />
+                            <span>@addon.DisplayName ($@addon.MonthlyPriceUsd.ToString("N0"))</span>
+                        </label>
+                    }
+                </div>
+            </div>
+
+            <div class="header-actions" style="margin-top: 1rem;">
+                <button type="button" class="btn btn-primary" @onclick="SaveTenantAssignmentAsync" disabled="@_isBusy">
+                    @L.T("adminPlans.saveAssignment")
+                </button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>@L.T("adminPlans.tenantTableTitle")</h2>
+            @if (_assignments.Count == 0)
+            {
+                <p class="muted">@L.T("adminPlans.noAssignments")</p>
+            }
+            else
+            {
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>@L.T("adminPlans.tenantId")</th>
+                            <th>@L.T("adminPlans.planSku")</th>
+                            <th>@L.T("adminPlans.addOns")</th>
+                            <th>@L.T("adminPlans.usageWhatsApp")</th>
+                            <th>@L.T("adminPlans.usageOcr")</th>
+                            <th>@L.T("adminPlans.actions")</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in _assignments)
+                        {
+                            <tr>
+                                <td><code>@row.Assignment.TenantId</code></td>
+                                <td><span class="badge">@row.Assignment.PlanSku</span></td>
+                                <td>@(row.Assignment.AddOnSkus.Count == 0 ? "—" : string.Join(", ", row.Assignment.AddOnSkus))</td>
+                                <td>@row.Usage.WhatsAppConvs</td>
+                                <td>@row.Usage.ManagedOcrDocs</td>
+                                <td>
+                                    <button type="button" class="btn btn-sm" @onclick="() => LoadTenantForEdit(row.Assignment)">
+                                        @L.T("adminPlans.edit")
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    }
+}
