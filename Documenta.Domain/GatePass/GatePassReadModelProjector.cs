@@ -3,32 +3,43 @@ using Documenta.Infrastructure.Storage;
 
 namespace Documenta.Domain.GatePass;
 
-public sealed class GatePassReadModelProjector(IGatePassReadStore readStore)
+public sealed class GatePassReadModelProjector(
+    IGatePassReadStore readStore,
+    IProjectionEpochStore? epochStore = null)
 {
     public void RegisterOn(IBus bus)
     {
         ArgumentNullException.ThrowIfNull(bus);
 
-        bus.RegisterHandler<ComplianceProfileCreatedEvent>((e, cancellationToken) => readStore.ApplyEventAsync(e, cancellationToken));
-        bus.RegisterHandler<ComplianceRuleAddedEvent>((e, cancellationToken) => readStore.ApplyEventAsync(e, cancellationToken));
-        bus.RegisterHandler<ComplianceRuleRemovedEvent>((e, cancellationToken) => readStore.ApplyEventAsync(e, cancellationToken));
-        bus.RegisterHandler<ContractorOrgRegisteredEvent>((e, cancellationToken) => readStore.ApplyEventAsync(e, cancellationToken));
-        bus.RegisterHandler<ContractorOrgStatusChangedEvent>((e, cancellationToken) => readStore.ApplyEventAsync(e, cancellationToken));
-        bus.RegisterHandler<WorkerRegisteredEvent>((e, cancellationToken) => readStore.ApplyEventAsync(e, cancellationToken));
-        bus.RegisterHandler<WorkerProfilesAssignedEvent>((e, cancellationToken) => readStore.ApplyEventAsync(e, cancellationToken));
-        bus.RegisterHandler<WorkerStatusChangedEvent>((e, cancellationToken) => readStore.ApplyEventAsync(e, cancellationToken));
-        bus.RegisterHandler<WorkerWaiverGrantedEvent>((e, cancellationToken) => readStore.ApplyEventAsync(e, cancellationToken));
-        bus.RegisterHandler<WorkerPolicyAcknowledgedEvent>((e, cancellationToken) => readStore.ApplyEventAsync(e, cancellationToken));
-        bus.RegisterHandler<EquipmentRegisteredEvent>((e, cancellationToken) => readStore.ApplyEventAsync(e, cancellationToken));
-        bus.RegisterHandler<EquipmentProfilesAssignedEvent>((e, cancellationToken) => readStore.ApplyEventAsync(e, cancellationToken));
-        bus.RegisterHandler<EquipmentStatusChangedEvent>((e, cancellationToken) => readStore.ApplyEventAsync(e, cancellationToken));
-        bus.RegisterHandler<EquipmentWaiverGrantedEvent>((e, cancellationToken) => readStore.ApplyEventAsync(e, cancellationToken));
-        bus.RegisterHandler<EquipmentPreUseCheckRecordedEvent>((e, cancellationToken) => readStore.ApplyEventAsync(e, cancellationToken));
-        bus.RegisterHandler<CredentialSubmittedEvent>((e, cancellationToken) => readStore.ApplyEventAsync(e, cancellationToken));
-        bus.RegisterHandler<CredentialApprovedEvent>((e, cancellationToken) => readStore.ApplyEventAsync(e, cancellationToken));
-        bus.RegisterHandler<CredentialRejectedEvent>((e, cancellationToken) => readStore.ApplyEventAsync(e, cancellationToken));
-        bus.RegisterHandler<CredentialRevokedEvent>((e, cancellationToken) => readStore.ApplyEventAsync(e, cancellationToken));
-        bus.RegisterHandler<GateAccessCheckedEvent>((e, cancellationToken) => readStore.ApplyEventAsync(e, cancellationToken));
+        bus.RegisterHandler<ComplianceProfileCreatedEvent>((e, ct) => ApplyAndBumpAsync(e, ct));
+        bus.RegisterHandler<ComplianceRuleAddedEvent>((e, ct) => ApplyAndBumpAsync(e, ct));
+        bus.RegisterHandler<ComplianceRuleRemovedEvent>((e, ct) => ApplyAndBumpAsync(e, ct));
+        bus.RegisterHandler<ContractorOrgRegisteredEvent>((e, ct) => ApplyAndBumpAsync(e, ct));
+        bus.RegisterHandler<ContractorOrgStatusChangedEvent>((e, ct) => ApplyAndBumpAsync(e, ct));
+        bus.RegisterHandler<WorkerRegisteredEvent>((e, ct) => ApplyAndBumpAsync(e, ct));
+        bus.RegisterHandler<WorkerProfilesAssignedEvent>((e, ct) => ApplyAndBumpAsync(e, ct));
+        bus.RegisterHandler<WorkerStatusChangedEvent>((e, ct) => ApplyAndBumpAsync(e, ct));
+        bus.RegisterHandler<WorkerWaiverGrantedEvent>((e, ct) => ApplyAndBumpAsync(e, ct));
+        bus.RegisterHandler<WorkerPolicyAcknowledgedEvent>((e, ct) => ApplyAndBumpAsync(e, ct));
+        bus.RegisterHandler<EquipmentRegisteredEvent>((e, ct) => ApplyAndBumpAsync(e, ct));
+        bus.RegisterHandler<EquipmentProfilesAssignedEvent>((e, ct) => ApplyAndBumpAsync(e, ct));
+        bus.RegisterHandler<EquipmentStatusChangedEvent>((e, ct) => ApplyAndBumpAsync(e, ct));
+        bus.RegisterHandler<EquipmentWaiverGrantedEvent>((e, ct) => ApplyAndBumpAsync(e, ct));
+        bus.RegisterHandler<EquipmentPreUseCheckRecordedEvent>((e, ct) => ApplyAndBumpAsync(e, ct));
+        bus.RegisterHandler<CredentialSubmittedEvent>((e, ct) => ApplyAndBumpAsync(e, ct));
+        bus.RegisterHandler<CredentialApprovedEvent>((e, ct) => ApplyAndBumpAsync(e, ct));
+        bus.RegisterHandler<CredentialRejectedEvent>((e, ct) => ApplyAndBumpAsync(e, ct));
+        bus.RegisterHandler<CredentialRevokedEvent>((e, ct) => ApplyAndBumpAsync(e, ct));
+        bus.RegisterHandler<GateAccessCheckedEvent>((e, ct) => ApplyAndBumpAsync(e, ct));
+    }
+
+    private async Task ApplyAndBumpAsync(GatePassEvent evt, CancellationToken ct)
+    {
+        await readStore.ApplyEventAsync(evt, ct).ConfigureAwait(false);
+        if (epochStore is not null && !string.IsNullOrWhiteSpace(evt.TenantId))
+        {
+            await epochStore.IncrementAsync(evt.TenantId, ct).ConfigureAwait(false);
+        }
     }
 
     public async Task RebuildFromStoreAsync(IEventStore eventStore, CancellationToken cancellationToken = default)
