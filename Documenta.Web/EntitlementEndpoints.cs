@@ -74,6 +74,52 @@ internal static class EntitlementEndpoints
             return Results.Ok(pkg);
         })).RequireAuthorization(auth).DisableAntiforgery();
 
+        apiV1.MapDelete("/admin/packages/{sku}", (
+            string sku,
+            HttpContext http,
+            IPackageCatalogStore catalog,
+            ITenantEntitlementStore store,
+            IEntitlementEvaluator evaluator,
+            CancellationToken ct) => GatePassEndpoints.ExecuteAsync(async () =>
+        {
+            var actor = http.User.ToTenantActorContext();
+            if (!actor.IsPlatformAdmin)
+            {
+                throw DomainError.Named("forbidden-entitlement-admin", "Only PlatformAdmin may modify commercial package definitions.");
+            }
+
+            var normSku = SlugNormalizer.Normalize(sku);
+            var assignments = await store.GetAllAsync(ct).ConfigureAwait(false);
+            if (assignments.Any(a => string.Equals(a.PlanSku, normSku, StringComparison.OrdinalIgnoreCase)
+                || a.AddOnSkus.Contains(normSku, StringComparer.OrdinalIgnoreCase)))
+            {
+                throw DomainError.Named("package-sku-in-use", $"Package SKU '{normSku}' is currently assigned to one or more tenants.");
+            }
+
+            var deleted = await catalog.DeleteAsync(normSku, ct).ConfigureAwait(false);
+            if (!deleted)
+            {
+                return Results.NotFound();
+            }
+
+            evaluator.InvalidateAll();
+            return Results.NoContent();
+        })).RequireAuthorization(auth).DisableAntiforgery();
+
+        apiV1.MapGet("/admin/entitlements", (
+            HttpContext http,
+            ITenantEntitlementStore store,
+            CancellationToken ct) => GatePassEndpoints.ExecuteAsync(async () =>
+        {
+            var actor = http.User.ToTenantActorContext();
+            if (!actor.IsPlatformAdmin)
+            {
+                throw DomainError.Named("forbidden-entitlement-admin", "Only PlatformAdmin may inspect all tenant entitlement assignments.");
+            }
+
+            return Results.Ok(await store.GetAllAsync(ct).ConfigureAwait(false));
+        })).RequireAuthorization(auth);
+
         apiV1.MapGet("/tenants/{tenantId}/entitlements", (
             string tenantId,
             HttpContext http,

@@ -215,10 +215,12 @@ public interface IPackageCatalogStore
     Task<IReadOnlyList<PackageDefinition>> GetAllAsync(CancellationToken ct = default);
     Task<PackageDefinition?> GetBySkuAsync(string sku, CancellationToken ct = default);
     Task UpsertAsync(PackageDefinition package, CancellationToken ct = default);
+    Task<bool> DeleteAsync(string sku, CancellationToken ct = default);
 }
 
 public interface ITenantEntitlementStore
 {
+    Task<IReadOnlyList<TenantEntitlementAssignment>> GetAllAsync(CancellationToken ct = default);
     Task<TenantEntitlementAssignment?> GetAsync(string tenantId, CancellationToken ct = default);
     Task UpsertAsync(TenantEntitlementAssignment assignment, CancellationToken ct = default);
 }
@@ -263,12 +265,30 @@ public sealed class InMemoryPackageCatalogStore : IPackageCatalogStore
 
         return Task.CompletedTask;
     }
+
+    public Task<bool> DeleteAsync(string sku, CancellationToken ct = default)
+    {
+        var norm = SlugNormalizer.Normalize(sku);
+        lock (_lock)
+        {
+            return Task.FromResult(_packages.Remove(norm));
+        }
+    }
 }
 
 public sealed class InMemoryTenantEntitlementStore : ITenantEntitlementStore
 {
     private readonly Lock _lock = new();
     private readonly Dictionary<string, TenantEntitlementAssignment> _assignments = new(StringComparer.OrdinalIgnoreCase);
+
+    public Task<IReadOnlyList<TenantEntitlementAssignment>> GetAllAsync(CancellationToken ct = default)
+    {
+        lock (_lock)
+        {
+            return Task.FromResult<IReadOnlyList<TenantEntitlementAssignment>>(
+                _assignments.Values.OrderBy(a => a.TenantId, StringComparer.OrdinalIgnoreCase).ToList());
+        }
+    }
 
     public Task<TenantEntitlementAssignment?> GetAsync(string tenantId, CancellationToken ct = default)
     {
@@ -396,6 +416,14 @@ public sealed class MongoPackageCatalogStore(IMongoDatabase database) : IPackage
             ct).ConfigureAwait(false);
     }
 
+    public async Task<bool> DeleteAsync(string sku, CancellationToken ct = default)
+    {
+        await EnsureSeededAsync(ct).ConfigureAwait(false);
+        var norm = SlugNormalizer.Normalize(sku);
+        var result = await _collection.DeleteOneAsync(d => d.Sku == norm, ct).ConfigureAwait(false);
+        return result.DeletedCount > 0;
+    }
+
     private static PackageDoc ToDoc(PackageDefinition p) => new()
     {
         Sku = p.Sku,
@@ -451,15 +479,21 @@ public sealed class MongoTenantEntitlementStore(IMongoDatabase database) : ITena
         public string UpdatedByActorId { get; set; } = "system";
     }
 
+    public async Task<IReadOnlyList<TenantEntitlementAssignment>> GetAllAsync(CancellationToken ct = default)
+    {
+        var docs = await _collection.Find(Builders<AssignmentDoc>.Filter.Empty).ToListAsync(ct).ConfigureAwait(false);
+        return docs.Select(FromDoc).OrderBy(a => a.TenantId, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
     public async Task<TenantEntitlementAssignment?> GetAsync(string tenantId, CancellationToken ct = default)
     {
         var norm = SlugNormalizer.Normalize(tenantId);
         var doc = await _collection.Find(d => d.TenantId == norm).FirstOrDefaultAsync(ct).ConfigureAwait(false);
-        if (doc is null)
-        {
-            return null;
-        }
+        return doc is null ? null : FromDoc(doc);
+    }
 
+    private static TenantEntitlementAssignment FromDoc(AssignmentDoc doc)
+    {
         QuotaLimits? quotaOverride = doc.MaxSitesOverride is not null
             && doc.MaxActiveSubjectsOverride is not null
             && doc.MaxMonthlyOcrDocsOverride is not null
