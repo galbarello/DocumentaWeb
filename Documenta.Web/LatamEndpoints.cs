@@ -30,9 +30,24 @@ internal static class LatamEndpoints
             string countryCode,
             HttpContext http,
             LatamCountryPackProvisioner provisioner,
+            IGatePassReadStore readStore,
             CancellationToken ct) => GatePassEndpoints.ExecuteAsync(async () =>
         {
             var actor = http.User.ToTenantActorContext();
+            var entitlements = http.RequestServices.GetService<IEntitlementEvaluator>();
+            if (entitlements is not null)
+            {
+                var existing = await readStore.GetProfilesAsync(tenantId, ct).ConfigureAwait(false);
+                var ccPrefix = countryCode.Trim().ToUpperInvariant() + "-";
+                var hasOtherCountry = existing.Any(p =>
+                    p.Rules.Any(r => r.RuleCode.Length >= 3 && r.RuleCode[2] == '-'
+                        && !r.RuleCode.StartsWith(ccPrefix, StringComparison.OrdinalIgnoreCase)));
+                if (hasOtherCountry)
+                {
+                    await entitlements.EnsureFeatureAsync(tenantId, EntitlementFeature.MultiCountryPacks, ct: ct).ConfigureAwait(false);
+                }
+            }
+
             var result = await provisioner.ProvisionAsync(tenantId, countryCode, actor, ct).ConfigureAwait(false);
             return Results.Ok(result);
         })).DisableAntiforgery();
@@ -50,6 +65,12 @@ internal static class LatamEndpoints
             if (!GatePassEndpoints.IsHostWideReader(actor, tenantId))
             {
                 GatePassEndpoints.EnsureContractorOwnsResource(actor, contractorOrgId);
+            }
+
+            var entitlements = http.RequestServices.GetService<IEntitlementEvaluator>();
+            if (entitlements is not null)
+            {
+                await entitlements.EnsureFeatureAsync(tenantId, EntitlementFeature.MonthlyComplianceAndErpClearance, ct: ct).ConfigureAwait(false);
             }
 
             var decision = await evaluator.EvaluateAsync(tenantId, contractorOrgId, period, ct: ct).ConfigureAwait(false);

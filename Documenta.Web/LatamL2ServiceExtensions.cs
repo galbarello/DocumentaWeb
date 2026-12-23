@@ -16,6 +16,9 @@ internal static class LatamL2ServiceExtensions
             builder.Services.AddSingleton<IWhatsAppSessionStore>(sp => new MongoWhatsAppSessionStore(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
             builder.Services.AddSingleton<IEmergencyWaiverRequestStore>(sp => new MongoEmergencyWaiverRequestStore(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
             builder.Services.AddSingleton<ITenantPrivacyPolicyStore>(sp => new MongoTenantPrivacyPolicyStore(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
+            builder.Services.AddSingleton<IPackageCatalogStore>(sp => new MongoPackageCatalogStore(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
+            builder.Services.AddSingleton<ITenantEntitlementStore>(sp => new MongoTenantEntitlementStore(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
+            builder.Services.AddSingleton<ITenantUsageMeter>(sp => new MongoTenantUsageMeter(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
         }
         else
         {
@@ -24,7 +27,16 @@ internal static class LatamL2ServiceExtensions
             builder.Services.AddSingleton<IWhatsAppSessionStore, InMemoryWhatsAppSessionStore>();
             builder.Services.AddSingleton<IEmergencyWaiverRequestStore, InMemoryEmergencyWaiverRequestStore>();
             builder.Services.AddSingleton<ITenantPrivacyPolicyStore, InMemoryTenantPrivacyPolicyStore>();
+            builder.Services.AddSingleton<IPackageCatalogStore, InMemoryPackageCatalogStore>();
+            builder.Services.AddSingleton<ITenantEntitlementStore, InMemoryTenantEntitlementStore>();
+            builder.Services.AddSingleton<ITenantUsageMeter, InMemoryTenantUsageMeter>();
         }
+
+        builder.Services.AddSingleton<IEntitlementEvaluator>(sp => new EntitlementEvaluator(
+            sp.GetRequiredService<IPackageCatalogStore>(),
+            sp.GetRequiredService<ITenantEntitlementStore>(),
+            sp.GetRequiredService<ITenantUsageMeter>(),
+            sp.GetRequiredService<IConfiguration>()["Entitlements:DefaultPlanSku"] ?? DefaultPackageCatalog.GrowthSku));
 
         builder.Services.AddSingleton<EmergencyWaiverEscalationService>();
 

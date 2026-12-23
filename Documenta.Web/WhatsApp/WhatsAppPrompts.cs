@@ -325,6 +325,13 @@ public static partial class WhatsAppPrompts
         _ => "Entendido. El documento queda en la fila normal de revisión del anfitrión."
     };
 
+    public static string WhatsAppEntitlementQuotaText(string locale, string portalUrl) => locale switch
+    {
+        "pt" => $"Limite mensal de conversas do WhatsApp ou período piloto atingido para este cliente. Envie seus documentos diretamente pelo portal: {portalUrl}",
+        "en" => $"Monthly WhatsApp conversation quota or pilot period reached for this tenant. Please upload your documents directly in the portal: {portalUrl}",
+        _ => $"Se alcanzó el cupo mensual de WhatsApp o finalizó el piloto para este cliente. Cargá tus documentos directamente en el portal: {portalUrl}"
+    };
+
     public static string SensitivePiiLinkOnlyText(string locale, string portalUrl) => locale switch
     {
         "pt" => $"Política de privacidade (LGPD): exames médicos (EMO), folhas de pagamento ou anexos sensíveis não são recebidos pelo WhatsApp. Envie com segurança pelo portal criptografado: {portalUrl}",

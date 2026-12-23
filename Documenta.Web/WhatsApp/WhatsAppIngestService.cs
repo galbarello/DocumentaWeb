@@ -17,7 +17,8 @@ public sealed class WhatsAppIngestService(
     IWhatsAppSender sender,
     IConfiguration configuration,
     WhatsAppConversationEngine? conversation = null,
-    ITenantPrivacyPolicyStore? privacyPolicies = null)
+    ITenantPrivacyPolicyStore? privacyPolicies = null,
+    IEntitlementEvaluator? entitlements = null)
 {
     public async Task HandleAsync(InboundWhatsAppMessage msg, CancellationToken ct = default)
     {
@@ -71,6 +72,12 @@ public sealed class WhatsAppIngestService(
         }
 
         var portal = configuration["WhatsApp:PortalUrl"] ?? "https://app.documenta.example/contractor";
+        if (entitlements is not null && !await entitlements.TryConsumeWhatsAppConvAsync(link.TenantId, ct: ct).ConfigureAwait(false))
+        {
+            Record("rejected-entitlement-quota");
+            return WhatsAppPrompts.WhatsAppEntitlementQuotaText(link.Locale, portal);
+        }
+
         if (privacyPolicies is not null)
         {
             var policy = await privacyPolicies.GetOrDefaultAsync(link.TenantId, ct).ConfigureAwait(false);
