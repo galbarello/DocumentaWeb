@@ -50,7 +50,7 @@ def run(ctx: E2EContext) -> list[str]:
         token=admin_tok,
         expected_status=200,
     )
-    with zipfile.ZipFile(io.BytesIO(pack.body)) as zf:
+    with zipfile.ZipFile(io.BytesIO(pack.body_bytes)) as zf:
         names = set(zf.namelist())
         for required in ("LEGAL_DEFENSE_COVER.md", "waiver-escalations.json", "payment-clearance-history.json", "manifest.sha256"):
             assert required in names, f"Missing {required} in legal-audit-pack.zip: {names}"
