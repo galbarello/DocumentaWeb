@@ -78,10 +78,10 @@
       ]
     },
     MX: {
-      badge: "Wave 2 · Nearshoring",
+      badge: "Wave 2 · Nearshoring (Live)",
       law: "Reforma Subcontratación (LFT) · STPS NOMs",
-      tax: "RFC · CURP",
-      payment: "Bloqueo de pagos sin Opinión 32-D positiva y SUA del período",
+      tax: "RFC · CURP (SAT Registry)",
+      payment: "Bloqueo SAP / TOTVS (CSV & JSON) sin Opinión 32-D positiva y SUA del período",
       rules: [
         "Registro REPSE vigente (STPS) para servicios especializados",
         "Opinión de Cumplimiento 32-D positiva (SAT / IMSS / INFONAVIT)",
@@ -90,10 +90,10 @@
       ]
     },
     CO: {
-      badge: "Wave 2 · Andean",
+      badge: "Wave 2 · Andean (Live)",
       law: "SG-SST (Decreto 1072 / Res. 0312)",
-      tax: "NIT (mod-11) · CC",
-      payment: "Control mensual de planilla PILA antes de liberar factura",
+      tax: "NIT (mod-11 · DIAN Registry) · CC",
+      payment: "Control mensual de planilla PILA + exportación SAP / TOTVS antes de liberar factura",
       rules: [
         "Planilla PILA mensual pagada (ARL / EPS / AFP)",
         "Certificado ARL (Riesgo I–V) y Estándares Mínimos SG-SST",
@@ -102,10 +102,10 @@
       ]
     },
     PE: {
-      badge: "Wave 2 · Mining",
+      badge: "Wave 2 · Mining (Live)",
       law: "Ley 29783 (SST) · SUNAFIL",
-      tax: "RUC (mod-11) · DNI",
-      payment: "Retención de pago sin póliza SCTR Salud + Pensión vigente",
+      tax: "RUC (mod-11 · SUNAT Registry) · DNI",
+      payment: "Retención de pago SAP / TOTVS sin póliza SCTR Salud + Pensión vigente",
       rules: [
         "SCTR Salud y Pensión mensual + trama de trabajadores asegurados",
         "PLAME / T-Registro y cumplimiento RISST",

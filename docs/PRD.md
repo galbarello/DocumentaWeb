@@ -2,7 +2,7 @@
 
 - **Document Version:** 3.4
 - **Date:** 2026-12-23
-- **Status:** Accepted — Synchronized through **PR #38 / LOC PR 2 + MiroFish v2 Re-Simulation** (`.NET 10 LTS`, Blazor Web App, MongoDB 8.0, MinIO S3, BYOAI, WhatsApp Media Ingestor + 1-Tap 72h Emergency Waiver Escalation, ClamAV `INSTREAM` + Sensitive PII Link-Only Mode + Container SBOM/CVE Gate, 4-Stage Local Pre-Merge CI + 8-Phase E2E Harness, Zero-Hardcoded-Literal Localization, and Commercial Website + Google Vids Pipeline)
+- **Status:** Accepted — Synchronized through **PR #46 / ADR-0034** (`.NET 10 LTS`, Blazor Web App, MongoDB 8.0, MinIO S3, BYOAI, WhatsApp Media Ingestor + 1-Tap 72h Emergency Waiver Escalation, ClamAV `INSTREAM` + Sensitive PII Link-Only Mode + Container SBOM/CVE Gate, Dynamic Entitlements + Wave 1 Deal-Closer Pack, Pragmatic CQRS+ES Governance Audit + Per-Tenant Projection Epoch ETag/IMemoryCache Caching, LATAM Wave 2 MX/CO/PE + SAP/TOTVS AP Exports, 4-Stage Local Pre-Merge CI + 12-Phase E2E Harness, Zero-Hardcoded-Literal Localization, and Commercial Website + Google Vids Pipeline)
 - **Related Docs:** [README.md](../README.md) · [DEPLOYMENT.md](../DEPLOYMENT.md) · [Localization Pipeline PRD](i18n/localization-pipeline.md) · [Pan-LATAM Strategy](strategy/latam-expansion-plan.md) · [MiroFish Market Analysis](strategy/mirofish-market-analysis.md) · [Google Vids Marketing SOP](marketing/google-vids-process.md) · [Solopreneur FinOps](finops/solopreneur-heavy-ai-operating-plan.md) · [ADR Index](adr/README.md)
 
 ---
@@ -28,7 +28,7 @@ Host companies define mandatory compliance profiles per work risk, country regul
 
 ---
 
-## 3. Delivered Platform Capabilities (Through PR #36 / ADR-0029)
+## 3. Delivered Platform Capabilities (Through PR #46 / ADR-0034)
 
 | Pillar | Delivered Capabilities | Key ADRs |
 |---|---|---|
@@ -42,6 +42,9 @@ Host companies define mandatory compliance profiles per work risk, country regul
 | **Mobile PWA & Pluricentric Localization Foundation** | Zero-CDN installable PWA, Web Crypto ES256 offline verification, IndexedDB queue, embedded JSON locale catalogs (`en`, `es`, `es-AR` Rioplatense voseo, `es-CL` Chilean tuteo, `pt-BR`) with regional delta fallback chains, ICU plurals, invariant-safe per-locale date/number/currency formatting, persistent `documenta.lang` cookie picker, and deterministic `scripts/i18n-check.py` CI gate + hardcoded-literal ratchet | [ADR-0012](adr/0012-mobile-pwa-gatepass-and-offline-verification.md), [ADR-0026](adr/0026-localization-foundation-and-automated-pipeline.md) |
 | **Alerts, Exports, Observability, Scale, Local CI & E2E OCR/AI Harness** | 30/14/7/1-day expiry worker, HMAC webhooks + SMTP, signed auditor `.zip` + CSV exports, OTel + Grafana LGTM stack, `1,071.9 RPS / replica` capacity + K8s HPA auto-scaling, deterministic Code Health Gate (`>= 0.95`), 4-stage local pre-merge CI (`./scripts/ci-local.sh` + `compose.runner.yaml` + `master` branch protection), and auto-discovered **Phase-Mounted E2E & OCR/AI Fidelity Harness** (`./scripts/e2e-harness.sh` across Phases 01–06 with golden binary PDF + raster PNG corpus) | [ADR-0013](adr/0013-expiry-alerts-and-security-hardening.md), [ADR-0014](adr/0014-opentelemetry-and-grafana-lgtm-observability.md), [ADR-0018](adr/0018-code-health-gate-and-quality-standards.md), [ADR-0019](adr/0019-performance-baseline-and-throughput-optimization.md), [ADR-0025](adr/0025-local-ci-runner-and-pre-merge-gate.md), [ADR-0027](adr/0027-phase-mounted-e2e-and-ocr-ai-fidelity-harness.md) |
 | **Commercial Website & Google Vids Marketing Pipeline** | Zero-build static commercial website (`site/` + `compose.marketing.yaml`) with `ES-AR`/`ES-CL`/`PT-BR`/`EN` switcher, interactive ES256 QR simulator, LATAM Country Pack explorer, ROI calculator, repeatable **Google Vids** 8-video catalog (`docs/marketing/` + `scripts/sync-marketing-videos.py`), and automated headless Chrome CDP screenshot capture + Google Drive sync (`scripts/capture-and-upload-marketing.sh`) | [ADR-0028](adr/0028-marketing-site-and-google-vids-process.md) |
+| **Dynamic Entitlements & Wave 1 Deal-Closer Pack** | 4-layer runtime entitlement resolver (`gp_package_catalog`, `gp_entitlements`, `gp_usage_monthly`), 30-day Shadow Pilot caps (`<= 25` contractors, `200` WhatsApp conv/mo), managed Gemini Flash OCR fallback on Growth, Tango/Softland CSV AP-Hold exports, and 1-click signed Legal Audit Pack `.zip` | [ADR-0030](adr/0030-dynamic-feature-packaging-and-entitlements.md), [ADR-0031](adr/0031-wave1-deal-closer-pack.md) |
+| **Pragmatic CQRS Audit & Per-Tenant ETag Caching** | SHA-256 hash-chained `TenantGovernanceAuditRecorder` for waivers & privacy policies, monotonic per-tenant `ProjectionEpoch` (`gp_tenant_epochs`) with pre-query `304 Not Modified` short-circuit, `CachedGatePassReadStore` (`IMemoryCache`), and `k6` 3G polling benchmark | [ADR-0032](adr/0032-pragmatic-cqrs-traceability-boundary.md), [ADR-0033](adr/0033-projection-epoch-etag-caching.md) |
+| **LATAM Wave 2 (`MX`/`CO`/`PE`) & SAP/TOTVS AP Exports** | Zero-token statutory analyzers (`REPSE`, `32-D`, `IMSS/SUA`, `DC-3`, `ARL`, `PILA`, `Res. 4272`, `SCTR`, `PLAME`, `EMO`), `SAT`/`DIAN`/`SUNAT` registry connectors, WhatsApp Wave 2 hint detection, and `sap` (`ZLSPR`) / `totvs` CSV + REST JSON (`/exports/ap-clearance.json`) exports (12-phase E2E) | [ADR-0034](adr/0034-latam-phase-l3-mexico-colombia-peru.md) |
 
 ---
 
