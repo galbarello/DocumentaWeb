@@ -11,6 +11,12 @@ assert SPEC and SPEC.loader
 SPEC.loader.exec_module(MOD)
 
 
+SPEC_STALE = importlib.util.spec_from_file_location("check_marketing_videos_stale", SCRIPTS_DIR / "check-marketing-videos-stale.py")
+MOD_STALE = importlib.util.module_from_spec(SPEC_STALE)
+assert SPEC_STALE and SPEC_STALE.loader
+SPEC_STALE.loader.exec_module(MOD_STALE)
+
+
 class RenderVideosTests(unittest.TestCase):
     def test_parse_scene_duration(self):
         self.assertEqual(MOD.parse_scene_duration("0:00-0:15"), 15.0)
@@ -39,6 +45,12 @@ class RenderVideosTests(unittest.TestCase):
             capture_output=True, text=True, check=True,
         )
         self.assertIn("DRY_RUN_FILE_ID", r2.stdout)
+
+    def test_stale_detector_finds_empty_videos_and_ui_paths(self):
+        empty = MOD_STALE.find_empty_videos({"videos": [{"id": "VID-01", "embedUrl": "", "status": "ready-to-record"}, {"id": "VID-02", "embedUrl": "https://x", "status": "published"}]})
+        self.assertEqual(empty, ["VID-01"])
+        self.assertTrue(MOD_STALE.is_ui_file("Documenta.Web/Components/Pages/AdminPlans.razor"))
+        self.assertFalse(MOD_STALE.is_ui_file("Documenta.Domain/GatePass/ClearanceEvaluator.cs"))
 
 
 if __name__ == "__main__":

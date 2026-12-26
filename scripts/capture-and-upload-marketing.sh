@@ -8,6 +8,7 @@ NO_BUILD=0
 UPLOAD=0
 RENDER_VIDEOS=0
 PUBLISH_VIDEOS=0
+AUTO_MODE=0
 LOCALE="es-AR"
 THEME="dark"
 VIDEO_FILTER=""
@@ -18,15 +19,28 @@ while [[ $# -gt 0 ]]; do
     --upload-gdrive) UPLOAD=1; shift ;;
     --render-videos) RENDER_VIDEOS=1; shift ;;
     --publish-videos) RENDER_VIDEOS=1; PUBLISH_VIDEOS=1; shift ;;
+    --auto) AUTO_MODE=1; shift ;;
     --locale) LOCALE="$2"; shift 2 ;;
     --theme) THEME="$2"; shift 2 ;;
     --video) VIDEO_FILTER="$2"; shift 2 ;;
     *)
-      echo "Usage: ./scripts/capture-and-upload-marketing.sh [--no-build] [--upload-gdrive] [--render-videos] [--publish-videos] [--locale es-AR] [--theme dark] [--video VID-01]" >&2
+      echo "Usage: ./scripts/capture-and-upload-marketing.sh [--no-build] [--auto] [--upload-gdrive] [--render-videos] [--publish-videos] [--locale es-AR] [--theme dark] [--video VID-01]" >&2
       exit 2
       ;;
   esac
 done
+
+if [[ "$AUTO_MODE" -eq 1 ]]; then
+  if python3 scripts/check-marketing-videos-stale.py >/dev/null 2>&1; then
+    echo "==> Marketing videos are up to date; skipping capture & render."
+    exit 0
+  fi
+  RENDER_VIDEOS=1
+  if command -v gdrive >/dev/null 2>&1 && gdrive account current >/dev/null 2>&1; then
+    UPLOAD=1
+    PUBLISH_VIDEOS=1
+  fi
+fi
 
 PROJECT_NAME="documenta-mkt-shots-$$"
 COMPOSE_ARGS=(-p "$PROJECT_NAME" -f compose.yaml -f compose.ci.yaml)

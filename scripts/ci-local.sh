@@ -144,6 +144,12 @@ if [[ "$WITH_PERF" -eq 1 ]]; then
   ./perf/scripts/run-perf-suite.sh --quick
 fi
 
+python3 scripts/check-marketing-videos-stale.py || {
+  if [[ "${AUTO_REFRESH_VIDEOS:-0}" == "1" ]]; then
+    ./scripts/capture-and-upload-marketing.sh --no-build --auto
+  fi
+}
+
 ELAPSED="$(( $(date +%s) - START_EPOCH ))"
 
 if [[ "$QUICK" -eq 0 && "$IS_DIRTY" -eq 0 ]]; then
