@@ -1,8 +1,8 @@
 # Product Requirements Document (PRD): Documenta GatePass (DocumentaWeb v3.0)
 
-- **Document Version:** 3.4
-- **Date:** 2026-12-23
-- **Status:** Accepted — Synchronized through **PR #46 / ADR-0034** (`.NET 10 LTS`, Blazor Web App, MongoDB 8.0, MinIO S3, BYOAI, WhatsApp Media Ingestor + 1-Tap 72h Emergency Waiver Escalation, ClamAV `INSTREAM` + Sensitive PII Link-Only Mode + Container SBOM/CVE Gate, Dynamic Entitlements + Wave 1 Deal-Closer Pack, Pragmatic CQRS+ES Governance Audit + Per-Tenant Projection Epoch ETag/IMemoryCache Caching, LATAM Wave 2 MX/CO/PE + SAP/TOTVS AP Exports, 4-Stage Local Pre-Merge CI + 12-Phase E2E Harness, Zero-Hardcoded-Literal Localization, and Commercial Website + Google Vids Pipeline)
+- **Document Version:** 3.5
+- **Date:** 2026-12-26
+- **Status:** Accepted — Synchronized through **PR #53 / ADR-0034 & RFC-0001** (`.NET 10 LTS`, Blazor Web App incl. `/admin/plans`, MongoDB 8.0, MinIO S3, BYOAI + Local-AI-First / `$5`-Capped OpenRouter Fallback, WhatsApp Media Ingestor + 1-Tap 72h Emergency Waiver Escalation, ClamAV `INSTREAM` + Sensitive PII Link-Only Mode + Container SBOM/CVE Gate, Dynamic Entitlements + Wave 1 Deal-Closer Pack, Pragmatic CQRS+ES Governance Audit + Per-Tenant Projection Epoch ETag/IMemoryCache Caching, LATAM Wave 2 MX/CO/PE + SAP/TOTVS AP Exports, Mobile PWA Install & `?kiosk=1` Garita Mode, `CsCheck` Property-Based Testing, 4-Stage Local Pre-Merge CI + 12-Phase E2E Harness, Swappable `LocalizationProvider` Sync + Zero-Hardcoded-Literal Gate, and Commercial Website + Google Vids Pipeline)
 - **Related Docs:** [README.md](../README.md) · [DEPLOYMENT.md](../DEPLOYMENT.md) · [Localization Pipeline PRD](i18n/localization-pipeline.md) · [Pan-LATAM Strategy](strategy/latam-expansion-plan.md) · [MiroFish Market Analysis](strategy/mirofish-market-analysis.md) · [Google Vids Marketing SOP](marketing/google-vids-process.md) · [Solopreneur FinOps](finops/solopreneur-heavy-ai-operating-plan.md) · [ADR Index](adr/README.md)
 
 ---
@@ -28,7 +28,7 @@ Host companies define mandatory compliance profiles per work risk, country regul
 
 ---
 
-## 3. Delivered Platform Capabilities (Through PR #46 / ADR-0034)
+## 3. Delivered Platform Capabilities (Through PR #53 / ADR-0034 & RFC-0001)
 
 | Pillar | Delivered Capabilities | Key ADRs |
 |---|---|---|
@@ -45,6 +45,8 @@ Host companies define mandatory compliance profiles per work risk, country regul
 | **Dynamic Entitlements & Wave 1 Deal-Closer Pack** | 4-layer runtime entitlement resolver (`gp_package_catalog`, `gp_entitlements`, `gp_usage_monthly`), 30-day Shadow Pilot caps (`<= 25` contractors, `200` WhatsApp conv/mo), managed Gemini Flash OCR fallback on Growth, Tango/Softland CSV AP-Hold exports, and 1-click signed Legal Audit Pack `.zip` | [ADR-0030](adr/0030-dynamic-feature-packaging-and-entitlements.md), [ADR-0031](adr/0031-wave1-deal-closer-pack.md) |
 | **Pragmatic CQRS Audit & Per-Tenant ETag Caching** | SHA-256 hash-chained `TenantGovernanceAuditRecorder` for waivers & privacy policies, monotonic per-tenant `ProjectionEpoch` (`gp_tenant_epochs`) with pre-query `304 Not Modified` short-circuit, `CachedGatePassReadStore` (`IMemoryCache`), and `k6` 3G polling benchmark | [ADR-0032](adr/0032-pragmatic-cqrs-traceability-boundary.md), [ADR-0033](adr/0033-projection-epoch-etag-caching.md) |
 | **LATAM Wave 2 (`MX`/`CO`/`PE`) & SAP/TOTVS AP Exports** | Zero-token statutory analyzers (`REPSE`, `32-D`, `IMSS/SUA`, `DC-3`, `ARL`, `PILA`, `Res. 4272`, `SCTR`, `PLAME`, `EMO`), `SAT`/`DIAN`/`SUNAT` registry connectors, WhatsApp Wave 2 hint detection, and `sap` (`ZLSPR`) / `totvs` CSV + REST JSON (`/exports/ap-clearance.json`) exports (12-phase E2E) | [ADR-0034](adr/0034-latam-phase-l3-mexico-colombia-peru.md) |
+| **`PlatformAdmin` Plans Portal, Mobile PWA Install & Kiosk Mode** | `/admin/plans` runtime catalog CRUD, tenant subscriptions & MRR KPI strip (`PR #48`); Android/iOS/WhatsApp WebView `PwaInstallPrompt`, PNG app icons, manifest shortcuts, `?kiosk=1` WakeLock, and field SOP (`PR #51`) | [ADR-0030](adr/0030-dynamic-feature-packaging-and-entitlements.md), [Mobile Install Guide](guides/mobile-install-guide.md) |
+| **`CsCheck` Property-Based Testing & Local-AI-First OpenRouter** | 9 `CsCheck` (`5.0.2`) property-based suites for CQRS replay, four-eyes, hash chains, ETag epochs, entitlements, and LATAM validators (`PR #49`); swappable `LocalizationProvider` (`Ollama` `$0` default + `$5`-capped OpenRouter `google/gemini-2.5-flash`) & `ManagedOcr` OpenRouter fallback (`PR #53`) | [RFC-0001](rfc/0001-cqrs-property-based-testing.md), [Local-AI i18n Plan](i18n/local-ai-localization-and-openrouter-plan.md) |
 
 ---
 
@@ -53,7 +55,7 @@ Host companies define mandatory compliance profiles per work risk, country regul
 ### Active Milestone — 100% Automated Localization Pipeline (PRs 2–4, [docs/i18n/localization-pipeline.md](i18n/localization-pipeline.md))
 - **PR 1 (`MERGED — PR #27/#28`):** JSON catalogs, `es-AR` / `es-CL` fallback chains, ICU plurals, explicit locale formatting, cookie/Accept-Language resolution, 5-locale UI picker, `scripts/i18n-check.py` ratchet, and FinOps OpEx line.
 - **PR 2 (`DELIVERED`):** Extracted all 551 hardcoded Razor UI literals across 21 `.razor` files into `locales/en.json` with 100% `es` & `pt-BR` coverage (`581` keys), added `DomainErrorLocalizer` (`error.<code>` via `Accept-Language` / cookie), and drove `hardcoded-baseline.json` to **`0`**.
-- **PR 3:** Automated LLM translation & cross-model judge engine (`scripts/i18n-sync.py`), glossary, dialect style guides (`es-AR` voseo, `es-CL` written tuteo, `pt-BR`), translation memory, and empirical engine bake-off (`scripts/i18n-bakeoff.py`: Gemini vs Qwen-MT vs Qwen3 vs GPT/Claude judge), opening **separate review PRs** for catalog updates.
+- **PR 3 (`DELIVERED — PR #53` + Bake-Off Pending):** Swappable `LocalizationProvider` interface (`scripts/i18n_providers.py` with Local-AI-First `Ollama`, `$5`-capped `OpenRouter`, `OpenAiCompatible`, and `Mock`), `scripts/i18n-sync.py`, `docs/i18n/glossary.json`, and `translation-memory.json`. Empirical `scripts/i18n-bakeoff.py` report remains optional/queued.
 - **PR 4:** WhatsApp phone-prefix locale routing (`+54` → `es-AR`, `+56` → `es-CL` in-session / `es` Meta templates, `+55` → `pt-BR`), offline PWA locale bundle precaching, localized `LatamCountryPacks` rule keys, per-locale bUnit render tests, and a dedicated Localization dimension in `scripts/code-health-gate.py`.
 
 ### MiroFish-Validated P0/P1 Commercial & Security Hardening ([docs/strategy/mirofish-market-analysis.md](strategy/mirofish-market-analysis.md))
@@ -67,4 +69,4 @@ Host companies define mandatory compliance profiles per work risk, country regul
 
 ### LATAM Phase L4 — Wave 3 Brazil Scale, Hardware Relays & Billing
 - **Brazil Enterprise Depth:** Native `eSocial` XML (`S-2210`/`S-2220`/`S-2240`), `FGTS Digital`/`CND`, `NR-10/12/33/35`, `LGPD` consent & PII crypto-shredding, and `sa-east-1` overlays.
-- **Field Kits, Tier-2 Chains & Turnstile Relays:** `"Garita-in-a-Box"` (`\$150` rugged PWA scanner kit), Tier-2 subcontractor chains (`ParentContractorOrgId`), edge relay bridge (ZKTeco, Hikvision, Control iD, Paxton), and tenant plan quotas + Stripe / dLocal / Mercado Pago billing rails.
+- **Field Kits, Tier-2 Chains & Turnstile Relays:** `"Garita-in-a-Box"` PWA install + `?kiosk=1` WakeLock (`DELIVERED — PR #51`), Tier-2 subcontractor chains (`ParentContractorOrgId`), edge relay bridge (ZKTeco, Hikvision, Control iD, Paxton), and Stripe / dLocal / Mercado Pago billing webhooks.
