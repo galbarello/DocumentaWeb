@@ -36,7 +36,7 @@ if [[ "$AUTO_MODE" -eq 1 ]]; then
     exit 0
   fi
   RENDER_VIDEOS=1
-  if command -v gdrive >/dev/null 2>&1 && gdrive account current >/dev/null 2>&1; then
+  if command -v gdrive >/dev/null 2>&1; then
     UPLOAD=1
     PUBLISH_VIDEOS=1
   fi

@@ -8,10 +8,10 @@
       "category": "overview",
       "phase": "Phases 1-6",
       "durationSeconds": 90,
-      "status": "ready-to-record",
+      "status": "published",
       "priority": "P0",
       "persona": "Plant Director / HSE Manager",
-      "embedUrl": "",
+      "embedUrl": "https://drive.google.com/file/d/1c8gOywDi-Bv1kXBBm1ONwE7jrdpdtQCs/preview",
       "thumbnail": "assets/hero-gatepass.jpg",
       "title": {
         "es-AR": "Documenta GatePass en 90 segundos: Cero Riesgo Solidario, Cero Impuesto al Contratista",
@@ -27,11 +27,31 @@
       },
       "googleVidsPrompt": "Create a 90-second modern dark-tech B2B SaaS product pitch video for Documenta GatePass targeting industrial plant and mining safety directors in Latin America. Contrast slow 5-day legacy BPO portals and supplier taxes against instant WhatsApp PDF intake, AI statutory pre-verification, offline signed QR gate passes, and SHA-256 court-defensible audit trails. Tone: sharp, confident, industrial-modern. End with CTA: Book a 15-minute live demo.",
       "scenes": [
-        { "time": "0:00-0:15", "shot": "Problem hook: queue at plant gate + paper binders + joint liability fine warning", "callout": "1 contratista sin ART vigente = responsabilidad solidaria" },
-        { "time": "0:15-0:35", "shot": "Contractor sends ART PDF via WhatsApp -> instant AI extraction & statutory check", "callout": "WhatsApp + IA: verificación en segundos, no en 5 días" },
-        { "time": "0:35-0:55", "shot": "Host reviewer 1-click four-eyes approval -> ES256 QR badge issued", "callout": "Control cuatro-ojos sin responsabilidad BPO" },
-        { "time": "0:55-1:15", "shot": "Gate controller scans QR in airplane mode -> green ACCESO AUTORIZADO + live muster", "callout": "100% Offline (ES256) para minas, yacimientos y plantas" },
-        { "time": "1:15-1:30", "shot": "Pricing card ($199/mo, Zero Supplier Tax) + Demo CTA", "callout": "Empezá hoy en 5 minutos — Cero cobro a contratistas" }
+        {
+          "time": "0:00-0:15",
+          "shot": "Problem hook: queue at plant gate + paper binders + joint liability fine warning",
+          "callout": "1 contratista sin ART vigente = responsabilidad solidaria"
+        },
+        {
+          "time": "0:15-0:35",
+          "shot": "Contractor sends ART PDF via WhatsApp -> instant AI extraction & statutory check",
+          "callout": "WhatsApp + IA: verificación en segundos, no en 5 días"
+        },
+        {
+          "time": "0:35-0:55",
+          "shot": "Host reviewer 1-click four-eyes approval -> ES256 QR badge issued",
+          "callout": "Control cuatro-ojos sin responsabilidad BPO"
+        },
+        {
+          "time": "0:55-1:15",
+          "shot": "Gate controller scans QR in airplane mode -> green ACCESO AUTORIZADO + live muster",
+          "callout": "100% Offline (ES256) para minas, yacimientos y plantas"
+        },
+        {
+          "time": "1:15-1:30",
+          "shot": "Pricing card ($199/mo, Zero Supplier Tax) + Demo CTA",
+          "callout": "Empezá hoy en 5 minutos — Cero cobro a contratistas"
+        }
       ]
     },
     {
@@ -39,10 +59,10 @@
       "category": "gate-qr",
       "phase": "Phase 3 & 4",
       "durationSeconds": 75,
-      "status": "ready-to-record",
+      "status": "published",
       "priority": "P0",
       "persona": "Security & Gate Operations Manager",
-      "embedUrl": "",
+      "embedUrl": "https://drive.google.com/file/d/1C0jYDsWNPDsmDc8ztumIsvMJJ93Nedfj/preview",
       "thumbnail": "assets/hero-gatepass.jpg",
       "title": {
         "es-AR": "Escáner QR Offline (ES256) y Lista de Presencia en Planta en Tiempo Real",
@@ -58,10 +78,26 @@
       },
       "googleVidsPrompt": "Create a 75-second B2B product demo video showing Documenta GatePass Mobile PWA scanning worker and equipment QR codes offline in airplane mode using Web Crypto ES256 JWKS verification, then reconnecting to sync gate logs and updating the Live Emergency Muster dashboard.",
       "scenes": [
-        { "time": "0:00-0:15", "shot": "Mobile PWA in airplane mode at remote gate", "callout": "Sin señal en yacimiento o mina? El acceso no se detiene." },
-        { "time": "0:15-0:40", "shot": "Scan valid worker QR -> green ACCESO AUTORIZADO; scan expired QR -> red ACCESO DENEGADO", "callout": "Firma criptográfica ES256 verificada localmente" },
-        { "time": "0:40-1:00", "shot": "Reconnect Wi-Fi -> IndexedDB queue syncs -> Live Muster updates headcount", "callout": "Sincronización idempotente + lista de evacuación en vivo" },
-        { "time": "1:00-1:15", "shot": "HostAdmin grants <=72h audited emergency waiver", "callout": "Permisos excepcionales auditados (máx. 72h)" }
+        {
+          "time": "0:00-0:15",
+          "shot": "Mobile PWA in airplane mode at remote gate",
+          "callout": "Sin señal en yacimiento o mina? El acceso no se detiene."
+        },
+        {
+          "time": "0:15-0:40",
+          "shot": "Scan valid worker QR -> green ACCESO AUTORIZADO; scan expired QR -> red ACCESO DENEGADO",
+          "callout": "Firma criptográfica ES256 verificada localmente"
+        },
+        {
+          "time": "0:40-1:00",
+          "shot": "Reconnect Wi-Fi -> IndexedDB queue syncs -> Live Muster updates headcount",
+          "callout": "Sincronización idempotente + lista de evacuación en vivo"
+        },
+        {
+          "time": "1:00-1:15",
+          "shot": "HostAdmin grants <=72h audited emergency waiver",
+          "callout": "Permisos excepcionales auditados (máx. 72h)"
+        }
       ]
     },
     {
@@ -69,10 +105,10 @@
       "category": "whatsapp-ai",
       "phase": "LATAM L2 + P0 Waiver + P1 Privacy",
       "durationSeconds": 80,
-      "status": "ready-to-record",
+      "status": "published",
       "priority": "P0",
       "persona": "Contractor Operations & HSE Teams",
-      "embedUrl": "",
+      "embedUrl": "https://drive.google.com/file/d/1SClIciZdS-hvai-SQ9Z3OpSbEmcEBFjq/preview",
       "thumbnail": "assets/workflow-ai-whatsapp.jpg",
       "title": {
         "es-AR": "WhatsApp + Excepción de 72h en 1 Toque y Privacidad PII Link-Only",
@@ -88,10 +124,26 @@
       },
       "googleVidsPrompt": "Create an 80-second fast-paced product showcase of Documenta GatePass WhatsApp Business Media Ingestor, 1-Tap 72h Emergency Waiver Escalation, and Sensitive PII Link-Only privacy mode. Show a contractor sending an ART PDF in WhatsApp, requesting a 72h emergency waiver with 1 interactive button tap on a blurry scan, HostAdmin approving in 1 click on /host/reviews, and Sensitive PII Link-Only redirecting EMO medical files to the encrypted portal.",
       "scenes": [
-        { "time": "0:00-0:15", "shot": "Contractor opens WhatsApp chat at 06:00 AM gate and attaches ART PDF/photo", "callout": "Tus contratistas ya usan WhatsApp todo el día" },
-        { "time": "0:15-0:38", "shot": "Bot flags blurry scan -> 1-tap interactive button 'Pedir excepción 72h' -> HostAdmin notified", "callout": "Cero camiones parados a las 6 AM · Excepción 72h auditada" },
-        { "time": "0:38-1:00", "shot": "HostAdmin 1-click approval in /host/reviews -> worker QR flips green & WhatsApp confirms", "callout": "Control cuatro-ojos siempre en manos de HostAdmin" },
-        { "time": "1:00-1:20", "shot": "EMO medical PDF sent on WhatsApp -> PII Link-Only redirects to encrypted portal (zero bytes on Meta)", "callout": "Cumplimiento Ley 25.326 / Ley 21.719 / LGPD por diseño" }
+        {
+          "time": "0:00-0:15",
+          "shot": "Contractor opens WhatsApp chat at 06:00 AM gate and attaches ART PDF/photo",
+          "callout": "Tus contratistas ya usan WhatsApp todo el día"
+        },
+        {
+          "time": "0:15-0:38",
+          "shot": "Bot flags blurry scan -> 1-tap interactive button 'Pedir excepción 72h' -> HostAdmin notified",
+          "callout": "Cero camiones parados a las 6 AM · Excepción 72h auditada"
+        },
+        {
+          "time": "0:38-1:00",
+          "shot": "HostAdmin 1-click approval in /host/reviews -> worker QR flips green & WhatsApp confirms",
+          "callout": "Control cuatro-ojos siempre en manos de HostAdmin"
+        },
+        {
+          "time": "1:00-1:20",
+          "shot": "EMO medical PDF sent on WhatsApp -> PII Link-Only redirects to encrypted portal (zero bytes on Meta)",
+          "callout": "Cumplimiento Ley 25.326 / Ley 21.719 / LGPD por diseño"
+        }
       ]
     },
     {
@@ -99,10 +151,10 @@
       "category": "whatsapp-ai",
       "phase": "Phase 7 + BYOAI + Token Opt",
       "durationSeconds": 80,
-      "status": "ready-to-record",
+      "status": "published",
       "priority": "P0",
       "persona": "Compliance Reviewer & CTO",
-      "embedUrl": "",
+      "embedUrl": "https://drive.google.com/file/d/1kgFCyYRvayzsvaI7ePLGCtZ6MVd-a86X/preview",
       "thumbnail": "assets/workflow-ai-whatsapp.jpg",
       "title": {
         "es-AR": "OCR Legal Zero-Token + BYOAI Multimodal: Cláusula de No Repetición, F.931 y F30 en Segundos",
@@ -118,10 +170,26 @@
       },
       "googleVidsPrompt": "Create an 80-second technical-yet-clear product showcase of Documenta GatePass Zero-Token Statutory Analyzer and BYOAI Multimodal OCR. Highlight Tier-0 local PDF extraction ($0 tokens), SHA-256 caching, scanned PNG vision fallback, encrypted tenant API keys (Gemini/OpenAI/Anthropic/Ollama), and mandatory four-eyes human approval.",
       "scenes": [
-        { "time": "0:00-0:20", "shot": "Upload AR ART PDF -> instant green Tier-0 extraction (0 tokens)", "callout": "PDFs digitales: $0 en tokens con verificación determinística" },
-        { "time": "0:20-0:45", "shot": "Upload wrong Host CUIT + fined F30-1 -> red statutory mismatch flags", "callout": "100% de detección en CUIT erróneo, cláusula faltante o multas" },
-        { "time": "0:45-1:05", "shot": "/host/ai-settings screen showing Gemini, OpenAI, Anthropic, and local Ollama", "callout": "BYOAI: traé tu propia clave o corré Ollama 100% privado" },
-        { "time": "1:05-1:20", "shot": "Four-eyes Approve button -> credential never auto-approved by AI", "callout": "La IA asiste en segundos; tu equipo mantiene el control legal" }
+        {
+          "time": "0:00-0:20",
+          "shot": "Upload AR ART PDF -> instant green Tier-0 extraction (0 tokens)",
+          "callout": "PDFs digitales: $0 en tokens con verificación determinística"
+        },
+        {
+          "time": "0:20-0:45",
+          "shot": "Upload wrong Host CUIT + fined F30-1 -> red statutory mismatch flags",
+          "callout": "100% de detección en CUIT erróneo, cláusula faltante o multas"
+        },
+        {
+          "time": "0:45-1:05",
+          "shot": "/host/ai-settings screen showing Gemini, OpenAI, Anthropic, and local Ollama",
+          "callout": "BYOAI: traé tu propia clave o corré Ollama 100% privado"
+        },
+        {
+          "time": "1:05-1:20",
+          "shot": "Four-eyes Approve button -> credential never auto-approved by AI",
+          "callout": "La IA asiste en segundos; tu equipo mantiene el control legal"
+        }
       ]
     },
     {
@@ -129,10 +197,10 @@
       "category": "latam-legal",
       "phase": "LATAM L1",
       "durationSeconds": 65,
-      "status": "ready-to-record",
+      "status": "published",
       "priority": "P1",
       "persona": "CFO / Accounts Payable & Procurement",
-      "embedUrl": "",
+      "embedUrl": "https://drive.google.com/file/d/1SmY95Jqjmi31v4HRItQRj8EDxYt1oxSv/preview",
       "thumbnail": "assets/workflow-ai-whatsapp.jpg",
       "title": {
         "es-AR": "Bloqueo Automático de Facturas (ERP Payment Clearance): Pagá Solo si Cumplen",
@@ -148,9 +216,21 @@
       },
       "googleVidsPrompt": "Create a 65-second B2B finance-focused product video for Documenta GatePass ERP Payment Clearance API. Show monthly rolling compliance deadlines, an automatic PAYMENT HOLD banner when F.931 or F30-1 is missing, and instant flip to PAYMENT CLEARED upon approval.",
       "scenes": [
-        { "time": "0:00-0:15", "shot": "AP team checking spreadsheets before releasing contractor invoice", "callout": "Pagar sin F.931 o F30-1 vigente expone a tu empresa a pagar dos veces" },
-        { "time": "0:15-0:40", "shot": "GET /payment-clearance?period=YYYY-MM returning status: HOLD with blockingReasons", "callout": "API REST lista para SAP, TOTVS y ERPs locales" },
-        { "time": "0:40-1:05", "shot": "Reviewer approves monthly filing -> API flips instantly to CLEARED", "callout": "PAGO LIBERADO en tiempo real con evidencia trazable" }
+        {
+          "time": "0:00-0:15",
+          "shot": "AP team checking spreadsheets before releasing contractor invoice",
+          "callout": "Pagar sin F.931 o F30-1 vigente expone a tu empresa a pagar dos veces"
+        },
+        {
+          "time": "0:15-0:40",
+          "shot": "GET /payment-clearance?period=YYYY-MM returning status: HOLD with blockingReasons",
+          "callout": "API REST lista para SAP, TOTVS y ERPs locales"
+        },
+        {
+          "time": "0:40-1:05",
+          "shot": "Reviewer approves monthly filing -> API flips instantly to CLEARED",
+          "callout": "PAGO LIBERADO en tiempo real con evidencia trazable"
+        }
       ]
     },
     {
@@ -158,10 +238,10 @@
       "category": "latam-legal",
       "phase": "LATAM L1 + i18n",
       "durationSeconds": 65,
-      "status": "ready-to-record",
+      "status": "published",
       "priority": "P1",
       "persona": "Regional HSE Director (Multi-Country)",
-      "embedUrl": "",
+      "embedUrl": "https://drive.google.com/file/d/1EhWLFVHmlk7eNAOZh7vEo4x_73QoCdE7/preview",
       "thumbnail": "assets/hero-gatepass.jpg",
       "title": {
         "es-AR": "Paquetes Normativos LATAM en 1 Clic + Localización Rioplatense, Chilena y Brasil",
@@ -177,9 +257,21 @@
       },
       "googleVidsPrompt": "Create a 65-second regional expansion showcase for Documenta GatePass LATAM Country Packs. Show clicking 'Load Country Pack' for Argentina and Chile in /host/profiles, mathematical CUIT/RUT validation, and switching UI seamlessly between ES-AR, ES-CL, PT-BR, and EN.",
       "scenes": [
-        { "time": "0:00-0:20", "shot": "/host/profiles clicking Load Country Pack for Argentina & Chile", "callout": "Onboarding legal multi-país en 5 minutos" },
-        { "time": "0:20-0:45", "shot": "Tax-ID validator rejecting invalid CUIT/RUT check digits live", "callout": "Validación matemática mod-11 para 6 países LATAM" },
-        { "time": "0:45-1:05", "shot": "Language switcher cycling ES-AR, ES-CL, PT-BR, EN with regional date/currency", "callout": "Español Rioplatense, Chileno, Português BR e Inglés" }
+        {
+          "time": "0:00-0:20",
+          "shot": "/host/profiles clicking Load Country Pack for Argentina & Chile",
+          "callout": "Onboarding legal multi-país en 5 minutos"
+        },
+        {
+          "time": "0:20-0:45",
+          "shot": "Tax-ID validator rejecting invalid CUIT/RUT check digits live",
+          "callout": "Validación matemática mod-11 para 6 países LATAM"
+        },
+        {
+          "time": "0:45-1:05",
+          "shot": "Language switcher cycling ES-AR, ES-CL, PT-BR, EN with regional date/currency",
+          "callout": "Español Rioplatense, Chileno, Português BR e Inglés"
+        }
       ]
     },
     {
@@ -187,10 +279,10 @@
       "category": "gate-qr",
       "phase": "Phase 7 Field Execution",
       "durationSeconds": 60,
-      "status": "ready-to-record",
+      "status": "published",
       "priority": "P1",
       "persona": "Site Safety Supervisor & Maintenance Lead",
-      "embedUrl": "",
+      "embedUrl": "https://drive.google.com/file/d/1XK2bbOWbcySltbKhRjlHkmo2OaUP8Qzn/preview",
       "thumbnail": "assets/hero-gatepass.jpg",
       "title": {
         "es-AR": "Checklists Pre-Uso de Maquinaria y Bloqueo Automático (MaintenanceHold)",
@@ -206,9 +298,21 @@
       },
       "googleVidsPrompt": "Create a 60-second industrial safety video showcasing Documenta GatePass equipment QR stickers and 30-second daily pre-use checklists. Show an operator flagging a critical hydraulic leak, triggering automatic MaintenanceHold, and the gate scanner immediately denying entry.",
       "scenes": [
-        { "time": "0:00-0:15", "shot": "QR sticker on scissor lift / crane -> operator opens pre-use checklist", "callout": "Control de maquinaria en 30 segundos antes del turno" },
-        { "time": "0:15-0:40", "shot": "Critical item (Hydraulic leak) marked Failed -> MaintenanceHold triggered", "callout": "Falla crítica = bloqueo automático inmediato" },
-        { "time": "0:40-1:00", "shot": "Gate scan returns DENIED with exact inspection timestamp & actor", "callout": "Prevención real de accidentes en planta" }
+        {
+          "time": "0:00-0:15",
+          "shot": "QR sticker on scissor lift / crane -> operator opens pre-use checklist",
+          "callout": "Control de maquinaria en 30 segundos antes del turno"
+        },
+        {
+          "time": "0:15-0:40",
+          "shot": "Critical item (Hydraulic leak) marked Failed -> MaintenanceHold triggered",
+          "callout": "Falla crítica = bloqueo automático inmediato"
+        },
+        {
+          "time": "0:40-1:00",
+          "shot": "Gate scan returns DENIED with exact inspection timestamp & actor",
+          "callout": "Prevención real de accidentes en planta"
+        }
       ]
     },
     {
@@ -216,10 +320,10 @@
       "category": "security-ops",
       "phase": "Phases 1, 5, 6, P1 Security & CI",
       "durationSeconds": 80,
-      "status": "ready-to-record",
+      "status": "published",
       "priority": "P1",
       "persona": "CISO / Enterprise IT Architect",
-      "embedUrl": "",
+      "embedUrl": "https://drive.google.com/file/d/1QT4ZGySTXaPpYwW2qZqhqimLtlcdOO8c/preview",
       "thumbnail": "assets/workflow-ai-whatsapp.jpg",
       "title": {
         "es-AR": "Seguridad CISO: Auditoría SHA-256, ClamAV, SBOM/CVE y Docker Chiseled Air-Gap",
@@ -235,9 +339,21 @@
       },
       "googleVidsPrompt": "Create an 80-second enterprise CISO & IT security overview of Documenta GatePass: SHA-256 hash-chained event store tamper detection, 1-click signed auditor ZIP export, fail-closed ClamAV INSTREAM malware scanning on portal and WhatsApp uploads, automated Trivy/Syft CycloneDX SBOM & CVE scan artifacts, and non-root read-only .NET 10 chiseled Docker deployment.",
       "scenes": [
-        { "time": "0:00-0:20", "shot": "/status verify-chain green badge + Event Stream SHA-256 hashes", "callout": "Prueba pericial criptográfica ante inspecciones laborales" },
-        { "time": "0:20-0:45", "shot": "ClamAV INSTREAM scan + Signed auditor .zip bundle + Trivy CycloneDX SBOM/CVE report", "callout": "Antivirus ClamAV fail-closed + SBOM/CVE automatizado en CI" },
-        { "time": "0:45-1:20", "shot": "docker compose up + Grafana LGTM dashboard + 1,071 req/s benchmark", "callout": "100% Self-Hosted o SaaS · .NET 10 Chiseled · >1,000 req/s por réplica" }
+        {
+          "time": "0:00-0:20",
+          "shot": "/status verify-chain green badge + Event Stream SHA-256 hashes",
+          "callout": "Prueba pericial criptográfica ante inspecciones laborales"
+        },
+        {
+          "time": "0:20-0:45",
+          "shot": "ClamAV INSTREAM scan + Signed auditor .zip bundle + Trivy CycloneDX SBOM/CVE report",
+          "callout": "Antivirus ClamAV fail-closed + SBOM/CVE automatizado en CI"
+        },
+        {
+          "time": "0:45-1:20",
+          "shot": "docker compose up + Grafana LGTM dashboard + 1,071 req/s benchmark",
+          "callout": "100% Self-Hosted o SaaS · .NET 10 Chiseled · >1,000 req/s por réplica"
+        }
       ]
     }
   ]
