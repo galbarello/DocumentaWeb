@@ -32,6 +32,10 @@ public sealed class AiPreVerificationOptions
     public long MonthlyTokenBudgetPerTenant { get; set; }
     public string PlatformManagedGeminiApiKey { get; set; } = string.Empty;
     public string PlatformManagedGeminiModel { get; set; } = "gemini-2.5-flash";
+    public string PlatformManagedProvider { get; set; } = "OpenAiCompatible";
+    public string PlatformManagedEndpoint { get; set; } = "https://openrouter.ai/api/v1";
+    public string PlatformManagedApiKey { get; set; } = string.Empty;
+    public string PlatformManagedModel { get; set; } = "google/gemini-2.5-flash";
 
     public AiProviderKind ParseProviderKind() =>
         Enum.TryParse<AiProviderKind>(Provider?.Trim(), ignoreCase: true, out var parsed)

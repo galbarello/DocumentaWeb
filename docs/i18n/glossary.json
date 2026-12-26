@@ -1,0 +1,38 @@
+{
+  "lockedTerms": [
+    "Documenta GatePass",
+    "CUIT",
+    "CUIL",
+    "RUT",
+    "NIT",
+    "RFC",
+    "RUC",
+    "CNPJ",
+    "CPF",
+    "F.931",
+    "F30",
+    "F30-1",
+    "ART",
+    "REPSE",
+    "32-D",
+    "PILA",
+    "SCTR",
+    "EMO",
+    "eSocial",
+    "FGTS",
+    "ES256",
+    "SHA-256",
+    "BYOAI",
+    "WhatsApp",
+    "SAP",
+    "TOTVS",
+    "Tango",
+    "Softland"
+  ],
+  "styleGuides": {
+    "es": "Neutral Latin American Spanish. Informal 'tú'. Never use Peninsular 'vosotros' or 'ordenador'.",
+    "es-AR": "Informal Rioplatense voseo ('ingresá', 'tenés', 'subí', 'descargá'). Never use 'tú' or 'vosotros'.",
+    "es-CL": "Informal standard written Chilean Spanish ('tú': 'ingresa', 'tienes'). Avoid colloquial slang ('cachái').",
+    "pt-BR": "Informal Brazilian Portuguese ('você'). Never use European Portuguese ('utilizador', 'ecrã', 'ficheiro')."
+  }
+}

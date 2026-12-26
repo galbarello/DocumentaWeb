@@ -45,26 +45,46 @@ public sealed class TenantAiConfigService(
         var platformProvider = platformOptions.ParseProviderKind();
         var platformModel = string.IsNullOrWhiteSpace(platformOptions.Model) ? null : platformOptions.Model.Trim();
 
-        // Zero-config Managed Gemini Flash OCR fallback when tenant has no BYOAI key and plan includes ManagedOcr
+        var platformEndpoint = string.IsNullOrWhiteSpace(platformOptions.Endpoint) ? null : platformOptions.Endpoint.Trim();
+
+        // Zero-config Managed OCR fallback (Gemini or OpenRouter/OpenAiCompatible) when tenant has no BYOAI key and plan includes ManagedOcr
+        var hasManagedGemini = !string.IsNullOrWhiteSpace(platformOptions.PlatformManagedGeminiApiKey);
+        var hasManagedOpenRouter = !string.IsNullOrWhiteSpace(platformOptions.PlatformManagedApiKey);
         if (platformProvider == AiProviderKind.Local
             && !platformOptions.LockToLocalOnly
-            && !string.IsNullOrWhiteSpace(platformOptions.PlatformManagedGeminiApiKey))
+            && (hasManagedGemini || hasManagedOpenRouter))
         {
             var managedEnabled = entitlements is null
                 || (await entitlements.ResolveAsync(tenantId, ct: ct).ConfigureAwait(false)).HasFeature(EntitlementFeature.ManagedOcr);
             if (managedEnabled)
             {
-                platformProvider = AiProviderKind.Gemini;
-                platformModel = string.IsNullOrWhiteSpace(platformOptions.PlatformManagedGeminiModel)
-                    ? "gemini-2.5-flash"
-                    : platformOptions.PlatformManagedGeminiModel.Trim();
-                platformKey = platformOptions.PlatformManagedGeminiApiKey.Trim();
+                if (hasManagedGemini)
+                {
+                    platformProvider = AiProviderKind.Gemini;
+                    platformModel = string.IsNullOrWhiteSpace(platformOptions.PlatformManagedGeminiModel)
+                        ? "gemini-2.5-flash"
+                        : platformOptions.PlatformManagedGeminiModel.Trim();
+                    platformKey = platformOptions.PlatformManagedGeminiApiKey.Trim();
+                }
+                else
+                {
+                    platformProvider = Enum.TryParse<AiProviderKind>(platformOptions.PlatformManagedProvider?.Trim(), true, out var mp)
+                        ? mp
+                        : AiProviderKind.OpenAiCompatible;
+                    platformEndpoint = string.IsNullOrWhiteSpace(platformOptions.PlatformManagedEndpoint)
+                        ? "https://openrouter.ai/api/v1"
+                        : platformOptions.PlatformManagedEndpoint.Trim();
+                    platformModel = string.IsNullOrWhiteSpace(platformOptions.PlatformManagedModel)
+                        ? "google/gemini-2.5-flash"
+                        : platformOptions.PlatformManagedModel.Trim();
+                    platformKey = platformOptions.PlatformManagedApiKey.Trim();
+                }
             }
         }
 
         return new EffectiveAiSettings(
             Provider: platformProvider,
-            Endpoint: string.IsNullOrWhiteSpace(platformOptions.Endpoint) ? null : platformOptions.Endpoint.Trim(),
+            Endpoint: platformEndpoint,
             Model: platformModel,
             ApiKey: platformKey,
             ApiKeyHint: platformKey is null ? null : AiSecretProtector.BuildHint(platformKey),
