@@ -21,7 +21,7 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CATALOG_PATH = ROOT / "docs" / "marketing" / "video-catalog.json"
 MANIFEST_PATH = ROOT / "docs" / "marketing" / "screenshot-manifest.json"
-DEFAULT_SHOTS_DIR = ROOT / "docs" / "marketing" / "screenshots"
+DEFAULT_SHOTS_DIR = ROOT / "docs" / "marketing" / "captures"
 DEFAULT_OUT_DIR = ROOT / "artifacts" / "videos"
 FALLBACK_HERO = ROOT / "site" / "assets" / "hero-gatepass.jpg"
 
@@ -53,7 +53,12 @@ def resolve_video_images(video_id: str, manifest: dict, shots_dir: pathlib.Path,
     for shot in manifest.get("shots", []):
         if shot.get("videoId") == video_id:
             p = shots_dir / video_id / shot["fileName"]
-            if p.exists():
+            if p.exists() and p not in candidates:
+                candidates.append(p)
+    vid_dir = shots_dir / video_id
+    if vid_dir.exists():
+        for p in sorted(vid_dir.glob("*.png")):
+            if p not in candidates:
                 candidates.append(p)
     thumb = video_entry.get("thumbnail")
     if not candidates and thumb:
@@ -104,17 +109,20 @@ def build_scene_ffmpeg_cmd(
     out_segment: pathlib.Path,
 ) -> list[str]:
     safe_text = _escape_drawtext(callout[:110])
+    frames = max(90, int(duration * 30))
     vf = (
         "scale=1920:1080:force_original_aspect_ratio=decrease,"
         "pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=#0d1117,"
+        f"zoompan=z='min(zoom+0.0004,1.06)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s=1920x1080:fps=30,"
         "format=yuv420p,"
         f"drawbox=x=60:y=920:w=1800:h=100:color=black@0.72:t=fill,"
         f"drawtext=text='{safe_text}':fontcolor=white:fontsize=34:x=96:y=954"
     )
     return [
         "ffmpeg", "-y",
-        "-loop", "1", "-t", f"{duration:.2f}", "-i", str(image_path),
+        "-i", str(image_path),
         "-vf", vf,
+        "-t", f"{duration:.2f}",
         "-r", "30", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
         str(out_segment),
     ]
