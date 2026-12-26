@@ -77,13 +77,14 @@ See [docs/marketing/google-vids-process.md](docs/marketing/google-vids-process.m
 
 ## Documentation
 
-- **Product Requirements Document (PRD v3.4):** [docs/PRD.md](docs/PRD.md)
-- **Dynamic Feature Packaging & Entitlements Guide:** [docs/architecture/entitlements-and-packaging.md](docs/architecture/entitlements-and-packaging.md)
-- **Automated Localization Pipeline Spec:** [docs/i18n/localization-pipeline.md](docs/i18n/localization-pipeline.md)
+- **Product Requirements Document (PRD v3.5):** [docs/PRD.md](docs/PRD.md)
+- **Dynamic Feature Packaging & Entitlements Guide:** [docs/architecture/entitlements-and-packaging.md](docs/architecture/entitlements-and-packaging.md) (`/admin/plans` UI)
+- **Mobile PWA Field Install Guide:** [docs/guides/mobile-install-guide.md](docs/guides/mobile-install-guide.md) (`?kiosk=1` Garita mode)
+- **Automated Localization Pipeline Spec:** [docs/i18n/localization-pipeline.md](docs/i18n/localization-pipeline.md) · [Local-AI & OpenRouter Plan](docs/i18n/local-ai-localization-and-openrouter-plan.md) (`scripts/i18n-sync.py`)
 - **Pan-LATAM Market Strategy & MiroFish Swarm Analysis:** [docs/strategy/latam-expansion-plan.md](docs/strategy/latam-expansion-plan.md) · [docs/strategy/mirofish-market-analysis.md](docs/strategy/mirofish-market-analysis.md)
 - **FinOps — Cloud Spend & Solopreneur Heavy-AI Plan:** [docs/finops/cloud-cost-comparison.md](docs/finops/cloud-cost-comparison.md) · [docs/finops/solopreneur-heavy-ai-operating-plan.md](docs/finops/solopreneur-heavy-ai-operating-plan.md)
 - **Commercial Website & Google Vids Marketing Process:** [site/index.html](site/index.html) (`compose.marketing.yaml`) · [docs/marketing/google-vids-process.md](docs/marketing/google-vids-process.md) · [docs/marketing/google-vids-storyboards.md](docs/marketing/google-vids-storyboards.md) · [docs/marketing/screenshot-manifest.json](docs/marketing/screenshot-manifest.json)
-- **Architecture Decision Records (`ADR-0001`–`ADR-0034`):** [docs/adr/README.md](docs/adr/README.md)
+- **Architecture Decision Records (`ADR-0001`–`ADR-0034`) & RFCs (`RFC-0001`):** [docs/adr/README.md](docs/adr/README.md) · [docs/rfc/README.md](docs/rfc/README.md)
 - **Deployment, Self-Hosted Runner & Operations Runbook:** [DEPLOYMENT.md](DEPLOYMENT.md)
 - **Staged GitHub Actions Workflows:** [docs/workflows/ci.yml](docs/workflows/ci.yml) · [docs/workflows/docker-publish.yml](docs/workflows/docker-publish.yml)
 - **Antigravity Multi-Agent Factory Guide:** [AGENTS.md](AGENTS.md)
