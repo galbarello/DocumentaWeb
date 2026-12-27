@@ -713,5 +713,12 @@
   "pivotGrid.truncatedNotice": {"text": "Pivot output reached the 5,000-cell safety cap; narrow your filters or dimensions.", "context": "Truncation notice", "maxLength": 120},
   "pivotGrid.total": {"text": "Grand Total", "context": "Total column header", "maxLength": 16},
   "pivotGrid.flatCount": {"text": "Showing rows", "context": "Flat row count label", "maxLength": 24},
-  "pivotGrid.clearFilter": {"text": "Clear Drill-Down", "context": "Clear drill-down button", "maxLength": 24}
+  "pivotGrid.clearFilter": {"text": "Clear Drill-Down", "context": "Clear drill-down button", "maxLength": 24},
+  "nav.contractorReports": {"text": "My Reports", "context": "Sidebar nav link for contractor self-service reports", "maxLength": 24},
+  "contractorReports.pageTitle": {"text": "My Compliance Reports - Documenta", "context": "Page title for /contractor/reports", "maxLength": 56},
+  "contractorReports.heading": {"text": "My Compliance & Gate Reports", "context": "Main heading on /contractor/reports", "maxLength": 56},
+  "contractorReports.subtitle": {"text": "Pre-prepared presets and custom self-service pivot reports scoped strictly to your organization.", "context": "Subtitle on /contractor/reports", "maxLength": 140},
+  "contractorReports.accessDenied": {"text": "Only ContractorAdmin or ContractorWorker accounts with an assigned organization may view contractor reports.", "context": "Access denied banner on /contractor/reports", "maxLength": 140},
+  "savedReports.namePlaceholder": {"text": "Custom report name...", "context": "Input placeholder for saving a custom pivot report", "maxLength": 36},
+  "savedReports.saveBtn": {"text": "Save Report", "context": "Button to save custom pivot report", "maxLength": 20}
 }

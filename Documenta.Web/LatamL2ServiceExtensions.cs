@@ -23,6 +23,7 @@ internal static class LatamL2ServiceExtensions
             builder.Services.AddSingleton<ISubjectPiiKeyStore>(sp => new MongoSubjectPiiKeyStore(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
             builder.Services.AddSingleton<IConsentRecordStore>(sp => new MongoConsentRecordStore(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
             builder.Services.AddSingleton<ITenantRetentionPolicyStore>(sp => new MongoTenantRetentionPolicyStore(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
+            builder.Services.AddSingleton<ISavedReportStore>(sp => new MongoSavedReportStore(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
         }
         else
         {
@@ -38,6 +39,7 @@ internal static class LatamL2ServiceExtensions
             builder.Services.AddSingleton<ISubjectPiiKeyStore, InMemorySubjectPiiKeyStore>();
             builder.Services.AddSingleton<IConsentRecordStore, InMemoryConsentRecordStore>();
             builder.Services.AddSingleton<ITenantRetentionPolicyStore, InMemoryTenantRetentionPolicyStore>();
+            builder.Services.AddSingleton<ISavedReportStore, InMemorySavedReportStore>();
         }
 
         builder.Services.AddSingleton<IEntitlementEvaluator>(sp => new EntitlementEvaluator(

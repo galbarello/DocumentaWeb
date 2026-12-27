@@ -9,6 +9,7 @@ public partial class DocumentaPivotGrid
     [Parameter, EditorRequired] public ReportActorScope Scope { get; set; } = ReportActorScope.HostWide();
     [Parameter] public int WindowDays { get; set; } = 30;
     [Parameter] public string? SiteId { get; set; }
+    [Parameter] public string ActorId { get; set; } = "system";
 
     private ReportDatasetKind _dataset = ReportDatasetKind.Credentials;
     private string _rowDim1 = "ContractorOrg";
@@ -20,6 +21,9 @@ public partial class DocumentaPivotGrid
     private string? _drillRowKey;
     private string? _drillColKey;
     private PivotMatrixResult? _result;
+    private IReadOnlyList<SavedReportDefinition> _savedReports = [];
+    private Guid? _activeReportId;
+    private string _newReportName = "";
 
     private IReadOnlyList<string> AllowedDims => Sandbox.GetAllowedDimensions(_dataset);
     private IReadOnlyList<string> AllowedFields => Sandbox.GetAllowedMeasureFields(_dataset);
@@ -54,7 +58,80 @@ public partial class DocumentaPivotGrid
         }
     }
 
-    protected override async Task OnParametersSetAsync() => await RunQueryAsync();
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadSavedReportsAsync();
+        await RunQueryAsync();
+    }
+
+    private async Task LoadSavedReportsAsync()
+    {
+        var store = Services.GetService(typeof(ISavedReportStore)) as ISavedReportStore;
+        _savedReports = store is not null
+            ? await store.ListForScopeAsync(TenantId, Scope, ActorId)
+            : DefaultReportPresets.ForScope(TenantId, Scope);
+    }
+
+    private async Task ApplySavedReportAsync(SavedReportDefinition report)
+    {
+        _activeReportId = report.Id;
+        _dataset = report.Dataset;
+        _rowDim1 = report.Rows.Count > 0 ? report.Rows[0] : "";
+        _rowDim2 = report.Rows.Count > 1 ? report.Rows[1] : "";
+        _colDim1 = report.Columns.Count > 0 ? report.Columns[0] : "";
+        _measure = report.Measure;
+        _measureField = report.MeasureField;
+        ClearDrillDown();
+        await RunQueryAsync();
+    }
+
+    private async Task SaveCurrentReportAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_newReportName))
+        {
+            return;
+        }
+        var store = Services.GetService(typeof(ISavedReportStore)) as ISavedReportStore;
+        var rowDims = new[] { _rowDim1, _rowDim2 }.Where(s => !string.IsNullOrWhiteSpace(s)).Distinct(StringComparer.Ordinal).ToList();
+        var colDims = string.IsNullOrWhiteSpace(_colDim1) ? [] : new List<string> { _colDim1 };
+        var saved = new SavedReportDefinition(
+            Guid.NewGuid(),
+            TenantId,
+            Scope.IsHostWide ? SavedReportOwnerScope.Host : SavedReportOwnerScope.Contractor,
+            Scope.ContractorOrgId,
+            ActorId,
+            _newReportName.Trim(),
+            _dataset,
+            rowDims,
+            colDims,
+            _measure,
+            _measureField,
+            WindowDays,
+            IsSharedWithinScope: true,
+            IsPreset: false,
+            DateTimeOffset.UtcNow);
+        if (store is not null)
+        {
+            await store.SaveAsync(saved);
+            await LoadSavedReportsAsync();
+        }
+        _activeReportId = saved.Id;
+        _newReportName = "";
+    }
+
+    private async Task DeleteSavedReportAsync(Guid reportId)
+    {
+        var store = Services.GetService(typeof(ISavedReportStore)) as ISavedReportStore;
+        if (store is not null)
+        {
+            await store.DeleteAsync(TenantId, reportId, Scope, ActorId);
+            await LoadSavedReportsAsync();
+        }
+        if (_activeReportId == reportId)
+        {
+            _activeReportId = null;
+        }
+    }
 
     private async Task OnDatasetChangedAsync(ChangeEventArgs e)
     {

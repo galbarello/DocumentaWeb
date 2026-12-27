@@ -713,5 +713,12 @@
   "pivotGrid.truncatedNotice": "La tabla alcanzó el límite seguro de 5.000 celdas; ajustá los filtros o dimensiones.",
   "pivotGrid.total": "Total General",
   "pivotGrid.flatCount": "Filas mostradas",
-  "pivotGrid.clearFilter": "Limpiar Filtro"
+  "pivotGrid.clearFilter": "Limpiar Filtro",
+  "nav.contractorReports": "Mis Reportes",
+  "contractorReports.pageTitle": "Mis Reportes de Cumplimiento - Documenta",
+  "contractorReports.heading": "Mis Reportes y Tablas Dinámicas",
+  "contractorReports.subtitle": "Reportes prearmados y tablas personalizadas aisladas estrictamente a tu empresa contratista.",
+  "contractorReports.accessDenied": "Solo cuentas ContractorAdmin o ContractorWorker con empresa asignada pueden ver reportes de contratista.",
+  "savedReports.namePlaceholder": "Nombre del reporte...",
+  "savedReports.saveBtn": "Guardar Reporte"
 }
