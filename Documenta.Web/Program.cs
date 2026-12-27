@@ -68,6 +68,7 @@ apiV1.MapByoaiApiV1(ServiceCollectionExtensions.ApiAuthSchemes);
 apiV1.MapLatamApiV1(ServiceCollectionExtensions.ApiAuthSchemes);
 apiV1.MapLatamL2ApiV1(ServiceCollectionExtensions.ApiAuthSchemes);
 apiV1.MapCompliancePostureEndpoints(ServiceCollectionExtensions.ApiAuthSchemes);
+apiV1.MapContractorAnalyticsEndpoints(ServiceCollectionExtensions.ApiAuthSchemes);
 app.MapWhatsAppWebhook();
 
 app.MapRazorComponents<App>()

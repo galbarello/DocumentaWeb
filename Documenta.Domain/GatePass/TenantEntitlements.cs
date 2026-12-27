@@ -18,7 +18,8 @@ public enum EntitlementFeature
     WebhooksAndLegalAuditPack = 7,
     MultiCountryPacks = 8,
     SsoOidc = 9,
-    EnterpriseInfraAndEscrow = 10
+    EnterpriseInfraAndEscrow = 10,
+    ContractorAnalytics = 11
 }
 
 public enum PackageKind
@@ -163,7 +164,8 @@ public static class DefaultPackageCatalog
                 EntitlementFeature.SensitivePiiLinkOnly,
                 EntitlementFeature.MonthlyComplianceAndErpClearance,
                 EntitlementFeature.WebhooksAndLegalAuditPack,
-                EntitlementFeature.MultiCountryPacks
+                EntitlementFeature.MultiCountryPacks,
+                EntitlementFeature.ContractorAnalytics
             },
             Quotas: new QuotaLimits(MaxSites: 5, MaxActiveSubjects: 750, MaxMonthlyOcrDocs: 2500, MaxMonthlyWhatsAppConvs: 1500)),
         new(

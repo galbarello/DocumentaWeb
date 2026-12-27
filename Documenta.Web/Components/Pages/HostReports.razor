@@ -1,0 +1,175 @@
+@page "/host/reports"
+@using System.Globalization
+@using Documenta.Domain.GatePass
+@inherits GatePassComponentBase
+@inject ContractorAnalyticsService AnalyticsService
+@inject IGatePassReadStore GatePassStore
+@inject IEntitlementEvaluator Entitlements
+@inject IUiLocalizer L
+
+<PageTitle>@L.T("hostReports.pageTitle")</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1>@L.T("hostReports.heading")</h1>
+        <p class="muted">@L.T("hostReports.subtitle")</p>
+    </div>
+    <div class="header-actions">
+        @if (ActorService.IsAuthenticated && IsAuthorized && (_report?.IsFullReport ?? false))
+        {
+            <a class="btn btn-sm btn-primary" href="@CsvExportUrl" download>
+                @L.T("hostReports.exportCsv")
+            </a>
+        }
+        <a class="btn" href="/">@L.T("hostGateLogs.gatepassHub")</a>
+    </div>
+</div>
+
+@if (!ActorService.IsAuthenticated)
+{
+    <div class="alert alert-error" role="alert">
+        <span>@L.T("hostGateLogs.signInWithAHostAdmin")</span>
+        <a class="btn btn-sm btn-primary" href="/login">@L.T("hostGateLogs.signIn")</a>
+    </div>
+}
+else if (!IsAuthorized)
+{
+    <div class="alert alert-error" role="alert">
+        <span>@L.T("hostGateLogs.accessDeniedHostWideReader")</span>
+    </div>
+}
+else if (_report is not null)
+{
+    <div class="card filter-bar" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px;">
+        <div>
+            <label class="form-label" for="window-days">@L.T("hostReports.windowLabel")</label>
+            <select id="window-days" class="form-input" value="@_windowDays" @onchange="OnWindowChangedAsync">
+                <option value="7">7d</option>
+                <option value="30">30d</option>
+                <option value="90">90d</option>
+            </select>
+        </div>
+        <div>
+            <label class="form-label" for="site-filter">@L.T("hostReports.siteLabel")</label>
+            <select id="site-filter" class="form-input" value="@_siteFilter" @onchange="OnSiteChangedAsync">
+                <option value="">@L.T("hostReports.allSites")</option>
+                @foreach (var site in _knownSites)
+                {
+                    <option value="@site">@site</option>
+                }
+            </select>
+        </div>
+        <div style="flex:1;min-width:180px;">
+            <label class="form-label" for="contractor-search">@L.T("hostReports.searchLabel")</label>
+            <input id="contractor-search" class="form-input" type="search" @bind="_searchQuery" @bind:event="oninput" placeholder="@L.T("hostReports.searchPlaceholder")" />
+        </div>
+    </div>
+
+    <div class="kpi-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin-bottom:16px;">
+        <div class="card">
+            <div class="muted">@L.T("hostReports.kpiReadiness")</div>
+            <div style="font-size:1.6rem;font-weight:700;">@_report.Summary.FleetReadinessPct.ToString("F1", CultureInfo.InvariantCulture)%</div>
+            <div class="muted">@_report.Summary.ActiveWorkers / @_report.Summary.ActiveEquipment</div>
+        </div>
+        <div class="card">
+            <div class="muted">@L.T("hostReports.kpiFirstPass")</div>
+            <div style="font-size:1.6rem;font-weight:700;">@_report.Summary.FirstPassApprovalPct.ToString("F1", CultureInfo.InvariantCulture)%</div>
+            <div class="muted">@L.T("hostReports.kpiReviewSla"): @_report.Summary.ReviewMedianHours.ToString("F1", CultureInfo.InvariantCulture)h</div>
+        </div>
+        <div class="card">
+            <div class="muted">@L.T("hostReports.kpiGateDenial")</div>
+            <div style="font-size:1.6rem;font-weight:700;">@_report.Summary.GateDenialPct.ToString("F1", CultureInfo.InvariantCulture)%</div>
+            <div class="muted">@L.T("hostReports.kpiWaiverDep"): @_report.Summary.WaiverDependencyPct.ToString("F1", CultureInfo.InvariantCulture)%</div>
+        </div>
+        <div class="card">
+            <div class="muted">@L.T("hostReports.kpiExpiring")</div>
+            <div style="font-size:1.6rem;font-weight:700;">@_report.Summary.Expiring7dCount / @_report.Summary.Expiring30dCount</div>
+            <div class="muted">7d / 30d</div>
+        </div>
+        <div class="card">
+            <div class="muted">@L.T("hostReports.kpiApHold")</div>
+            <div style="font-size:1.6rem;font-weight:700;">@_report.Summary.ApHoldCount</div>
+            <div class="muted">@_report.Summary.ApHoldRatePct.ToString("F1", CultureInfo.InvariantCulture)%</div>
+        </div>
+        <div class="card">
+            <div class="muted">@L.T("hostReports.kpiPreUse")</div>
+            <div style="font-size:1.6rem;font-weight:700;">@_report.Summary.EquipmentPreUsePct.ToString("F1", CultureInfo.InvariantCulture)%</div>
+            <div class="muted">@L.T("hostReports.kpiOfflineDisc"): @_report.Summary.OfflineDiscrepancyPct.ToString("F1", CultureInfo.InvariantCulture)%</div>
+        </div>
+    </div>
+
+    @if (!_report.IsFullReport)
+    {
+        <div class="alert" role="status">
+            <span>@L.T("hostReports.upgradeNotice")</span>
+        </div>
+    }
+    else
+    {
+        <div class="card" style="margin-bottom:16px;overflow-x:auto;">
+            <h2>@L.T("hostReports.scorecardTitle")</h2>
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>@L.T("hostReports.colContractor")</th>
+                        <th>@L.T("hostReports.colGrade")</th>
+                        <th>@L.T("hostReports.colScore")</th>
+                        <th>@L.T("hostReports.colReadiness")</th>
+                        <th>@L.T("hostReports.colFirstPass")</th>
+                        <th>@L.T("hostReports.colDenials")</th>
+                        <th>@L.T("hostReports.colWaivers")</th>
+                        <th>@L.T("hostReports.colExpiring7d")</th>
+                        <th>@L.T("hostReports.colApHold")</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in FilteredContractors)
+                    {
+                        <tr>
+                            <td>
+                                <strong>@row.ContractorName</strong>
+                                <div class="muted">@row.ContractorOrgId &middot; @row.TaxId</div>
+                            </td>
+                            <td><span class="badge">@row.RiskGrade</span></td>
+                            <td>@row.CompositeRiskScore.ToString("F1", CultureInfo.InvariantCulture)</td>
+                            <td>@row.ReadinessPct.ToString("F1", CultureInfo.InvariantCulture)%</td>
+                            <td>@row.FirstPassApprovalPct.ToString("F1", CultureInfo.InvariantCulture)%</td>
+                            <td>@row.GateDenialsCount (@row.GateDenialPct.ToString("F1", CultureInfo.InvariantCulture)%)</td>
+                            <td>@row.WaiverCount (@row.WaiverDependencyPct.ToString("F1", CultureInfo.InvariantCulture)%)</td>
+                            <td>@row.Expiring7dCount</td>
+                            <td>@(row.ApOnHold ? "HOLD" : "OK")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (_report.TopFailingRules.Count > 0)
+        {
+            <div class="card" style="overflow-x:auto;">
+                <h2>@L.T("hostReports.failingRulesTitle")</h2>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>@L.T("hostReports.colRule")</th>
+                            <th>@L.T("hostReports.colReviewed")</th>
+                            <th>@L.T("hostReports.colRejected")</th>
+                            <th>@L.T("hostReports.colReworkPct")</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var rule in _report.TopFailingRules)
+                        {
+                            <tr>
+                                <td><code>@rule.RuleCode</code></td>
+                                <td>@rule.TotalReviewed</td>
+                                <td>@rule.RejectedCount</td>
+                                <td>@rule.ReworkPct.ToString("F1", CultureInfo.InvariantCulture)%</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+}
