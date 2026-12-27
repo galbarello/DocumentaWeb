@@ -47,6 +47,35 @@ public sealed class TenantPrivacyPolicyUpdatedEvent : GatePassEvent
         $"Updated privacy policy for '{TenantId}' (LinkOnly={WhatsAppLinkOnlyForSensitivePii}, BlockAllWhatsApp={BlockAllWhatsAppMedia})";
 }
 
+public sealed class PrivacyConsentRecordedEvent : GatePassEvent
+{
+    public RuleSubjectScope SubjectScope { get; init; }
+    public string SubjectId { get; init; } = string.Empty;
+    public string NoticeVersion { get; init; } = string.Empty;
+    public string Channel { get; init; } = string.Empty;
+
+    public override string ToString() =>
+        $"Recorded privacy consent v{NoticeVersion} for {SubjectScope}:{SubjectId} via {Channel}";
+}
+
+public sealed class SubjectPiiErasedEvent : GatePassEvent
+{
+    public string SubjectId { get; init; } = string.Empty;
+    public string Reason { get; init; } = string.Empty;
+
+    public override string ToString() =>
+        $"Crypto-shredded PII key for subject '{SubjectId}' ({Reason})";
+}
+
+public sealed class TenantRetentionPolicyUpdatedEvent : GatePassEvent
+{
+    public int DefaultEvidenceRetentionDays { get; init; }
+    public int InactiveWorkerAutoShredDays { get; init; }
+
+    public override string ToString() =>
+        $"Updated retention policy for '{TenantId}' (Evidence={DefaultEvidenceRetentionDays}d, AutoShred={InactiveWorkerAutoShredDays}d)";
+}
+
 /// <summary>
 /// Per-tenant append-only governance audit stream for legal & CISO decisions
 /// (emergency waiver requests/denials and PII privacy policy toggles) that back fast operational stores
@@ -76,6 +105,9 @@ public sealed class TenantGovernanceAggregate : AggregateRoot
     private void Apply(EmergencyWaiverRequestedEvent e) => EnsureId(e.TenantId);
     private void Apply(EmergencyWaiverDeniedEvent e) => EnsureId(e.TenantId);
     private void Apply(TenantPrivacyPolicyUpdatedEvent e) => EnsureId(e.TenantId);
+    private void Apply(PrivacyConsentRecordedEvent e) => EnsureId(e.TenantId);
+    private void Apply(SubjectPiiErasedEvent e) => EnsureId(e.TenantId);
+    private void Apply(TenantRetentionPolicyUpdatedEvent e) => EnsureId(e.TenantId);
 
     private void EnsureId(string tenantId)
     {

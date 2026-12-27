@@ -20,6 +20,9 @@ internal static class LatamL2ServiceExtensions
             builder.Services.AddSingleton<ITenantEntitlementStore>(sp => new MongoTenantEntitlementStore(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
             builder.Services.AddSingleton<ITenantUsageMeter>(sp => new MongoTenantUsageMeter(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
             builder.Services.AddSingleton<IProjectionEpochStore>(sp => new MongoProjectionEpochStore(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
+            builder.Services.AddSingleton<ISubjectPiiKeyStore>(sp => new MongoSubjectPiiKeyStore(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
+            builder.Services.AddSingleton<IConsentRecordStore>(sp => new MongoConsentRecordStore(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
+            builder.Services.AddSingleton<ITenantRetentionPolicyStore>(sp => new MongoTenantRetentionPolicyStore(sp.GetRequiredService<MongoDB.Driver.IMongoDatabase>()));
         }
         else
         {
@@ -32,6 +35,9 @@ internal static class LatamL2ServiceExtensions
             builder.Services.AddSingleton<ITenantEntitlementStore, InMemoryTenantEntitlementStore>();
             builder.Services.AddSingleton<ITenantUsageMeter, InMemoryTenantUsageMeter>();
             builder.Services.AddSingleton<IProjectionEpochStore, InMemoryProjectionEpochStore>();
+            builder.Services.AddSingleton<ISubjectPiiKeyStore, InMemorySubjectPiiKeyStore>();
+            builder.Services.AddSingleton<IConsentRecordStore, InMemoryConsentRecordStore>();
+            builder.Services.AddSingleton<ITenantRetentionPolicyStore, InMemoryTenantRetentionPolicyStore>();
         }
 
         builder.Services.AddSingleton<IEntitlementEvaluator>(sp => new EntitlementEvaluator(
