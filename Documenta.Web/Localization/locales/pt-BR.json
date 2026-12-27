@@ -713,5 +713,12 @@
   "pivotGrid.truncatedNotice": "A tabela atingiu o limite seguro de 5.000 células; refine filtros ou dimensões.",
   "pivotGrid.total": "Total Geral",
   "pivotGrid.flatCount": "Linhas exibidas",
-  "pivotGrid.clearFilter": "Limpar Filtro"
+  "pivotGrid.clearFilter": "Limpar Filtro",
+  "nav.contractorReports": "Meus Relatórios",
+  "contractorReports.pageTitle": "Meus Relatórios de Conformidade - Documenta",
+  "contractorReports.heading": "Meus Relatórios e Tabelas Dinâmicas",
+  "contractorReports.subtitle": "Modelos prontos e tabelas personalizadas isoladas estritamente para sua contratada.",
+  "contractorReports.accessDenied": "Apenas contas ContractorAdmin ou ContractorWorker com empresa vinculada podem ver relatórios de contratada.",
+  "savedReports.namePlaceholder": "Nome do relatório...",
+  "savedReports.saveBtn": "Salvar Relatório"
 }

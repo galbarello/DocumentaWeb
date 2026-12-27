@@ -8,12 +8,28 @@ using Microsoft.AspNetCore.Authorization;
 
 namespace Documenta.Web;
 
+public sealed record SaveReportRequest(
+    string Name,
+    ReportDatasetKind Dataset,
+    IReadOnlyList<string> Rows,
+    IReadOnlyList<string> Columns,
+    ReportMeasureKind Measure = ReportMeasureKind.Count,
+    string MeasureField = "Count",
+    int WindowDays = 30,
+    bool IsSharedWithinScope = true);
+
 public static class ContractorAnalyticsEndpoints
 {
     public static void MapContractorAnalyticsEndpoints(this RouteGroupBuilder apiV1, string authSchemes)
     {
         var auth = new AuthorizeAttribute { AuthenticationSchemes = authSchemes };
         var reports = apiV1.MapGroup("/tenants/{tenantId}/reports").RequireAuthorization(auth).DisableAntiforgery();
+        MapKpiAndPivotRoutes(reports);
+        MapSavedReportRoutes(reports);
+    }
+
+    private static void MapKpiAndPivotRoutes(RouteGroupBuilder reports)
+    {
 
         reports.MapGet("/contractor-behavior", (
             string tenantId,
@@ -114,6 +130,80 @@ public static class ContractorAnalyticsEndpoints
             var normTenant = SlugNormalizer.Normalize(tenantId);
             http.Response.Headers.ContentDisposition = $"attachment; filename=\"pivot-{normTenant}-{result.Dataset.ToString().ToLowerInvariant()}.csv\"";
             return Results.Text(csv, "text/csv; charset=utf-8");
+        }));
+    }
+
+    private static void MapSavedReportRoutes(RouteGroupBuilder reports)
+    {
+
+        reports.MapGet("/saved", (
+            string tenantId,
+            HttpContext http,
+            ISavedReportStore store,
+            CancellationToken ct) => GatePassEndpoints.ExecuteAsync(async () =>
+        {
+            var actor = http.User.ToTenantActorContext();
+            TenantAuthorizationGuard.EnsureTenantAccess(actor, tenantId);
+            var scope = ResolveReportScope(actor, tenantId);
+            var list = await store.ListForScopeAsync(tenantId, scope, actor.ActorId, ct).ConfigureAwait(false);
+            return Results.Ok(list);
+        }));
+
+        reports.MapPost("/saved", (
+            string tenantId,
+            SaveReportRequest req,
+            HttpContext http,
+            ISavedReportStore store,
+            IReportSandboxService sandbox,
+            CancellationToken ct) => GatePassEndpoints.ExecuteAsync(async () =>
+        {
+            var actor = http.User.ToTenantActorContext();
+            TenantAuthorizationGuard.EnsureTenantAccess(actor, tenantId);
+            var scope = ResolveReportScope(actor, tenantId);
+            if (string.IsNullOrWhiteSpace(req.Name))
+            {
+                throw DomainError.Named("invalid-saved-report", "Report name is required.");
+            }
+
+            // Validate dimensions/measures against sandbox schema before saving
+            await sandbox.ExecutePivotAsync(
+                tenantId,
+                scope,
+                new PivotQueryRequest(req.Dataset, req.Rows, req.Columns, req.Measure, req.MeasureField, req.WindowDays, IncludeFlatRows: false),
+                ct: ct).ConfigureAwait(false);
+
+            var model = new SavedReportDefinition(
+                Guid.NewGuid(),
+                SlugNormalizer.Normalize(tenantId),
+                scope.IsHostWide ? SavedReportOwnerScope.Host : SavedReportOwnerScope.Contractor,
+                scope.ContractorOrgId,
+                actor.ActorId,
+                req.Name.Trim(),
+                req.Dataset,
+                req.Rows,
+                req.Columns,
+                req.Measure,
+                req.MeasureField,
+                Math.Clamp(req.WindowDays, 1, 365),
+                req.IsSharedWithinScope,
+                IsPreset: false,
+                DateTimeOffset.UtcNow);
+            await store.SaveAsync(model, ct).ConfigureAwait(false);
+            return Results.Ok(model);
+        }));
+
+        reports.MapDelete("/saved/{reportId:guid}", (
+            string tenantId,
+            Guid reportId,
+            HttpContext http,
+            ISavedReportStore store,
+            CancellationToken ct) => GatePassEndpoints.ExecuteAsync(async () =>
+        {
+            var actor = http.User.ToTenantActorContext();
+            TenantAuthorizationGuard.EnsureTenantAccess(actor, tenantId);
+            var scope = ResolveReportScope(actor, tenantId);
+            await store.DeleteAsync(tenantId, reportId, scope, actor.ActorId, ct).ConfigureAwait(false);
+            return Results.NoContent();
         }));
     }
 

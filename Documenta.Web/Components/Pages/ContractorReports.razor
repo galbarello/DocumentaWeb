@@ -1,0 +1,56 @@
+@page "/contractor/reports"
+@using Documenta.Domain.GatePass
+@using Documenta.Domain.Tenancy
+@using Documenta.Web.Components.Shared
+@inherits GatePassComponentBase
+@inject IUiLocalizer L
+
+<PageTitle>@L.T("contractorReports.pageTitle")</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1>@L.T("contractorReports.heading")</h1>
+        <p class="muted">@L.T("contractorReports.subtitle")</p>
+    </div>
+    <div class="header-actions">
+        <a class="btn" href="/contractor/wallet">@L.T("nav.wallet")</a>
+    </div>
+</div>
+
+@if (!ActorService.IsAuthenticated)
+{
+    <div class="alert alert-error" role="alert">
+        <span>@L.T("hostGateLogs.signInWithAHostAdmin")</span>
+        <a class="btn btn-sm btn-primary" href="/login">@L.T("hostGateLogs.signIn")</a>
+    </div>
+}
+else if (!IsAuthorized)
+{
+    <div class="alert alert-error" role="alert">
+        <span>@L.T("contractorReports.accessDenied")</span>
+    </div>
+}
+else
+{
+    <DocumentaPivotGrid TenantId="@_tenantId"
+                        Scope="@ReportActorScope.Contractor(_contractorOrgId)"
+                        ActorId="@ActorService.TenantActor.ActorId"
+                        WindowDays="30" />
+}
+
+@code {
+    private string _tenantId = "default";
+    private string _contractorOrgId = "";
+
+    private bool IsAuthorized => ActorService.IsAuthenticated
+        && !string.IsNullOrWhiteSpace(_contractorOrgId)
+        && (ActorService.TenantActor.HasRole(GatePassRole.ContractorAdmin)
+            || ActorService.TenantActor.HasRole(GatePassRole.ContractorWorker));
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ActorService.RefreshAsync();
+        _tenantId = ResolveActiveTenant();
+        _contractorOrgId = ActorService.TenantActor.ContractorOrgId ?? "";
+    }
+}

@@ -1,6 +1,7 @@
 @using System.Globalization
 @using Documenta.Domain.GatePass
 @inject IReportSandboxService Sandbox
+@inject IServiceProvider Services
 @inject IUiLocalizer L
 
 <div class="card u-mt-14">
@@ -17,6 +18,31 @@
                 <a class="btn btn-sm" href="@CsvDataUri" download="documenta-pivot.csv">@L.T("pivotGrid.exportCsv")</a>
             }
         </div>
+    </div>
+
+    @if (_savedReports.Count > 0)
+    {
+        <div class="u-flex-gap-sm u-mb-10">
+            @foreach (var preset in _savedReports)
+            {
+                <span class="u-flex-gap-sm">
+                    <button type="button" class="btn btn-sm @(preset.Id == _activeReportId ? "btn-primary" : "")" @onclick="() => ApplySavedReportAsync(preset)">
+                        @preset.Name
+                    </button>
+                    @if (!preset.IsPreset)
+                    {
+                        <button type="button" class="btn btn-sm" @onclick="() => DeleteSavedReportAsync(preset.Id)">&#10005;</button>
+                    }
+                </span>
+            }
+        </div>
+    }
+
+    <div class="u-flex-gap-sm u-mb-10">
+        <input class="form-input u-max-w-320" type="text" @bind="_newReportName" placeholder="@L.T("savedReports.namePlaceholder")" />
+        <button type="button" class="btn btn-sm" @onclick="SaveCurrentReportAsync" disabled="@string.IsNullOrWhiteSpace(_newReportName)">
+            @L.T("savedReports.saveBtn")
+        </button>
     </div>
 
     <div class="u-pivot-controls">
