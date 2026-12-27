@@ -40,6 +40,7 @@ This directory captures the architectural and engineering decisions made while m
 | [ADR-0032](0032-pragmatic-cqrs-traceability-boundary.md) | Pragmatic CQRS+ES Boundary — Legal Traceability vs. Operational CRUD | Accepted | 2026-12-23 |
 | [ADR-0033](0033-projection-epoch-etag-caching.md) | Phased Per-Tenant Projection Epoch & Conditional ETag Caching | Accepted | 2026-12-23 |
 | [ADR-0034](0034-latam-phase-l3-mexico-colombia-peru.md) | LATAM Phase L3 — Wave 2 Expansion (Mexico, Colombia & Peru) | Accepted | 2026-12-23 |
+| [ADR-0035](0035-privacy-consent-crypto-shredding-and-compliance-posture.md) | Privacy Consent, PII Crypto-Shredding & Compliance Posture | Accepted | 2026-12-26 |
 
 ## Adding a New ADR
 
