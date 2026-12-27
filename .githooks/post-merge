@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Auto-prune local branches merged into origin/master (or whose remote PR branch is [gone])
+# whenever git pull / git merge completes on master or main.
+CURRENT_BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
+if [[ "$CURRENT_BRANCH" == "master" || "$CURRENT_BRANCH" == "main" ]]; then
+  REPO_ROOT="$(git rev-parse --show-toplevel)"
+  if [[ -x "$REPO_ROOT/scripts/cleanup-merged-branches.sh" ]]; then
+    "$REPO_ROOT/scripts/cleanup-merged-branches.sh" --local-only --no-fetch --apply --quiet || true
+  fi
+fi

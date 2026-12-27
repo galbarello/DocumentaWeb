@@ -32,11 +32,11 @@ def _run_gdrive(args: list[str]) -> str:
 
 
 def _find_existing_file_id(folder_id: str, file_name: str) -> str | None:
-    out = _run_gdrive(["files", "list", "--parent", folder_id, "--skip-header"])
-    for line in out.splitlines():
-        cols = line.split()
-        if len(cols) >= 2 and cols[1] == file_name:
-            return cols[0]
+    out = _run_gdrive(["readonly", "ls", folder_id])
+    for line in out.splitlines()[2:]:
+        parts = line.split(None, 2)
+        if len(parts) >= 2 and file_name in line:
+            return parts[0]
     return None
 
 
@@ -46,16 +46,20 @@ def upload_video_to_drive(mp4_path: pathlib.Path, folder_id: str, dry_run: bool)
 
     existing_id = _find_existing_file_id(folder_id, mp4_path.name)
     if existing_id:
-        _run_gdrive(["files", "update", existing_id, str(mp4_path)])
+        _run_gdrive(["mutate", "update", existing_id, str(mp4_path)])
         file_id = existing_id
     else:
-        out = _run_gdrive(["files", "upload", "--parent", folder_id, str(mp4_path)])
-        m = re.search(r"Id:\s*([A-Za-z0-9_-]+)", out)
-        if not m:
+        out = _run_gdrive(["mutate", "upload", str(mp4_path), "--parent", folder_id, "--json"])
+        try:
+            data = json.loads(out)
+            file_id = str(data.get("id") or data.get("file", {}).get("id") or "")
+        except json.JSONDecodeError:
+            m = re.search(r"([A-Za-z0-9_-]{20,})", out)
+            file_id = m.group(1) if m else ""
+        if not file_id:
             raise RuntimeError(f"Could not parse uploaded Drive file ID from: {out}")
-        file_id = m.group(1)
 
-    _run_gdrive(["permissions", "share", file_id, "--role", "reader", "--type", "anyone"])
+    _run_gdrive(["mutate", "share", file_id, "--role", "reader", "--type", "anyone"])
     return file_id
 
 

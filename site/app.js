@@ -213,7 +213,12 @@
     document.getElementById("vid-modal-sub").textContent = `${v.persona} · ${v.durationSeconds}s · ${summary}`;
     const player = document.getElementById("vid-modal-player");
     if (v.embedUrl) {
-      player.innerHTML = `<iframe src="${v.embedUrl}" style="width:100%;aspect-ratio:16/9;border:0;border-radius:12px" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+      const viewUrl = v.embedUrl.replace(/\/preview$/, "/view");
+      player.innerHTML = `
+        <iframe src="${v.embedUrl}" style="width:100%;aspect-ratio:16/9;border:0;border-radius:12px" allow="autoplay; fullscreen" allowfullscreen></iframe>
+        <div style="margin-top:0.6rem;display:flex;justify-content:flex-end">
+          <a class="btn btn-ghost btn-sm" href="${viewUrl}" target="_blank" rel="noopener">Abrir en Google Drive ↗</a>
+        </div>`;
     } else {
       const scenes = (v.scenes || []).map((s) => `<li><strong>${s.time}</strong> — ${s.shot}<br/><span style="color:var(--emerald)">${s.callout}</span></li>`).join("");
       player.innerHTML = `
@@ -247,7 +252,7 @@
   async function init() {
     // Load video catalog synced from docs/marketing/video-catalog.json
     try {
-      const resp = await fetch("data/videos.json");
+      const resp = await fetch(`data/videos.json?v=${Date.now()}`);
       const json = await resp.json();
       STATE.videos = json.videos || [];
     } catch {
