@@ -5,22 +5,46 @@ set -euo pipefail
 # Protected branches (master, main, net40, current branch, and any branch with an open PR) are never deleted.
 #
 # Usage:
-#   ./scripts/cleanup-merged-branches.sh           # dry-run (default)
-#   ./scripts/cleanup-merged-branches.sh --apply     # delete merged local + remote branches
+#   ./scripts/cleanup-merged-branches.sh                          # dry-run (default)
+#   ./scripts/cleanup-merged-branches.sh --apply                  # delete merged local + remote branches
+#   ./scripts/cleanup-merged-branches.sh --local-only --apply     # fast local-only cleanup (incl. [gone] upstreams)
 
 APPLY=0
-if [[ "${1:-}" == "--apply" ]]; then
-  APPLY=1
-elif [[ -n "${1:-}" ]]; then
-  echo "Usage: ./scripts/cleanup-merged-branches.sh [--apply]" >&2
-  exit 2
-fi
+LOCAL_ONLY=0
+NO_FETCH=0
+QUIET=0
 
-git fetch --prune origin >/dev/null
+for arg in "$@"; do
+  case "$arg" in
+    --apply) APPLY=1 ;;
+    --local-only) LOCAL_ONLY=1 ;;
+    --no-fetch) NO_FETCH=1 ;;
+    --quiet) QUIET=1 ;;
+    -h|--help)
+      echo "Usage: ./scripts/cleanup-merged-branches.sh [--apply] [--local-only] [--no-fetch] [--quiet]"
+      exit 0
+      ;;
+    *)
+      echo "Unknown option: $arg" >&2
+      echo "Usage: ./scripts/cleanup-merged-branches.sh [--apply] [--local-only] [--no-fetch] [--quiet]" >&2
+      exit 2
+      ;;
+  esac
+done
+
+log() {
+  if [[ "$QUIET" -eq 0 ]]; then
+    echo "$@"
+  fi
+}
+
+if [[ "$NO_FETCH" -eq 0 ]]; then
+  git fetch --prune origin >/dev/null 2>&1 || true
+fi
 CURRENT_BRANCH="$(git rev-parse --abbrev-ref HEAD)"
 
 OPEN_PR_BRANCHES=""
-if command -v gh >/dev/null 2>&1; then
+if [[ "$LOCAL_ONLY" -eq 0 ]] && command -v gh >/dev/null 2>&1; then
   OPEN_PR_BRANCHES="$(gh pr list --state open --json headRefName --jq '.[].headRefName' 2>/dev/null || true)"
 fi
 
@@ -36,39 +60,41 @@ is_protected() {
 }
 
 LOCAL_COUNT=0
-while IFS= read -r branch; do
+while IFS='|' read -r branch track; do
   branch="${branch#"${branch%%[![:space:]]*}"}"
   [[ -z "$branch" ]] && continue
   if is_protected "$branch"; then
     continue
   fi
-  if git merge-base --is-ancestor "$branch" origin/master 2>/dev/null; then
+  if git merge-base --is-ancestor "$branch" origin/master 2>/dev/null || [[ "$track" == "[gone]" ]]; then
     if [[ "$APPLY" -eq 1 ]]; then
       git branch -D "$branch" >/dev/null 2>&1 || true
-      echo "[DELETED LOCAL] $branch"
+      log "[DELETED LOCAL] $branch"
     else
-      echo "[DRY-RUN LOCAL] $branch"
+      log "[DRY-RUN LOCAL] $branch"
     fi
     LOCAL_COUNT=$((LOCAL_COUNT + 1))
   fi
-done < <(git for-each-ref --format='%(refname:short)' refs/heads/)
+done < <(git for-each-ref --format='%(refname:short)|%(upstream:track)' refs/heads/)
 
 REMOTE_COUNT=0
-while IFS= read -r rbranch; do
-  rbranch="${rbranch#"${rbranch%%[![:space:]]*}"}"
-  [[ -z "$rbranch" ]] && continue
-  [[ "$rbranch" == "origin/HEAD"* ]] && continue
-  short="${rbranch#origin/}"
-  if is_protected "$short"; then
-    continue
-  fi
-  if [[ "$APPLY" -eq 1 ]]; then
-    git push origin --delete "$short" >/dev/null 2>&1 || true
-    echo "[DELETED REMOTE] $short"
-  else
-    echo "[DRY-RUN REMOTE] $short"
-  fi
-  REMOTE_COUNT=$((REMOTE_COUNT + 1))
-done < <(git branch -r --merged origin/master)
+if [[ "$LOCAL_ONLY" -eq 0 ]]; then
+  while IFS= read -r rbranch; do
+    rbranch="${rbranch#"${rbranch%%[![:space:]]*}"}"
+    [[ -z "$rbranch" ]] && continue
+    [[ "$rbranch" == "origin/HEAD"* ]] && continue
+    short="${rbranch#origin/}"
+    if is_protected "$short"; then
+      continue
+    fi
+    if [[ "$APPLY" -eq 1 ]]; then
+      git push origin --delete "$short" >/dev/null 2>&1 || true
+      log "[DELETED REMOTE] $short"
+    else
+      log "[DRY-RUN REMOTE] $short"
+    fi
+    REMOTE_COUNT=$((REMOTE_COUNT + 1))
+  done < <(git branch -r --merged origin/master)
+fi
 
-echo "Summary: local=$LOCAL_COUNT, remote=$REMOTE_COUNT (apply=$APPLY)"
+log "Summary: local=$LOCAL_COUNT, remote=$REMOTE_COUNT (apply=$APPLY)"
