@@ -1404,3 +1404,11 @@ html.gp-offline #blazor-error-ui {
 .u-text-danger { color: var(--danger); }
 .u-border-success { border-color: var(--success-border); }
 .u-grid-end-sm { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; align-items: end; }
+.u-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.u-kpi-value { font-size: 1.6rem; font-weight: 700; }
+.u-filter-bar { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 16px; }
+.u-flex-grow-sm { flex: 1; min-width: 180px; }
+.u-flex-between { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+.u-flex-gap-sm { display: flex; gap: 8px; flex-wrap: wrap; }
+.u-scroll-x { overflow-x: auto; }
+.u-pivot-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }

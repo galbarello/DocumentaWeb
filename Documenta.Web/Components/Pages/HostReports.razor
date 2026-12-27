@@ -1,6 +1,7 @@
 @page "/host/reports"
 @using System.Globalization
 @using Documenta.Domain.GatePass
+@using Documenta.Web.Components.Shared
 @inherits GatePassComponentBase
 @inject ContractorAnalyticsService AnalyticsService
 @inject IGatePassReadStore GatePassStore
@@ -40,7 +41,7 @@ else if (!IsAuthorized)
 }
 else if (_report is not null)
 {
-    <div class="card filter-bar" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px;">
+    <div class="card filter-bar u-filter-bar">
         <div>
             <label class="form-label" for="window-days">@L.T("hostReports.windowLabel")</label>
             <select id="window-days" class="form-input" value="@_windowDays" @onchange="OnWindowChangedAsync">
@@ -59,41 +60,41 @@ else if (_report is not null)
                 }
             </select>
         </div>
-        <div style="flex:1;min-width:180px;">
+        <div class="u-flex-grow-sm">
             <label class="form-label" for="contractor-search">@L.T("hostReports.searchLabel")</label>
             <input id="contractor-search" class="form-input" type="search" @bind="_searchQuery" @bind:event="oninput" placeholder="@L.T("hostReports.searchPlaceholder")" />
         </div>
     </div>
 
-    <div class="kpi-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin-bottom:16px;">
+    <div class="kpi-grid u-kpi-grid">
         <div class="card">
             <div class="muted">@L.T("hostReports.kpiReadiness")</div>
-            <div style="font-size:1.6rem;font-weight:700;">@_report.Summary.FleetReadinessPct.ToString("F1", CultureInfo.InvariantCulture)%</div>
+            <div class="u-kpi-value">@_report.Summary.FleetReadinessPct.ToString("F1", CultureInfo.InvariantCulture)%</div>
             <div class="muted">@_report.Summary.ActiveWorkers / @_report.Summary.ActiveEquipment</div>
         </div>
         <div class="card">
             <div class="muted">@L.T("hostReports.kpiFirstPass")</div>
-            <div style="font-size:1.6rem;font-weight:700;">@_report.Summary.FirstPassApprovalPct.ToString("F1", CultureInfo.InvariantCulture)%</div>
+            <div class="u-kpi-value">@_report.Summary.FirstPassApprovalPct.ToString("F1", CultureInfo.InvariantCulture)%</div>
             <div class="muted">@L.T("hostReports.kpiReviewSla"): @_report.Summary.ReviewMedianHours.ToString("F1", CultureInfo.InvariantCulture)h</div>
         </div>
         <div class="card">
             <div class="muted">@L.T("hostReports.kpiGateDenial")</div>
-            <div style="font-size:1.6rem;font-weight:700;">@_report.Summary.GateDenialPct.ToString("F1", CultureInfo.InvariantCulture)%</div>
+            <div class="u-kpi-value">@_report.Summary.GateDenialPct.ToString("F1", CultureInfo.InvariantCulture)%</div>
             <div class="muted">@L.T("hostReports.kpiWaiverDep"): @_report.Summary.WaiverDependencyPct.ToString("F1", CultureInfo.InvariantCulture)%</div>
         </div>
         <div class="card">
             <div class="muted">@L.T("hostReports.kpiExpiring")</div>
-            <div style="font-size:1.6rem;font-weight:700;">@_report.Summary.Expiring7dCount / @_report.Summary.Expiring30dCount</div>
+            <div class="u-kpi-value">@_report.Summary.Expiring7dCount / @_report.Summary.Expiring30dCount</div>
             <div class="muted">7d / 30d</div>
         </div>
         <div class="card">
             <div class="muted">@L.T("hostReports.kpiApHold")</div>
-            <div style="font-size:1.6rem;font-weight:700;">@_report.Summary.ApHoldCount</div>
+            <div class="u-kpi-value">@_report.Summary.ApHoldCount</div>
             <div class="muted">@_report.Summary.ApHoldRatePct.ToString("F1", CultureInfo.InvariantCulture)%</div>
         </div>
         <div class="card">
             <div class="muted">@L.T("hostReports.kpiPreUse")</div>
-            <div style="font-size:1.6rem;font-weight:700;">@_report.Summary.EquipmentPreUsePct.ToString("F1", CultureInfo.InvariantCulture)%</div>
+            <div class="u-kpi-value">@_report.Summary.EquipmentPreUsePct.ToString("F1", CultureInfo.InvariantCulture)%</div>
             <div class="muted">@L.T("hostReports.kpiOfflineDisc"): @_report.Summary.OfflineDiscrepancyPct.ToString("F1", CultureInfo.InvariantCulture)%</div>
         </div>
     </div>
@@ -106,7 +107,7 @@ else if (_report is not null)
     }
     else
     {
-        <div class="card" style="margin-bottom:16px;overflow-x:auto;">
+        <div class="card u-mb-14 u-scroll-x">
             <h2>@L.T("hostReports.scorecardTitle")</h2>
             <table class="data-table">
                 <thead>
@@ -146,7 +147,7 @@ else if (_report is not null)
 
         @if (_report.TopFailingRules.Count > 0)
         {
-            <div class="card" style="overflow-x:auto;">
+            <div class="card u-scroll-x">
                 <h2>@L.T("hostReports.failingRulesTitle")</h2>
                 <table class="data-table">
                     <thead>
@@ -171,5 +172,7 @@ else if (_report is not null)
                 </table>
             </div>
         }
+
+        <DocumentaPivotGrid TenantId="@_tenantId" Scope="ReportActorScope.HostWide()" WindowDays="@_windowDays" SiteId="@_siteFilter" />
     }
 }

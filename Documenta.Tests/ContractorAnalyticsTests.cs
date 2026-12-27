@@ -146,6 +146,7 @@ public class ContractorAnalyticsTests
 
         ctx.Services.AddSingleton<IGatePassReadStore>(readStore);
         ctx.Services.AddSingleton(analytics);
+        ctx.Services.AddSingleton<IReportSandboxService>(new ReportSandboxService(readStore));
         ctx.Services.AddSingleton<IEntitlementEvaluator>(entitlements);
         ctx.Services.AddSingleton<IUiLocalizer, UiLocalizer>();
         ctx.Services.AddSingleton<ICurrentActorService>(new StaticCurrentActorService(
