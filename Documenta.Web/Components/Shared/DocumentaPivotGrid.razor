@@ -1,0 +1,157 @@
+@using System.Globalization
+@using Documenta.Domain.GatePass
+@inject IReportSandboxService Sandbox
+@inject IUiLocalizer L
+
+<div class="card u-mt-14">
+    <div class="u-flex-between u-mb-10">
+        <div>
+            <h2 class="u-mt-0 u-mb-xxs">@L.T("pivotGrid.title")</h2>
+            <p class="muted u-mt-0 u-mb-xxs">@L.T("pivotGrid.subtitle")</p>
+        </div>
+        <div class="u-flex-gap-sm">
+            <button type="button" class="btn btn-sm @(!_showFlat ? "btn-primary" : "")" @onclick="() => _showFlat = false">@L.T("pivotGrid.matrixMode")</button>
+            <button type="button" class="btn btn-sm @(_showFlat ? "btn-primary" : "")" @onclick="() => _showFlat = true">@L.T("pivotGrid.flatMode")</button>
+            @if (_result is not null)
+            {
+                <a class="btn btn-sm" href="@CsvDataUri" download="documenta-pivot.csv">@L.T("pivotGrid.exportCsv")</a>
+            }
+        </div>
+    </div>
+
+    <div class="u-pivot-controls">
+        <div>
+            <label class="form-label" for="pg-dataset">@L.T("pivotGrid.dataset")</label>
+            <select id="pg-dataset" class="form-input" value="@_dataset" @onchange="OnDatasetChangedAsync">
+                <option value="@ReportDatasetKind.Credentials">@L.T("pivotGrid.dsCredentials")</option>
+                <option value="@ReportDatasetKind.GateLogs">@L.T("pivotGrid.dsGateLogs")</option>
+                <option value="@ReportDatasetKind.WorkersEquipment">@L.T("pivotGrid.dsSubjects")</option>
+                <option value="@ReportDatasetKind.Waivers">@L.T("pivotGrid.dsWaivers")</option>
+            </select>
+        </div>
+        <div>
+            <label class="form-label" for="pg-row1">@L.T("pivotGrid.rowDim1")</label>
+            <select id="pg-row1" class="form-input" value="@_rowDim1" @onchange="OnRow1ChangedAsync">
+                @foreach (var d in AllowedDims)
+                {
+                    <option value="@d">@d</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label class="form-label" for="pg-row2">@L.T("pivotGrid.rowDim2")</label>
+            <select id="pg-row2" class="form-input" value="@_rowDim2" @onchange="OnRow2ChangedAsync">
+                <option value="">@L.T("pivotGrid.noneOption")</option>
+                @foreach (var d in AllowedDims)
+                {
+                    <option value="@d">@d</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label class="form-label" for="pg-col1">@L.T("pivotGrid.colDim")</label>
+            <select id="pg-col1" class="form-input" value="@_colDim1" @onchange="OnCol1ChangedAsync">
+                <option value="">@L.T("pivotGrid.noneOption")</option>
+                @foreach (var d in AllowedDims)
+                {
+                    <option value="@d">@d</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label class="form-label" for="pg-measure">@L.T("pivotGrid.measure")</label>
+            <select id="pg-measure" class="form-input" value="@_measure" @onchange="OnMeasureChangedAsync">
+                @foreach (var m in Enum.GetValues<ReportMeasureKind>())
+                {
+                    <option value="@m">@m</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label class="form-label" for="pg-field">@L.T("pivotGrid.measureField")</label>
+            <select id="pg-field" class="form-input" value="@_measureField" @onchange="OnMeasureFieldChangedAsync">
+                @foreach (var f in AllowedFields)
+                {
+                    <option value="@f">@f</option>
+                }
+            </select>
+        </div>
+    </div>
+
+    @if (_result is not null)
+    {
+        @if (_result.Truncated)
+        {
+            <div class="alert" role="status">@L.T("pivotGrid.truncatedNotice")</div>
+        }
+
+        @if (!_showFlat)
+        {
+            <div class="u-scroll-x">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>@(string.Join(" / ", _result.RowDimensions))</th>
+                            @foreach (var col in _result.ColumnKeys)
+                            {
+                                <th>@col</th>
+                            }
+                            <th>@L.T("pivotGrid.total")</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var rKey in _result.RowKeys)
+                        {
+                            <tr>
+                                <td><strong>@rKey</strong></td>
+                                @foreach (var cKey in _result.ColumnKeys)
+                                {
+                                    var val = GetCell(rKey, cKey);
+                                    <td>
+                                        <button type="button" class="btn btn-sm" @onclick="() => DrillDown(rKey, cKey)">
+                                            @val.ToString("0.##", CultureInfo.InvariantCulture)
+                                        </button>
+                                    </td>
+                                }
+                                <td><strong>@GetRowTotal(rKey).ToString("0.##", CultureInfo.InvariantCulture)</strong></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="u-flex-between u-mb-10">
+                <span class="muted">@L.T("pivotGrid.flatCount"): @FilteredFlatRows.Count</span>
+                @if (_drillRowKey is not null)
+                {
+                    <button type="button" class="btn btn-sm" @onclick="ClearDrillDown">@L.T("pivotGrid.clearFilter")</button>
+                }
+            </div>
+            <div class="u-scroll-x">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            @foreach (var dim in AllowedDims)
+                            {
+                                <th>@dim</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in FilteredFlatRows)
+                        {
+                            <tr>
+                                @foreach (var dim in AllowedDims)
+                                {
+                                    <td>@(row.TryGetValue(dim, out var v) ? v : "—")</td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+</div>

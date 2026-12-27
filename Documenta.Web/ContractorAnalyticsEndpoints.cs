@@ -70,6 +70,64 @@ public static class ContractorAnalyticsEndpoints
             http.Response.Headers.ContentDisposition = $"attachment; filename=\"contractor-behavior-{normTenant}-{windowDays}d.csv\"";
             return Results.Text(csv, "text/csv; charset=utf-8");
         }));
+
+        reports.MapPost("/pivot", (
+            string tenantId,
+            PivotQueryRequest request,
+            HttpContext http,
+            IReportSandboxService sandbox,
+            CancellationToken ct) => GatePassEndpoints.ExecuteAsync(async () =>
+        {
+            var actor = http.User.ToTenantActorContext();
+            TenantAuthorizationGuard.EnsureTenantAccess(actor, tenantId);
+            var scope = ResolveReportScope(actor, tenantId);
+
+            var entitlements = http.RequestServices.GetService<IEntitlementEvaluator>();
+            if (entitlements is not null)
+            {
+                await entitlements.EnsureFeatureAsync(tenantId, EntitlementFeature.ContractorAnalytics, ct: ct).ConfigureAwait(false);
+            }
+
+            var result = await sandbox.ExecutePivotAsync(tenantId, scope, request, ct: ct).ConfigureAwait(false);
+            return Results.Ok(result);
+        }));
+
+        reports.MapPost("/pivot.csv", (
+            string tenantId,
+            PivotQueryRequest request,
+            HttpContext http,
+            IReportSandboxService sandbox,
+            CancellationToken ct) => GatePassEndpoints.ExecuteAsync(async () =>
+        {
+            var actor = http.User.ToTenantActorContext();
+            TenantAuthorizationGuard.EnsureTenantAccess(actor, tenantId);
+            var scope = ResolveReportScope(actor, tenantId);
+
+            var entitlements = http.RequestServices.GetService<IEntitlementEvaluator>();
+            if (entitlements is not null)
+            {
+                await entitlements.EnsureFeatureAsync(tenantId, EntitlementFeature.ContractorAnalytics, ct: ct).ConfigureAwait(false);
+            }
+
+            var result = await sandbox.ExecutePivotAsync(tenantId, scope, request, ct: ct).ConfigureAwait(false);
+            var csv = ReportSandboxService.ToCsv(result);
+            var normTenant = SlugNormalizer.Normalize(tenantId);
+            http.Response.Headers.ContentDisposition = $"attachment; filename=\"pivot-{normTenant}-{result.Dataset.ToString().ToLowerInvariant()}.csv\"";
+            return Results.Text(csv, "text/csv; charset=utf-8");
+        }));
+    }
+
+    internal static ReportActorScope ResolveReportScope(TenantActorContext actor, string tenantId)
+    {
+        if (GatePassEndpoints.IsHostWideReader(actor, tenantId))
+        {
+            return ReportActorScope.HostWide();
+        }
+        if (actor.HasRole(GatePassRole.ContractorAdmin) || actor.HasRole(GatePassRole.ContractorWorker))
+        {
+            return ReportActorScope.Contractor(actor.ContractorOrgId ?? string.Empty);
+        }
+        throw DomainError.Named("forbidden-reports", "Insufficient permissions to access tenant reports.");
     }
 
     private static void EnsureHostReportReader(TenantActorContext actor, string tenantId)
