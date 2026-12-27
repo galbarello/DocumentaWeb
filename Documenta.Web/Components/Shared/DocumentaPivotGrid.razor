@@ -4,7 +4,7 @@
 @inject IServiceProvider Services
 @inject IUiLocalizer L
 
-<div class="card u-mt-14">
+<div class="@ContainerClass">
     <div class="u-flex-between u-mb-10">
         <div>
             <h2 class="u-mt-0 u-mb-xxs">@L.T("pivotGrid.title")</h2>
@@ -13,12 +13,148 @@
         <div class="u-flex-gap-sm">
             <button type="button" class="btn btn-sm @(!_showFlat ? "btn-primary" : "")" @onclick="() => _showFlat = false">@L.T("pivotGrid.matrixMode")</button>
             <button type="button" class="btn btn-sm @(_showFlat ? "btn-primary" : "")" @onclick="() => _showFlat = true">@L.T("pivotGrid.flatMode")</button>
-            @if (_result is not null)
-            {
-                <a class="btn btn-sm" href="@CsvDataUri" download="documenta-pivot.csv">@L.T("pivotGrid.exportCsv")</a>
-            }
+            <button type="button" class="btn btn-sm @(_isFullscreen ? "btn-primary" : "")" @onclick="() => _isFullscreen = !_isFullscreen">@L.T("pivotGrid.fullscreen")</button>
         </div>
     </div>
+
+    <div class="pivot-toolbar" role="toolbar" aria-label="@L.T("pivotGrid.toolbarLabel")">
+        <select id="pg-dataset" class="form-input u-max-w-320" value="@_dataset" @onchange="OnDatasetChangedAsync" aria-label="@L.T("pivotGrid.dataset")">
+            <option value="@ReportDatasetKind.Credentials">@L.T("pivotGrid.dsCredentials")</option>
+            <option value="@ReportDatasetKind.GateLogs">@L.T("pivotGrid.dsGateLogs")</option>
+            <option value="@ReportDatasetKind.WorkersEquipment">@L.T("pivotGrid.dsSubjects")</option>
+            <option value="@ReportDatasetKind.Waivers">@L.T("pivotGrid.dsWaivers")</option>
+        </select>
+        <button type="button" class="btn btn-sm @(_showFieldsPanel ? "btn-primary" : "")" @onclick='() => TogglePanel("fields")'>@L.T("pivotGrid.fieldsTab")</button>
+        <button type="button" class="btn btn-sm @(_showFormatPanel ? "btn-primary" : "")" @onclick='() => TogglePanel("format")'>@L.T("pivotGrid.formatTab")</button>
+        <button type="button" class="btn btn-sm @(_showOptionsPanel ? "btn-primary" : "")" @onclick='() => TogglePanel("options")'>@L.T("pivotGrid.optionsTab")</button>
+        @if (_result is not null)
+        {
+            <a class="btn btn-sm" href="@CsvDataUri" download="documenta-pivot.csv">@L.T("pivotGrid.exportCsv")</a>
+            <a class="btn btn-sm" href="@JsonDataUri" download="documenta-pivot.json">@L.T("pivotGrid.exportJson")</a>
+        }
+    </div>
+
+    @if (_showFieldsPanel)
+    {
+        <div class="pivot-panel">
+            <div class="pivot-dnd-grid">
+                <div>
+                    <div class="form-label">@L.T("pivotGrid.availableFields")</div>
+                    <div class="pivot-dropzone" @ondragover:preventDefault @ondrop="DropToAvailableAsync">
+                        @foreach (var f in AvailableDims)
+                        {
+                            <span class="pivot-chip" draggable="true" @ondragstart="() => StartDrag(f)">
+                                <span>@f</span>
+                                <button type="button" class="pivot-chip-btn" aria-label="@L.T("pivotGrid.addToRows")" @onclick="() => AddRowDimAsync(f)">+R</button>
+                                <button type="button" class="pivot-chip-btn" aria-label="@L.T("pivotGrid.addToCols")" @onclick="() => AddColDimAsync(f)">+C</button>
+                            </span>
+                        }
+                    </div>
+                </div>
+                <div>
+                    <div class="form-label">@L.T("pivotGrid.rowZone")</div>
+                    <div class="pivot-dropzone" @ondragover:preventDefault @ondrop="DropToRowsAsync">
+                        @foreach (var r in _rowDims)
+                        {
+                            <span class="pivot-chip" draggable="true" @ondragstart="() => StartDrag(r)">
+                                <span>@r</span>
+                                <button type="button" class="pivot-chip-btn" @onclick="() => RemoveDimAsync(r)">&#10005;</button>
+                            </span>
+                        }
+                    </div>
+                </div>
+                <div>
+                    <div class="form-label">@L.T("pivotGrid.colZone")</div>
+                    <div class="pivot-dropzone" @ondragover:preventDefault @ondrop="DropToColsAsync">
+                        @foreach (var c in _colDims)
+                        {
+                            <span class="pivot-chip" draggable="true" @ondragstart="() => StartDrag(c)">
+                                <span>@c</span>
+                                <button type="button" class="pivot-chip-btn" @onclick="() => RemoveDimAsync(c)">&#10005;</button>
+                            </span>
+                        }
+                    </div>
+                </div>
+                <div>
+                    <div class="form-label">@L.T("pivotGrid.valuesAndFilter")</div>
+                    <div class="u-flex-gap-sm">
+                        <select id="pg-measure" class="form-input" value="@_measure" @onchange="OnMeasureChangedAsync" aria-label="@L.T("pivotGrid.measure")">
+                            @foreach (var m in Enum.GetValues<ReportMeasureKind>())
+                            {
+                                <option value="@m">@m</option>
+                            }
+                        </select>
+                        <select id="pg-field" class="form-input" value="@_measureField" @onchange="OnMeasureFieldChangedAsync" aria-label="@L.T("pivotGrid.measureField")">
+                            @foreach (var f in AllowedFields)
+                            {
+                                <option value="@f">@f</option>
+                            }
+                        </select>
+                        <input class="form-input" type="text" value="@_statusFilter" @onchange="OnStatusFilterChangedAsync" placeholder="@L.T("pivotGrid.statusFilterPlaceholder")" />
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+
+    @if (_showFormatPanel)
+    {
+        <div class="pivot-panel u-pivot-controls">
+            <div>
+                <label class="form-label" for="pg-decimals">@L.T("pivotGrid.decimals")</label>
+                <select id="pg-decimals" class="form-input" @bind="_decimals">
+                    <option value="0">0</option>
+                    <option value="1">1</option>
+                    <option value="2">2</option>
+                </select>
+            </div>
+            <div>
+                <label class="form-label" for="pg-suffix">@L.T("pivotGrid.suffix")</label>
+                <select id="pg-suffix" class="form-input" @bind="_valueSuffix">
+                    <option value="">@L.T("pivotGrid.noneOption")</option>
+                    <option value="%">%</option>
+                    <option value="h">h</option>
+                </select>
+            </div>
+            <div>
+                <label class="form-label" for="pg-cond-op">@L.T("pivotGrid.condRule")</label>
+                <select id="pg-cond-op" class="form-input" @bind="_condOp">
+                    <option value="none">@L.T("pivotGrid.noneOption")</option>
+                    <option value="gte">&gt;=</option>
+                    <option value="lte">&lt;=</option>
+                </select>
+            </div>
+            <div>
+                <label class="form-label" for="pg-cond-val">@L.T("pivotGrid.condThreshold")</label>
+                <input id="pg-cond-val" class="form-input" type="number" step="0.5" @bind="_condThreshold" />
+            </div>
+            <div>
+                <label class="form-label" for="pg-cond-tone">@L.T("pivotGrid.condTone")</label>
+                <select id="pg-cond-tone" class="form-input" @bind="_condTone">
+                    <option value="danger">@L.T("pivotGrid.toneDanger")</option>
+                    <option value="warn">@L.T("pivotGrid.toneWarn")</option>
+                    <option value="ok">@L.T("pivotGrid.toneOk")</option>
+                </select>
+            </div>
+        </div>
+    }
+
+    @if (_showOptionsPanel)
+    {
+        <div class="pivot-panel u-pivot-controls">
+            <div>
+                <label class="form-label" for="pg-theme">@L.T("pivotGrid.theme")</label>
+                <select id="pg-theme" class="form-input" @bind="_theme">
+                    <option value="default">@L.T("pivotGrid.themeDefault")</option>
+                    <option value="striped">@L.T("pivotGrid.themeStriped")</option>
+                    <option value="contrast">@L.T("pivotGrid.themeContrast")</option>
+                    <option value="minimal">@L.T("pivotGrid.themeMinimal")</option>
+                </select>
+            </div>
+            <label class="form-label"><input type="checkbox" @bind="_isCompact" /> @L.T("pivotGrid.compactMode")</label>
+            <label class="form-label"><input type="checkbox" @bind="_showTotals" /> @L.T("pivotGrid.showTotals")</label>
+        </div>
+    }
 
     @if (_savedReports.Count > 0)
     {
@@ -45,65 +181,6 @@
         </button>
     </div>
 
-    <div class="u-pivot-controls">
-        <div>
-            <label class="form-label" for="pg-dataset">@L.T("pivotGrid.dataset")</label>
-            <select id="pg-dataset" class="form-input" value="@_dataset" @onchange="OnDatasetChangedAsync">
-                <option value="@ReportDatasetKind.Credentials">@L.T("pivotGrid.dsCredentials")</option>
-                <option value="@ReportDatasetKind.GateLogs">@L.T("pivotGrid.dsGateLogs")</option>
-                <option value="@ReportDatasetKind.WorkersEquipment">@L.T("pivotGrid.dsSubjects")</option>
-                <option value="@ReportDatasetKind.Waivers">@L.T("pivotGrid.dsWaivers")</option>
-            </select>
-        </div>
-        <div>
-            <label class="form-label" for="pg-row1">@L.T("pivotGrid.rowDim1")</label>
-            <select id="pg-row1" class="form-input" value="@_rowDim1" @onchange="OnRow1ChangedAsync">
-                @foreach (var d in AllowedDims)
-                {
-                    <option value="@d">@d</option>
-                }
-            </select>
-        </div>
-        <div>
-            <label class="form-label" for="pg-row2">@L.T("pivotGrid.rowDim2")</label>
-            <select id="pg-row2" class="form-input" value="@_rowDim2" @onchange="OnRow2ChangedAsync">
-                <option value="">@L.T("pivotGrid.noneOption")</option>
-                @foreach (var d in AllowedDims)
-                {
-                    <option value="@d">@d</option>
-                }
-            </select>
-        </div>
-        <div>
-            <label class="form-label" for="pg-col1">@L.T("pivotGrid.colDim")</label>
-            <select id="pg-col1" class="form-input" value="@_colDim1" @onchange="OnCol1ChangedAsync">
-                <option value="">@L.T("pivotGrid.noneOption")</option>
-                @foreach (var d in AllowedDims)
-                {
-                    <option value="@d">@d</option>
-                }
-            </select>
-        </div>
-        <div>
-            <label class="form-label" for="pg-measure">@L.T("pivotGrid.measure")</label>
-            <select id="pg-measure" class="form-input" value="@_measure" @onchange="OnMeasureChangedAsync">
-                @foreach (var m in Enum.GetValues<ReportMeasureKind>())
-                {
-                    <option value="@m">@m</option>
-                }
-            </select>
-        </div>
-        <div>
-            <label class="form-label" for="pg-field">@L.T("pivotGrid.measureField")</label>
-            <select id="pg-field" class="form-input" value="@_measureField" @onchange="OnMeasureFieldChangedAsync">
-                @foreach (var f in AllowedFields)
-                {
-                    <option value="@f">@f</option>
-                }
-            </select>
-        </div>
-    </div>
-
     @if (_result is not null)
     {
         @if (_result.Truncated)
@@ -114,35 +191,60 @@
         @if (!_showFlat)
         {
             <div class="u-scroll-x">
-                <table class="data-table">
+                <table class="@TableClass">
                     <thead>
                         <tr>
-                            <th>@(string.Join(" / ", _result.RowDimensions))</th>
+                            <th>
+                                <button type="button" class="pivot-chip-btn" @onclick="() => ToggleSort(false)">
+                                    @(_result.RowDimensions.Count == 0 ? L.T("pivotGrid.allRows") : string.Join(" / ", _result.RowDimensions))
+                                </button>
+                            </th>
                             @foreach (var col in _result.ColumnKeys)
                             {
                                 <th>@col</th>
                             }
-                            <th>@L.T("pivotGrid.total")</th>
+                            @if (_showTotals)
+                            {
+                                <th>
+                                    <button type="button" class="pivot-chip-btn" @onclick="() => ToggleSort(true)">@L.T("pivotGrid.total")</button>
+                                </th>
+                            }
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var rKey in _result.RowKeys)
+                        @foreach (var rKey in SortedRowKeys)
                         {
                             <tr>
                                 <td><strong>@rKey</strong></td>
                                 @foreach (var cKey in _result.ColumnKeys)
                                 {
                                     var val = GetCell(rKey, cKey);
-                                    <td>
+                                    <td class="@GetCellClass(val)">
                                         <button type="button" class="btn btn-sm" @onclick="() => DrillDown(rKey, cKey)">
-                                            @val.ToString("0.##", CultureInfo.InvariantCulture)
+                                            @FormatValue(val)
                                         </button>
                                     </td>
                                 }
-                                <td><strong>@GetRowTotal(rKey).ToString("0.##", CultureInfo.InvariantCulture)</strong></td>
+                                @if (_showTotals)
+                                {
+                                    <td><strong>@FormatValue(GetRowTotal(rKey))</strong></td>
+                                }
                             </tr>
                         }
                     </tbody>
+                    @if (_showTotals && _result.RowKeys.Count > 1)
+                    {
+                        <tfoot>
+                            <tr>
+                                <td><strong>@L.T("pivotGrid.total")</strong></td>
+                                @foreach (var cKey in _result.ColumnKeys)
+                                {
+                                    <td><strong>@FormatValue(GetColTotal(cKey))</strong></td>
+                                }
+                                <td><strong>@FormatValue(_result.GrandTotal)</strong></td>
+                            </tr>
+                        </tfoot>
+                    }
                 </table>
             </div>
         }
@@ -156,7 +258,7 @@
                 }
             </div>
             <div class="u-scroll-x">
-                <table class="data-table">
+                <table class="@TableClass">
                     <thead>
                         <tr>
                             @foreach (var dim in AllowedDims)

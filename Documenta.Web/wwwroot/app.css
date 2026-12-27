@@ -1412,3 +1412,17 @@ html.gp-offline #blazor-error-ui {
 .u-flex-gap-sm { display: flex; gap: 8px; flex-wrap: wrap; }
 .u-scroll-x { overflow-x: auto; }
 .u-pivot-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.pivot-toolbar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 8px 10px; background: var(--bg-subtle); border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 12px; }
+.pivot-panel { padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-subtle); margin-bottom: 12px; }
+.pivot-dnd-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.pivot-dropzone { min-height: 76px; padding: 8px; border: 1px dashed var(--border); border-radius: var(--radius-sm); background: var(--surface); display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; }
+.pivot-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-subtle); font-size: 12px; cursor: grab; user-select: none; }
+.pivot-chip-btn { border: none; background: transparent; cursor: pointer; padding: 0 2px; color: inherit; font-weight: 700; }
+.pivot-cell-ok { background: color-mix(in srgb, var(--success-text) 14%, transparent); color: var(--success-text); font-weight: 600; }
+.pivot-cell-warn { background: color-mix(in srgb, #d97706 16%, transparent); font-weight: 600; }
+.pivot-cell-danger { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); font-weight: 600; }
+.pivot-theme-striped tbody tr:nth-child(even) { background: var(--bg-subtle); }
+.pivot-theme-contrast th { background: var(--text); color: var(--surface); }
+.pivot-theme-minimal td, .pivot-theme-minimal th { border-color: transparent; border-bottom: 1px solid var(--border); }
+.pivot-compact td, .pivot-compact th { padding: 4px 8px; font-size: 12px; }
+.pivot-fullscreen { position: fixed; inset: 12px; z-index: 999; overflow: auto; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35); }

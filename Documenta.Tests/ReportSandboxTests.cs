@@ -101,6 +101,21 @@ public class ReportSandboxTests
             .Add(c => c.Scope, ReportActorScope.HostWide()));
 
         Assert.That(cut.Markup, Does.Contain("Self-Service Analytics Pivot Grid"));
+        Assert.That(cut.Markup, Does.Contain("Export JSON"));
+
+        // Open Fields panel and add a Row dimension
+        cut.FindAll("button").First(b => b.TextContent.Trim() == "Fields").Click();
+        Assert.That(cut.Markup, Does.Contain("Available Fields (Drag)"));
+        cut.FindAll("button").First(b => b.TextContent.Trim() == "+R").Click();
+
+        // Open Options & Theme panel and switch to High Contrast + Fullscreen
+        cut.FindAll("button").First(b => b.TextContent.Trim() == "Options & Theme").Click();
+        cut.Find("#pg-theme").Change("contrast");
+        Assert.That(cut.Markup, Does.Contain("pivot-theme-contrast"));
+
+        cut.FindAll("button").First(b => b.TextContent.Contains("Fullscreen")).Click();
+        Assert.That(cut.Markup, Does.Contain("pivot-fullscreen"));
+
         cut.FindAll("button").First(b => b.TextContent.Contains("Flat Table")).Click();
         Assert.That(cut.Markup, Does.Contain("Showing rows"));
     }
