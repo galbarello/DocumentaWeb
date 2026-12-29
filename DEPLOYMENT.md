@@ -170,7 +170,7 @@ docker compose -f compose.yaml -f compose.prod.yaml -f compose.observability.yam
 ```
 
 ### Dashboards & Endpoints (localhost-bound)
-- **Grafana:** `http://127.0.0.1:3000` (default dev credentials: `admin` / `documenta`; override via `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD`). Includes the pre-provisioned **Documenta GatePass — Operations & Security** dashboard with Trace ↔ Log ↔ Metric drill-down.
+- **Grafana:** `http://127.0.0.1:3002` (override via `GRAFANA_PORT`; default dev credentials: `admin` / `documenta`; override via `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD`). Includes the pre-provisioned **Documenta GatePass — Operations & Security** dashboard with Trace ↔ Log ↔ Metric drill-down.
 - **Prometheus:** `http://127.0.0.1:9090` (metrics + GatePass security/latency alert rules in `observability/prometheus/alerts.yml`, plus MinIO cluster metrics).
 - **Loki:** `http://127.0.0.1:3100` (structured OTLP JSON logs with `TraceId` correlation).
 - **Tempo:** `http://127.0.0.1:3200` (distributed traces across ASP.NET Core, CQRS commands, `ClearanceEvaluator`, Gate Scans, and MongoDB queries).
