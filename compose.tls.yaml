@@ -1,0 +1,27 @@
+# Local & Production TLS reverse proxy overlay (Caddy with SignalR/WebSocket support):
+#   Local self-signed HTTPS:  docker compose -f compose.yaml -f compose.tls.yaml up -d
+#   Production Let's Encrypt: SITE_ADDRESS=app.example.com CADDY_TLS_DIRECTIVE="" docker compose -f compose.yaml -f compose.prod.yaml -f compose.tls.yaml up -d
+services:
+  caddy:
+    image: caddy:2.9-alpine
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost:8443}
+      CADDY_TLS_DIRECTIVE: ${CADDY_TLS_DIRECTIVE:-tls internal}
+    ports:
+      - "${TLS_HTTP_PORT:-8081}:80"
+      - "${TLS_HTTPS_PORT:-8443}:443"
+      - "${TLS_HTTPS_PORT:-8443}:8443"
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - documenta-net
+
+volumes:
+  caddy_data:
+  caddy_config:

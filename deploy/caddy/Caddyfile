@@ -1,0 +1,22 @@
+{
+	auto_https disable_redirects
+}
+
+{$SITE_ADDRESS:localhost:8443} {
+	{$CADDY_TLS_DIRECTIVE:tls internal}
+
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	reverse_proxy web:8080 {
+		header_up X-Forwarded-Proto {scheme}
+		header_up X-Forwarded-Host {host}
+	}
+}

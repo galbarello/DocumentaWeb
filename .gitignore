@@ -493,3 +493,7 @@ $RECYCLE.BIN/
 
 # Raw performance stress-test artifacts (baseline.json and reports remain tracked)
 perf/results/
+
+# Production secrets & local backup archives
+.env.prod
+backups/

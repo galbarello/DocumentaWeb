@@ -129,6 +129,7 @@ fi
 validate_compose() {
   docker compose -f compose.yaml -f compose.override.yaml config --quiet
   docker compose --env-file .env.example -f compose.yaml -f compose.prod.yaml config --quiet
+  docker compose --env-file .env.example -f compose.yaml -f compose.tls.yaml config --quiet
   docker compose -f compose.yaml -f compose.observability.yaml config --quiet
   docker compose -f compose.yaml -f compose.ai.yaml config --quiet
   docker compose -f compose.yaml -f compose.perf.yaml config --quiet
