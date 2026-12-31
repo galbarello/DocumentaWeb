@@ -23,4 +23,8 @@ WORKDIR /app
 
 COPY --from=build /app/publish .
 
+USER 1654
+
+HEALTHCHECK NONE
+
 ENTRYPOINT ["dotnet", "Documenta.Console.dll"]
